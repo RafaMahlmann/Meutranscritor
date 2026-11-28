@@ -10887,7 +10887,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.11.28.6';
+const VOX_VERSION='2026.11.28.7';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -37156,6 +37156,23 @@ var _nbEl=null,_nbCid=null,_nbEsconderT=null,_nbPosRAF=0,_nbLinkSel=null;
 // cursor" quer dizer alguma coisa. Nas outras (ex.: clipe do menu do card,
 // sem nunca ter tocado no texto) o que chega entra no FIM, como sempre foi.
 var _nbTocados=new Set();
+// Onde estava o cursor de cada nota, guardado pelo próprio app. O Chromium
+// (Chrome, Edge, Android) joga pro começo o cursor de um texto SEM foco depois
+// que o app mexe nele e a pessoa toca em outro lugar: da segunda vez em diante,
+// o que entrava pelo "+ Pôr na nota" ia parar no começo da nota. O Safari
+// guarda certo. Guardando aqui, os dois ficam iguais (Equipe B, 28/11).
+var _nbCursor=new Map();
+function _nbGuardaCursor(el){
+  if(!_nbEhTextoDaNota(el)||el.selectionStart==null)return;
+  _nbCursor.set(el.closest('.card').id,[el.selectionStart,el.selectionEnd==null?el.selectionStart:el.selectionEnd]);
+}
+// Com o texto em foco vale o cursor de verdade; sem foco, o guardado.
+function _nbFaixaCursor(cid){
+  const vis=_nbTaVisivel(cid);if(!vis)return null;
+  const g=_nbCursor.get(cid);
+  if(g&&document.activeElement!==vis)return g.slice();
+  return [vis.selectionStart,vis.selectionEnd];
+}
 function _nbTaReal(cid){return document.getElementById(cid)?.querySelector('.cb textarea')||null}
 // No Modo Documento o texto visível é o do editor OverType (o textarea real
 // fica escondido por trás e recebe o cursor espelhado — ver _mountFocusEditor).
@@ -37182,11 +37199,14 @@ function _nbInserir(cid,texto,opt){
   const noFim=!opt.faixa&&!_nbTocados.has(cid);
   if(opt.faixa){s=opt.faixa[0];e=opt.faixa[1]}
   else if(_nbTocados.has(cid)){
-    s=Math.min(vis.selectionStart==null?v.length:vis.selectionStart,v.length);
-    e=Math.min(vis.selectionEnd==null?s:vis.selectionEnd,v.length);
+    const f=_nbFaixaCursor(cid)||[null,null];
+    s=Math.min(f[0]==null?v.length:f[0],v.length);
+    e=Math.min(f[1]==null?s:f[1],v.length);
     if(e<s)e=s;
   }
-  let ins=String(texto);
+  // TXT feito no Windows vem com \r\n; a caixa de texto guarda só \n. Sem
+  // isto o cursor caía uma letra adiante por linha ("S[colado]egunda").
+  let ins=String(texto).replace(/\r\n?/g,'\n');
   if(opt.bloco){
     ins=ins.replace(/^\s+|\s+$/g,'');
     if(!ins)return false;
@@ -37201,6 +37221,7 @@ function _nbInserir(cid,texto,opt){
   try{ta.selectionStart=ta.selectionEnd=pos}catch(_){}
   if(vis!==ta){try{vis.selectionStart=vis.selectionEnd=pos}catch(_){}}
   _nbTocados.add(cid);
+  _nbCursor.set(cid,[pos,pos]);
   _pulsarConfirmacaoFoto(cid);
   return true;
 }
@@ -37316,14 +37337,19 @@ document.addEventListener('focusin',e=>{
     _nbMostrar(cid);
   }
 });
-document.addEventListener('focusout',()=>{
+document.addEventListener('focusout',e=>{
+  _nbGuardaCursor(e.target); // antes que o Chromium zere o cursor
   setTimeout(()=>{
     const a=document.activeElement;
     if(_nbEhTextoDaNota(a)||(_nbEl&&_nbEl.contains(a)))return;
     _nbEsconder();
   },140);
 });
-document.addEventListener('selectionchange',()=>{if(_nbCid)_nbAtualizaSel()});
+document.addEventListener('selectionchange',()=>{
+  const a=document.activeElement;
+  if(_nbEhTextoDaNota(a))_nbGuardaCursor(a);
+  if(_nbCid)_nbAtualizaSel();
+});
 if(window.visualViewport){
   window.visualViewport.addEventListener('resize',_nbPosAgendar);
   window.visualViewport.addEventListener('scroll',_nbPosAgendar);
@@ -37384,9 +37410,9 @@ function _nbNormalizaUrl(raw){
   }catch(e){return''}
 }
 function _nbSelecaoDe(cid){
-  const vis=_nbTaVisivel(cid);
-  if(!vis||!_nbTocados.has(cid))return null;
-  const s=vis.selectionStart,e=vis.selectionEnd;
+  if(!_nbTocados.has(cid))return null;
+  const f=_nbFaixaCursor(cid);if(!f)return null;
+  const s=f[0],e=f[1];
   if(s==null||e==null||s===e)return null;
   return [Math.min(s,e),Math.max(s,e)];
 }
