@@ -20,10 +20,15 @@ self.addEventListener('message', e => {
 // ANTES dela sair pra rede, tira o arquivo de dentro do multipart/form-data, guarda
 // no mesmo IndexedDB (vox_db/kv) que o app já usa, e manda o navegador pro app com
 // ?compartilhado=1 — quem lê e processa o arquivo é o handleShareTarget() no index.html.
-const SHARE_DB='vox_db', SHARE_STORE='kv', SHARE_KEY='share_target_pending';
+const SHARE_DB='vox_db', SHARE_STORE='kv', SHARE_KEY='share_target_pending', SHARE_KEY_TXT='share_target_texto';
 function _openShareDB(){
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(SHARE_DB, 1);
+    // Sem número de versão: abre na versão em que o banco estiver. O app subiu
+    // o vox_db pra versão 2 (fotos no card, 05/09/2026); pedir a 1 aqui dava
+    // VersionError e o compartilhamento se perdia calado ("Não recebemos
+    // nenhum áudio"). Banco ainda inexistente nasce na 1 com o store 'kv', e o
+    // app o leva pra 2 quando abrir.
+    const req = indexedDB.open(SHARE_DB);
     req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains(SHARE_STORE)) req.result.createObjectStore(SHARE_STORE); };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -34,15 +39,26 @@ self.addEventListener('fetch', e => {
     e.respondWith((async () => {
       try {
         const formData = await e.request.formData();
+        // O campo do arquivo continua se chamando "audio" (é o nome que o
+        // manifest declara desde o começo), mas hoje aceita também foto e TXT.
         const file = formData.get('audio');
-        if (file && file.size > 0) {
+        const txt = {
+          title: String(formData.get('title') || ''),
+          text: String(formData.get('text') || ''),
+          url: String(formData.get('url') || '')
+        };
+        const temArquivo = file && typeof file !== 'string' && file.size > 0;
+        const temTexto = !!(txt.title || txt.text || txt.url);
+        if (temArquivo || temTexto) {
           const db = await _openShareDB();
-          await new Promise((resolve, reject) => {
+          const guarda = (chave, valor) => new Promise((resolve, reject) => {
             const tx = db.transaction(SHARE_STORE, 'readwrite');
-            tx.objectStore(SHARE_STORE).put(file, SHARE_KEY);
+            tx.objectStore(SHARE_STORE).put(valor, chave);
             tx.oncomplete = resolve;
             tx.onerror = () => reject(tx.error);
           });
+          if (temArquivo) await guarda(SHARE_KEY, file);
+          if (temTexto) await guarda(SHARE_KEY_TXT, txt);
         }
       } catch (err) { /* sem arquivo válido — o app avisa sozinho que não recebeu nada */ }
       return Response.redirect('./?compartilhado=1', 303);
