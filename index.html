@@ -37161,16 +37161,19 @@ var _nbTocados=new Set();
 // que o app mexe nele e a pessoa toca em outro lugar: da segunda vez em diante,
 // o que entrava pelo "+ Pôr na nota" ia parar no começo da nota. O Safari
 // guarda certo. Guardando aqui, os dois ficam iguais (Equipe B, 28/11).
+// Guarda junto o texto daquele momento: se a nota mudou por outro caminho
+// (gravação entrando, Desfazer), o guardado venceu e vale o do navegador.
 var _nbCursor=new Map();
 function _nbGuardaCursor(el){
   if(!_nbEhTextoDaNota(el)||el.selectionStart==null)return;
-  _nbCursor.set(el.closest('.card').id,[el.selectionStart,el.selectionEnd==null?el.selectionStart:el.selectionEnd]);
+  const s=el.selectionStart,e=el.selectionEnd==null?s:el.selectionEnd;
+  _nbCursor.set(el.closest('.card').id,{s,e,v:el.value});
 }
 // Com o texto em foco vale o cursor de verdade; sem foco, o guardado.
 function _nbFaixaCursor(cid){
   const vis=_nbTaVisivel(cid);if(!vis)return null;
   const g=_nbCursor.get(cid);
-  if(g&&document.activeElement!==vis)return g.slice();
+  if(g&&document.activeElement!==vis&&g.v===vis.value)return [g.s,g.e];
   return [vis.selectionStart,vis.selectionEnd];
 }
 function _nbTaReal(cid){return document.getElementById(cid)?.querySelector('.cb textarea')||null}
@@ -37221,7 +37224,7 @@ function _nbInserir(cid,texto,opt){
   try{ta.selectionStart=ta.selectionEnd=pos}catch(_){}
   if(vis!==ta){try{vis.selectionStart=vis.selectionEnd=pos}catch(_){}}
   _nbTocados.add(cid);
-  _nbCursor.set(cid,[pos,pos]);
+  _nbCursor.set(cid,{s:pos,e:pos,v:vis.value});
   _pulsarConfirmacaoFoto(cid);
   return true;
 }
