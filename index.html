@@ -1737,6 +1737,12 @@ body.doc-mode.dv-digitando .card.focus-active .overtype-toolbar{opacity:.25;tran
 .nb-x{width:38px;height:38px;border:0;background:none;color:var(--text3);border-radius:10px;cursor:pointer;font-size:17px;display:grid;place-items:center}
 .nb-x:hover{background:var(--bg-input);color:var(--text)}
 @media (prefers-reduced-motion:reduce){.nb-barra{transition:opacity .12s linear}.nb-b,.nb-ok{transition:none}}
+.nb-perg .bt-topo b{font-size:12.6px}
+[id^="nbperg-"] .bloco-txt{margin-bottom:6px}
+.nb-perg .acoes .bt-s{height:38px}
+.nb-aro{width:14px;height:14px;border-radius:50%;border:2px solid var(--border2);border-top-color:var(--accent);
+  flex:none;animation:jzGiro .8s linear infinite}
+@media (prefers-reduced-motion:reduce){.nb-aro{animation-duration:1.6s}}
 
 /* aviso inline de "baixando o motor" — verde (algo bom acontecendo, não um
    erro) e barra de progresso real (scaleX, nunca width). Reaproveitado pela
@@ -10820,7 +10826,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.11.28.1';
+const VOX_VERSION='2026.11.28.2';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -13504,6 +13510,16 @@ let I18N_EN={
 "Ainda não leio arquivos .{ext}.":"I can't read .{ext} files yet.",
 "Ainda não leio este tipo de arquivo.":"I can't read this kind of file yet.",
 "Abra o arquivo, copie o texto e toque em Colar na nota.":"Open the file, copy the text and tap Paste in the note.",
+"Texto da imagem":"Text in the image",
+"Esta imagem tem texto. Trazer também?":"This image has text. Bring it too?",
+"Só a imagem":"Just the image",
+"Imagem + texto":"Image + text",
+"Arrumar com IA":"Tidy up with AI",
+"Lendo o texto da imagem…":"Reading the text in the image…",
+"Arrumando o texto com a IA…":"Tidying up the text with AI…",
+"Não achei texto nesta imagem. Ela ficou na nota.":"I found no text in this image. It stayed in the note.",
+"A IA não respondeu. Entrou o texto como está na imagem.":"The AI didn't answer. The text went in as it is in the image.",
+"📝 O texto da imagem entrou na nota":"📝 The text from the image is in the note",
 // [EQUIPE C] traduções novas entram ACIMA desta linha
 "Guias amigáveis nas funções avançadas (diarização, provedores, primeiros usos). Recomendado.":"Friendly guides on advanced features (diarization, providers, first uses). Recommended.",
 "Zerar o app":"Reset the app",
@@ -36634,6 +36650,7 @@ function _txtImgSet(card,obj){
 // sabe que tem texto porque já foi lido antes.
 function _ocrChecarSelo(imgEl,cid,chave,forcar){
   if(!imgEl||!cid||!chave)return;
+  const perguntar=!forcar&&typeof _nbRecemChegadas!=="undefined"&&_nbRecemChegadas.delete(chave);
   const wrap=imgEl.closest('.thumb-wrap');
   if(!wrap||wrap.querySelector('.selo-txt'))return;
   let temTexto=!!forcar;
@@ -36646,6 +36663,7 @@ function _ocrChecarSelo(imgEl,cid,chave,forcar){
   btn.innerHTML=`<span class="svgi">${ICO.textoFoto}</span><span>${escHtml(t('Texto'))}</span>`;
   btn.onclick=e=>{e.stopPropagation();_ocrTocarSelo(cid,chave,btn)};
   wrap.appendChild(btn);
+  if(perguntar)_nbPerguntarTexto(cid,chave);
 }
 // Toque no selo: se já leu esta foto antes, mostra o texto guardado na hora
 // (sem OCR de novo); senão dispara a leitura de verdade.
@@ -36892,6 +36910,7 @@ async function _anexarUmaImagem(cid,file){
   const url=URL.createObjectURL(file);
   const{w,h}=await _medirImagemUrl(url);
   const chave=_imgNovaChave();
+  _nbRecemChegadas.add(chave); // Fase 2: se tiver texto, a nota pergunta se traz
   imgBlobReg.set(chave,url);
   const images=_imagesGet(card);
   images.push({k:chave,w,h});
@@ -37316,6 +37335,105 @@ function _nbLinkConfirmar(){
   const{cid,faixa}=_nbLinkSel;
   if(!(faixa&&_nbLinkNaSelecao(cid,url,faixa)))_anexarLink(cid,url);
   _nbLinkFechar(true);
+}
+
+// ── Fase 2: as ferramentas conversando ──
+// Imagem que acabou de entrar e parece ter texto (o mesmo selo "Texto" do
+// Plano 19) ganha, ali mesmo, a pergunta: só a imagem, imagem + texto, ou
+// arrumado com IA. O texto vem do leitor que já existe (no aparelho, grátis,
+// sem internet) e entra ONDE ESTAVA O CURSOR — não precisa mais achar o selo,
+// ler, escolher a versão e juntar, cada um num lugar.
+var _nbRecemChegadas=new Set();
+// A pergunta mora logo abaixo da tira (perto da imagem que acabou de entrar),
+// não depois do texto: numa nota longa ela ficaria fora da tela.
+function _nbPergSlot(cid){
+  const card=document.getElementById(cid);if(!card)return null;
+  let slot=document.getElementById('nbperg-'+cid);
+  if(slot)return slot;
+  const cb=card.querySelector('.cb');if(!cb||!cb.parentNode)return null;
+  slot=document.createElement('div');slot.id='nbperg-'+cid;
+  cb.parentNode.insertBefore(slot,cb);
+  return slot;
+}
+function _nbPergFechar(cid){document.getElementById('nbperg-'+cid)?.remove()}
+function _nbPerguntarTexto(cid,chave){
+  // Não atropela uma leitura que já está em andamento nesta nota.
+  if(document.getElementById('blocotxt-'+cid)?.querySelector('.motor-c'))return;
+  const slot=_nbPergSlot(cid);if(!slot)return;
+  const podeIA=_txtAITargets('auto').length>0;
+  const c=escJs(cid),k=escJs(chave);
+  const segura='onmousedown="event.preventDefault()"'; // tocar não tira o cursor do texto
+  slot.innerHTML=`<div class="bloco-txt nb-perg" role="group" aria-label="${escHtml(t('Texto da imagem'))}">
+    <div class="bt-topo"><span class="svgi">${ICO.textoFoto}</span><b>${escHtml(t('Esta imagem tem texto. Trazer também?'))}</b>
+      <span class="de">${escHtml(t('lido aqui no aparelho'))}</span>
+      <span class="esq"><button type="button" class="icon-btn" ${segura} title="${escHtml(t('Fechar'))}" aria-label="${escHtml(t('Fechar'))}" onclick="_nbPergFechar('${c}')"><span class="svgi">${ICO.close}</span></button></span>
+    </div>
+    <div class="acoes">
+      <button type="button" class="bt-s" ${segura} onclick="_nbPergFechar('${c}')">${escHtml(t('Só a imagem'))}</button>
+      <button type="button" class="bt-s ok" ${segura} onclick="_nbTrazerTexto('${c}','${k}',false)"><span class="svgi">${ICO.check}</span>${escHtml(t('Imagem + texto'))}</button>
+      ${podeIA?`<button type="button" class="bt-s ia" ${segura} onclick="_nbTrazerTexto('${c}','${k}',true)"><span class="svgi">${ICO.sparkles}</span>${escHtml(t('Arrumar com IA'))}</button>`:''}
+    </div>
+  </div>`;
+  try{slot.scrollIntoView({block:'nearest',behavior:'smooth'})}catch(_){}
+}
+async function _nbTrazerTexto(cid,chave,arrumar){
+  const card=document.getElementById(cid);if(!card)return;
+  const thumb=card.querySelector('.thumb[data-k="'+CSS.escape(chave)+'"]');
+  const selo=thumb?.closest('.thumb-wrap')?.querySelector('.selo-txt')||null;
+  const meuToken=(_ocrCardTokens[cid]=(_ocrCardTokens[cid]||0)+1);
+  const cancelou=()=>_ocrCardTokens[cid]!==meuToken;
+  const pintar=msg=>{
+    const slot=_nbPergSlot(cid);if(!slot)return;
+    slot.innerHTML=`<div class="bloco-txt nb-perg"><div class="bt-topo"><span class="nb-aro" aria-hidden="true"></span><b>${escHtml(msg)}</b>
+      <span class="esq"><button type="button" class="bt-s" onmousedown="event.preventDefault()" onclick="_ocrCardCancelar('${escJs(cid)}');_nbPergFechar('${escJs(cid)}')">${escHtml(t('Cancelar'))}</button></span></div></div>`;
+  };
+  pintar(t('Lendo o texto da imagem…'));
+  _ocrEstadoLendoNoThumb(thumb,selo,true);
+  try{
+    let obj=_txtImgGet(card),item=obj[chave];
+    let texto=item&&item.texto;
+    if(!texto){
+      await _ocrGarantirMotor((baixado,total,fase)=>{if(!cancelou())_ocrPintarDownloadNoCard(cid,baixado,total,fase)});
+      if(cancelou())return;
+      _ocrLimparDownloadNoCard(cid);pintar(t('Lendo o texto da imagem…'));
+      let blob=null;
+      try{blob=await imgCarregar(chave)}catch(e){}
+      // A foto pode ainda estar sendo guardada no aparelho (tocou rápido):
+      // lê direto da miniatura, que já está na tela.
+      if(!blob){const src=thumb?.querySelector('img')?.src;if(src){try{blob=await(await fetch(src)).blob()}catch(e){}}}
+      if(!blob)throw new Error(t('Não encontrei esta foto'));
+      texto=await _ocrLerImagem(blob);
+      if(cancelou())return;
+      _ocrSalvarTexto(cid,chave,texto);
+    }
+    if(!texto||!texto.trim()){_nbPergFechar(cid);toast(t('Não achei texto nesta imagem. Ela ficou na nota.'));return}
+    let final=texto;
+    if(arrumar){
+      pintar(t('Arrumando o texto com a IA…'));
+      try{
+        const arr=(item&&item.arrumado)||await _ocrOrganizarTexto(texto);
+        if(cancelou())return;
+        obj=_txtImgGet(card);
+        if(obj[chave]){obj[chave]={...obj[chave],arrumado:arr};_txtImgSet(card,obj)}
+        final=arr;
+      }catch(e){
+        if(cancelou())return;
+        toast(t('A IA não respondeu. Entrou o texto como está na imagem.'),true);
+      }
+    }
+    _nbPergFechar(cid);
+    if(!_nbInserir(cid,final,{bloco:true}))return;
+    obj=_txtImgGet(card);
+    if(obj[chave]){obj[chave].juntou=true;_txtImgSet(card,obj)}
+    saveHistory();
+    toastDesfazer(t('📝 O texto da imagem entrou na nota'),()=>cardUndo(cid));
+  }catch(e){
+    if(cancelou())return;
+    _ocrLimparDownloadNoCard(cid);_nbPergFechar(cid);
+    toast('❌ '+((e&&e.message)||t('Não consegui ler o texto desta foto')),true);
+  }finally{
+    if(!cancelou())_ocrEstadoLendoNoThumb(thumb,selo,false);
+  }
 }
 
 // ── Zona de soltar visível em repouso — só no Modo Documento e só quando a
