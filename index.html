@@ -10887,7 +10887,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.11.28.7';
+const VOX_VERSION='2026.11.28.8';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -13471,6 +13471,14 @@ let I18N_EN={
 "Sem tags nem asteriscos: cola limpo no e-mail ou no prontuário":"No tags or asterisks: pastes clean into an email or a patient record",
 "Copiar limpo":"Copy clean",
 "Copiado limpo: sem tags nem asteriscos.":"Copied clean: no tags or asterisks.",
+"Este link abriu dentro de outro app":"This link opened inside another app",
+"O que chegar aqui dentro pode não aparecer no seu Vox. Copie o link, abra o seu Vox e cole em Mais (⋯) → Receber de outro aparelho.":"Whatever arrives in here may not show up in your Vox. Copy the link, open your Vox and paste it in More (⋯) → Receive from another device.",
+"Link da transferência":"Transfer link",
+"Receber aqui mesmo":"Receive right here",
+"Link copiado. Agora abra o seu Vox e cole.":"Link copied. Now open your Vox and paste it.",
+"❌ Não deu para copiar. Segure o dedo no link e escolha Copiar.":"❌ Couldn't copy. Press and hold the link, then choose Copy.",
+"A chave está em outro aparelho? Lá, abra Configurações → Proteger e levar → Outro aparelho → Minhas chaves.":"Is the key on another device? There, open Settings → Keep safe and move → Another device → My keys.",
+"Trazer de outro aparelho":"Bring it from another device",
 // [EQUIPE B] traduções novas entram ACIMA desta linha
 // ── separador entre as equipes: não apagar, não escrever aqui ──
 "Falta a sua chave de transcrição. Coloque nas Configurações e toque de novo.":"Your transcription key is missing. Add it in Settings and tap again.",
@@ -16466,6 +16474,9 @@ function closeIntroVideo(finished=false){
 }
 function maybeAutoPlayIntro(){
   if(localStorage.getItem('vox_intro_seen'))return;
+  // Chegou por um link de transferência: ele fica na frente. Num aparelho novo o
+  // vídeo cobria a tela de receber; ele toca na próxima abertura normal.
+  if(/^#voxk?=/.test(location.hash))return;
   playIntroVideo();
 }
 async function shareApp(){
@@ -17038,8 +17049,10 @@ document.addEventListener('DOMContentLoaded',async()=>{
   if(_wcn)_wcn.textContent=_mundoAtual().nome;
   const vs=document.getElementById('verSettings');if(vs)vs.textContent='v'+VOX_VERSION;
   // Vox Transfer: recebe #vox= e #voxk= na abertura e também com o app já aberto
-  handleTransferHash();
-  handleKeysTransferHash();
+  if(!_txAvisoOutroApp()){
+    handleTransferHash();
+    handleKeysTransferHash();
+  }
   window.addEventListener('hashchange',()=>{handleTransferHash();handleKeysTransferHash()});
   handleShareTarget(); // Android: áudio recebido pelo menu de compartilhar (sw.js deixou no IndexedDB)
   _abreAoIniciar(); // plano 27: último modo + onde parei (ou a tela escolhida) deste mundo
@@ -31751,7 +31764,9 @@ function _confirmarAbrirSiteChave(nome,keyUrl){
     <div class="tx-row" style="flex-direction:column;gap:8px;margin-top:16px">
       <button class="tx-btn primary" onclick="closeTxOverlay();_abrirSiteChaveConfirmado()">${t('Entendi, abrir o site')}</button>
       <button class="tx-btn ghost" onclick="closeTxOverlay();_highlightKeyField('txtKey');document.getElementById('txtKey').focus()">${t('Já tenho a chave')}</button>
-    </div></div>`;
+    </div>
+    <div class="tx-sub" style="line-height:1.6;margin:16px 0 8px">${t('A chave está em outro aparelho? Lá, abra Configurações → Proteger e levar → Outro aparelho → Minhas chaves.')}</div>
+    <div class="tx-row" style="margin-top:0"><button class="tx-btn ghost" onclick="closeTxOverlay();abrirReceberTransferencia()">${t('Trazer de outro aparelho')}</button></div></div>`;
   ov.classList.add('on');
 }
 function _abrirSiteChaveConfirmado(){
@@ -42826,6 +42841,45 @@ async function txShareLink(){if(!_txState)return;const u=_txState.linkUrl||_txSt
 // Devolve true/false: "true" = o prefixo bateu, este handler é o dono do
 // link (mesmo que o formato interno esteja quebrado — aí quem avisa é o
 // toast de dentro). "false" = nem é desta função, quem chamou tenta outra.
+// ── Link de transferência aberto dentro de outro app (índice de 16/08, item 1) ──
+// Instagram, Facebook e afins abrem o link num navegador próprio, com gaveta
+// própria: o que chegasse ali nunca apareceria no Vox da pessoa. Só avisa quando
+// o endereço É de transferência (quem chega pra conhecer o app não vê nada) e
+// sempre deixa seguir. Nem todo app se identifica (no iPhone alguns usam o
+// próprio motor do Safari sem dizer quem são): aí o comportamento é o de sempre.
+const _UA_OUTRO_APP=/FBAN|FBAV|FB_IAB|Instagram|Line\/|Twitter|musical_ly|BytedanceWebview|TikTok|MicroMessenger|WhatsApp|LinkedInApp|Snapchat|GSA\/|; wv\)/i;
+function _txAvisoOutroApp(){
+  const h=location.hash||'';
+  if(!(h.startsWith('#'+TX_PREFIX)||h.startsWith('#'+TXK_PREFIX)))return false;
+  if(!_UA_OUTRO_APP.test(navigator.userAgent))return false;
+  // O #... fica no endereço de propósito: se a pessoa usar o "Abrir no
+  // navegador" do outro app, a transferência vai junto.
+  const ov=_txOverlay();
+  ov.innerHTML=`<div class="tx-modal">
+    <div class="tx-title"><span class="svgi">${ICO.receber}</span> ${t('Este link abriu dentro de outro app')}</div>
+    <div class="tx-sub" style="line-height:1.7">${t('O que chegar aqui dentro pode não aparecer no seu Vox. Copie o link, abra o seu Vox e cole em Mais (⋯) → Receber de outro aparelho.')}</div>
+    <input type="text" class="tx-pass-input" id="txOutroAppLink" readonly value="${escHtml(location.href)}" aria-label="${t('Link da transferência')}" onclick="this.select()">
+    <div class="tx-row" style="flex-direction:column;gap:8px">
+      <button class="tx-btn primary" onclick="_txCopiarEsteLink()">${t('Copiar link')}</button>
+      <button class="tx-btn ghost" onclick="_txReceberAqui()">${t('Receber aqui mesmo')}</button>
+    </div></div>`;
+  ov.classList.add('on');
+  return true;
+}
+async function _txCopiarEsteLink(){
+  const inp=document.getElementById('txOutroAppLink');if(!inp)return;
+  let ok=false;
+  try{await navigator.clipboard.writeText(inp.value);ok=true}catch(e){}
+  // Navegador de dentro de outro app costuma negar a área de transferência:
+  // tenta do jeito antigo e, se nem assim, o link fica ali pra copiar à mão.
+  if(!ok){inp.focus();inp.select();try{ok=document.execCommand('copy')}catch(e){}}
+  toast(ok?t('Link copiado. Agora abra o seu Vox e cole.'):t('❌ Não deu para copiar. Segure o dedo no link e escolha Copiar.'),!ok);
+}
+function _txReceberAqui(){
+  closeTxOverlay();
+  handleTransferHash();
+  handleKeysTransferHash();
+}
 function handleTransferHash(hashStr){
   const veioColado=hashStr!==undefined;
   const h=veioColado?hashStr:(location.hash||'');
