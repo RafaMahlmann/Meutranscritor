@@ -1737,6 +1737,34 @@ body.doc-mode.dv-digitando .card.focus-active .overtype-toolbar{opacity:.25;tran
 .nb-x{width:38px;height:38px;border:0;background:none;color:var(--text3);border-radius:10px;cursor:pointer;font-size:17px;display:grid;place-items:center}
 .nb-x:hover{background:var(--bg-input);color:var(--text)}
 @media (prefers-reduced-motion:reduce){.nb-barra{transition:opacity .12s linear}.nb-b,.nb-ok{transition:none}}
+.nb-rod{display:flex;padding:2px 14px 8px}
+.nb-rod-b{display:inline-flex;align-items:center;gap:5px;border:1px dashed color-mix(in srgb,var(--accent) 55%,transparent);
+  background:none;color:var(--accent2);border-radius:999px;padding:4px 11px;font-family:var(--font);font-size:11.5px;
+  font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent;
+  transition:transform .14s cubic-bezier(.34,1.56,.64,1),background .2s}
+[data-theme="dark"] .nb-rod-b{color:var(--accent)}
+.nb-rod-b:hover,.nb-rod-b[aria-expanded="true"]{background:var(--accent-glow)}
+.nb-rod-b:active{transform:scale(.92)}
+.nb-rod-b:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.nb-rod-b .svgi{font-size:13px}
+.cards.masonry.masonry-preview .card:not(.proc-card) .nb-rod{display:none}
+body.doc-mode .card.focus-active .nb-rod{padding-left:44px;padding-right:44px}
+@media (max-width:640px){body.doc-mode .card.focus-active .nb-rod{padding-left:20px;padding-right:20px}}
+.nb-menu{position:fixed;z-index:995;width:min(290px,calc(100vw - 16px));background:var(--bg-card);
+  border:1px solid var(--border2);border-radius:14px;padding:5px;
+  box-shadow:0 2px 6px rgba(0,0,0,.08),0 14px 34px rgba(0,0,0,.18);transform-origin:top left;
+  animation:nbMenuEntra .24s cubic-bezier(.34,1.56,.64,1)}
+@keyframes nbMenuEntra{from{opacity:0;transform:scale(.92) translateY(-4px)}to{opacity:1;transform:none}}
+.nb-mi{display:flex;gap:11px;align-items:center;width:100%;border:0;background:none;border-radius:10px;
+  padding:9px 10px;text-align:left;cursor:pointer;color:var(--text);font-family:var(--font)}
+.nb-mi:hover,.nb-mi:focus-visible{background:var(--bg-input);outline:none}
+.nb-mi:active{background:var(--accent-glow)}
+.nb-mi .svgi{font-size:19px;color:var(--accent2)}
+[data-theme="dark"] .nb-mi .svgi{color:var(--accent)}
+.nb-mi b{display:block;font-size:13.5px}
+.nb-mi small{display:block;font-size:11.5px;color:var(--text3);font-weight:500}
+.nb-dica{margin:4px 6px 2px;padding:8px 4px 4px;border-top:1px solid var(--border);font-size:11.5px;color:var(--text3);line-height:1.45}
+@media (prefers-reduced-motion:reduce){.nb-menu{animation:none}.nb-rod-b{transition:none}}
 .nb-perg .bt-topo b{font-size:12.6px}
 [id^="nbperg-"] .bloco-txt{margin-bottom:6px}
 .nb-perg .acoes .bt-s{height:38px}
@@ -10826,7 +10854,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.11.28.2';
+const VOX_VERSION='2026.11.28.3';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -13520,6 +13548,11 @@ let I18N_EN={
 "Não achei texto nesta imagem. Ela ficou na nota.":"I found no text in this image. It stayed in the note.",
 "A IA não respondeu. Entrou o texto como está na imagem.":"The AI didn't answer. The text went in as it is in the image.",
 "📝 O texto da imagem entrou na nota":"📝 The text from the image is in the note",
+"Pôr foto, arquivo, o que você copiou ou um link nesta nota":"Add a photo, file, what you copied or a link to this note",
+"Foto, câmera, arquivo ou áudio":"Photo, camera, file or audio",
+"O que você copiou":"What you copied",
+"Um endereço da internet":"A web address",
+"No iPad, dá também para arrastar uma foto da Fotos para a nota, com a tela dividida.":"On iPad you can also drag a photo from Photos into the note, with Split View.",
 // [EQUIPE C] traduções novas entram ACIMA desta linha
 "Guias amigáveis nas funções avançadas (diarização, provedores, primeiros usos). Recomendado.":"Friendly guides on advanced features (diarization, providers, first uses). Recommended.",
 "Zerar o app":"Reset the app",
@@ -37090,6 +37123,7 @@ function _nbInserir(cid,texto,opt){
   const vis=_nbTaVisivel(cid)||ta;
   const v=ta.value;
   let s=v.length,e=v.length;
+  const noFim=!opt.faixa&&!_nbTocados.has(cid);
   if(opt.faixa){s=opt.faixa[0];e=opt.faixa[1]}
   else if(_nbTocados.has(cid)){
     s=Math.min(vis.selectionStart==null?v.length:vis.selectionStart,v.length);
@@ -37103,7 +37137,7 @@ function _nbInserir(cid,texto,opt){
     const antes=v.slice(0,s),depois=v.slice(e);
     if(antes.trim())ins=(/\n\n$/.test(antes)?'':/\n$/.test(antes)?'\n':'\n\n')+ins;
     if(depois.trim())ins+=(/^\n\n/.test(depois)?'':/^\n/.test(depois)?'\n':'\n\n');
-  }
+  }else if(noFim&&v&&!/\s$/.test(v)&&!/^\s/.test(ins))ins=' '+ins; // no fim, sem grudar na última palavra
   pushCardHistory(cid);
   ta.value=v.slice(0,s)+ins+v.slice(e);
   const pos=s+ins.length;
@@ -37434,6 +37468,68 @@ async function _nbTrazerTexto(cid,chave,arrumar){
   }finally{
     if(!cancelou())_ocrEstadoLendoNoThumb(thumb,selo,false);
   }
+}
+
+// ── Fase 3: a porta sem teclado ──
+// "+ Pôr na nota", logo abaixo do texto: os mesmos Anexar, Colar e Link da
+// barra, pra quem está só lendo a nota (sem teclado na tela), em qualquer
+// jeito de ver (Lista, Mural aberto, Documento).
+var _nbMenuEl=null;
+function _nbEhIpad(){
+  const ua=navigator.userAgent||'';
+  return /iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+}
+function _nbMenuFechar(){
+  if(!_nbMenuEl)return;
+  const b=_nbMenuEl._btn;
+  _nbMenuEl.remove();_nbMenuEl=null;
+  if(b)b.setAttribute('aria-expanded','false');
+  document.removeEventListener('pointerdown',_nbMenuFora,true);
+  window.removeEventListener('keydown',_nbMenuTecla,true);
+  window.removeEventListener('resize',_nbMenuFechar);
+}
+function _nbMenuFora(e){
+  if(!_nbMenuEl)return;
+  if(_nbMenuEl.contains(e.target)||(_nbMenuEl._btn&&_nbMenuEl._btn.contains(e.target)))return;
+  _nbMenuFechar();
+}
+function _nbMenuTecla(e){
+  if(!_nbMenuEl)return;
+  const itens=[..._nbMenuEl.querySelectorAll('.nb-mi')];
+  const i=itens.indexOf(document.activeElement);
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();const b=_nbMenuEl._btn;_nbMenuFechar();b?.focus()}
+  else if(e.key==='ArrowDown'){e.preventDefault();itens[(i+1)%itens.length]?.focus()}
+  else if(e.key==='ArrowUp'){e.preventDefault();itens[(i-1+itens.length)%itens.length]?.focus()}
+  else if(e.key==='Tab'){_nbMenuFechar()}
+}
+function _nbMenuAbrir(cid,btn){
+  if(_nbMenuEl){const mesmo=_nbMenuEl._btn===btn;_nbMenuFechar();if(mesmo)return}
+  const m=document.createElement('div');
+  m.className='nb-menu';m.setAttribute('role','menu');m.setAttribute('aria-label',t('Pôr na nota'));
+  const item=(a,ico,tit,sub)=>`<button type="button" role="menuitem" class="nb-mi" data-a="${a}"><span class="svgi">${ico}</span><span><b>${escHtml(tit)}</b><small>${escHtml(sub)}</small></span></button>`;
+  m.innerHTML=item('anexar',ICO.attach,t('Anexar'),t('Foto, câmera, arquivo ou áudio'))
+    +item('colar',ICO.clipboard,t('Colar'),t('O que você copiou'))
+    +item('link',ICO.link,t('Link'),t('Um endereço da internet'))
+    +(_nbEhIpad()?`<p class="nb-dica">${escHtml(t('No iPad, dá também para arrastar uma foto da Fotos para a nota, com a tela dividida.'))}</p>`:'');
+  m.addEventListener('click',e=>{
+    const it=e.target.closest('[data-a]');if(!it)return;
+    const a=it.dataset.a;
+    _nbMenuFechar();
+    _nbAcao(a,cid);
+  });
+  document.body.appendChild(m);
+  _nbMenuEl=m;m._btn=btn;
+  btn.setAttribute('aria-expanded','true');
+  const r=btn.getBoundingClientRect(),mh=m.offsetHeight,mw=m.offsetWidth;
+  let top=r.bottom+6;
+  if(top+mh>window.innerHeight-8)top=Math.max(8,r.top-mh-6);
+  m.style.top=top+'px';
+  m.style.left=Math.min(Math.max(8,r.left),window.innerWidth-mw-8)+'px';
+  try{m.querySelector('.nb-mi').focus({preventScroll:true})}catch(_){}
+  // O pointerdown que abriu o menu já passou (estamos no click): dá pra ouvir já.
+  document.addEventListener('pointerdown',_nbMenuFora,true);
+  window.addEventListener('keydown',_nbMenuTecla,true);
+  window.addEventListener('resize',_nbMenuFechar);
 }
 
 // ── Zona de soltar visível em repouso — só no Modo Documento e só quando a
@@ -45850,7 +45946,7 @@ function addCard(text,file,costUSD,type,prov,save=true,forceCI=null,forceDt=null
       <div class="cb">
         <textarea onbeforeinput="cardTypeBeforeInput('${id}',this)" oninput="autoR(this);updateFooter('${id}');cardTypeInput('${id}')" onfocus="trackFocus(this)" placeholder="${t('Edite aqui…')}">${escHtml(text)}</textarea>
         <div class="md-preview" id="mdp-${id}" style="display:none"></div>
-      </div>${_mundoEhDiario()&&!tags.includes(t('demo'))?`<div class="dio-selo" id="dsel-${id}"></div><div class="dio-bar"><button type="button" class="dio-bt dio-mandar" onclick="_dioMandar('${id}')" title="${t('Mandar pra alguém, conferindo o texto antes')}">↗<span>${t('Mandar')}</span></button><button type="button" class="dio-bt dio-meudia" onclick="runLens('${id}','di_meudia')" title="${t('O que você falou, arrumado: como foi, o que sentiu, gente e amanhã')}">✦<span>${t('Meu dia')}</span></button><button type="button" class="dio-bt dio-espelho" onclick="runLens('${id}','espelho')" title="${t('Como você pensa: padrões, contradições e convicções')}">${ICO.eye}<span>${t('Espelho')}</span></button></div>`:''}
+      </div><div class="nb-rod"><button type="button" class="nb-rod-b" onclick="_nbMenuAbrir('${id}',this)" aria-haspopup="menu" aria-expanded="false" title="${t('Pôr foto, arquivo, o que você copiou ou um link nesta nota')}"><span class="svgi">${ICO.plus}</span>${t('Pôr na nota')}</button></div>${_mundoEhDiario()&&!tags.includes(t('demo'))?`<div class="dio-selo" id="dsel-${id}"></div><div class="dio-bar"><button type="button" class="dio-bt dio-mandar" onclick="_dioMandar('${id}')" title="${t('Mandar pra alguém, conferindo o texto antes')}">↗<span>${t('Mandar')}</span></button><button type="button" class="dio-bt dio-meudia" onclick="runLens('${id}','di_meudia')" title="${t('O que você falou, arrumado: como foi, o que sentiu, gente e amanhã')}">✦<span>${t('Meu dia')}</span></button><button type="button" class="dio-bt dio-espelho" onclick="runLens('${id}','espelho')" title="${t('Como você pensa: padrões, contradições e convicções')}">${ICO.eye}<span>${t('Espelho')}</span></button></div>`:''}
       ${tagsHtml}
       <div class="cf">
         <span id="cf-${id}">${wc} ${t('car.')} · ${ww} ${t('pal.')}</span>
