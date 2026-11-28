@@ -10854,7 +10854,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.11.28.3';
+const VOX_VERSION='2026.11.28.4';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -13553,6 +13553,7 @@ let I18N_EN={
 "O que você copiou":"What you copied",
 "Um endereço da internet":"A web address",
 "No iPad, dá também para arrastar uma foto da Fotos para a nota, com a tela dividida.":"On iPad you can also drag a photo from Photos into the note, with Split View.",
+"🔗 Virou link. Fica azul no modo leitura e no Ver em Markdown.":"🔗 It's a link now. It turns blue in reading mode and in View as Markdown.",
 // [EQUIPE C] traduções novas entram ACIMA desta linha
 "Guias amigáveis nas funções avançadas (diarização, provedores, primeiros usos). Recomendado.":"Friendly guides on advanced features (diarization, providers, first uses). Recommended.",
 "Zerar o app":"Reset the app",
@@ -36009,6 +36010,7 @@ async function toggleCardPreview(id){
   const mdHtml=DOMPurify.sanitize(marked.parse(ta.value));
   const tut=!localStorage.getItem('vox_md_tut')?`<div class="tx-tut" id="mdTut-${id}">${t('Isto é uma pré-visualização em <strong>Markdown</strong> — o formato de texto usado por apps como o <strong>Obsidian</strong> pra deixar notas com títulos, negrito e listas de verdade. É um recurso mais avançado, pra quem curte configurar assim. Na prática: <code>**palavra**</code> vira <strong>palavra</strong> (negrito de verdade), <code># Título</code> vira um título grande. Se sua fala não tiver esses sinais, fica parecido com o original — não é erro. Não muda nada do que você escreveu, é só outro jeito de olhar. <strong>Quer ver na prática?</strong> Use ✨ Transformar com IA → Nota para Obsidian, e depois toque neste mesmo 👁 no card que aparecer. Toque no 👁 de novo pra voltar a editar.')}<button class="tx-tut-hide" onclick="localStorage.setItem('vox_md_tut','1');document.getElementById('mdTut-${id}').remove()">${t('✓ Entendi — não mostrar de novo')}</button></div>`:'';
   prev.innerHTML=tut+mdHtml;
+  prev.querySelectorAll('a[href]').forEach(a=>{a.target='_blank';a.rel='noopener noreferrer'}); // link da nota abre fora, sem tirar a pessoa do Vox
   ta.style.display='none';prev.style.display='block';
   btn.classList.add('on');btn.innerHTML=ICO.eyeOff;btn.title=t('Voltar a editar');
   card.dataset.previewOn='1';
@@ -37327,8 +37329,22 @@ function _nbSelecaoDe(cid){
   if(s==null||e==null||s===e)return null;
   return [Math.min(s,e),Math.max(s,e)];
 }
-// Fase 4 preenche: trecho selecionado vira [trecho](link). Aqui, sem efeito.
-function _nbLinkNaSelecao(cid,url){return false}
+// Fase 4: o trecho selecionado vira [trecho](endereço) — Markdown, que o Vox
+// já mostra como link azul e clicável no modo leitura do Documento e no "Ver
+// em Markdown", e que sai certo no .md e no Obsidian. Enquanto edita, a
+// marcação fica à vista (o editor é texto simples).
+function _nbLinkNaSelecao(cid,url,faixa){
+  faixa=faixa||_nbSelecaoDe(cid);if(!faixa)return false;
+  const ta=_nbTaReal(cid);if(!ta)return false;
+  const trecho=ta.value.slice(faixa[0],faixa[1]);
+  if(!trecho.trim())return false;
+  const lead=trecho.match(/^\s*/)[0],trail=trecho.match(/\s*$/)[0];
+  const rotulo=trecho.trim().replace(/\s+/g,' ').replace(/([\[\]\\])/g,'\\$1');
+  const end=url.replace(/[()\s<>]/g,c=>({'(':'%28',')':'%29','<':'%3C','>':'%3E'})[c]||'%20');
+  if(!_nbInserir(cid,lead+'['+rotulo+']('+end+')'+trail,{faixa}))return false;
+  toastDesfazer(t('🔗 Virou link. Fica azul no modo leitura e no Ver em Markdown.'),()=>cardUndo(cid));
+  return true;
+}
 function _nbLinkAbrir(cid){
   const el=_nbCriar();
   const vis=_nbTaVisivel(cid);
