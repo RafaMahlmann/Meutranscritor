@@ -7600,6 +7600,10 @@ body.bg-aberto{overflow:hidden}
 @keyframes estBlk{from{opacity:0;transform:translateY(6px) scale(.97)}}
 .est-blk-vazio{margin:0;color:var(--card-ink2);font-size:13px}
 .est-sem-anim .est-blk{animation:none}
+.est-editando{display:flex;align-items:center;gap:8px;margin:0;padding:8px 12px;border-radius:12px;background:var(--card-chip,rgba(0,0,0,.06));color:var(--card-ink);font:600 13px var(--f-ui)}
+.est-editando svg{width:16px;height:16px;flex:none}
+.bg-ac-ed svg{width:16px;height:16px}
+@media(max-width:400px){.bg-ov .bg-ac.bg-ac-ed{flex:0 0 auto;padding-inline:14px}.bg-ac-ed span{display:none}}
 .est-pop-volta{margin:0 0 8px}
 .est-fotos{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:thin}
 .est-fotos[hidden]{display:none}
@@ -11614,7 +11618,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.11.29.9';
+const VOX_VERSION='2026.11.29.10';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -14561,6 +14565,16 @@ let I18N_EN={
   "Tirar esta foto":"Remove this photo",
   "Escreva alguma coisa (ou ponha uma foto) antes de publicar.":"Write something (or add a photo) before publishing.",
   "Uma foto não coube neste aparelho. O texto foi publicado.":"A photo didn't fit on this device. The text was published.",
+  // Plano 34, lote 20.3: editar um post no Estúdio
+  "Mudando um post que já existe. Salvar troca a mesma nota.":"You're changing a post that already exists. Saving updates the same note.",
+  "Salvar na nota":"Save to the note",
+  "Antes, termine ou feche o post que está aberto no Estúdio.":"First finish or close the post that's open in the Studio.",
+  "Essa nota não existe mais.":"That note doesn't exist anymore.",
+  "Escreva alguma coisa (ou ponha uma foto) antes de salvar.":"Write something (or add a photo) before saving.",
+  "Uma foto não coube neste aparelho. O resto foi salvo.":"A photo didn't fit on this device. Everything else was saved.",
+  "Post atualizado. A nota mudou junto.":"Post updated. The note changed too.",
+  // Plano 34, lote 20.3 (botão no celular)
+  "Editar no Estúdio":"Edit in the Studio",
   // [EQUIPE B] traduções novas entram ACIMA desta linha
 // ── separador entre as equipes: não apagar, não escrever aqui ──
 "Falta a sua chave de transcrição. Coloque nas Configurações e toque de novo.":"Your transcription key is missing. Add it in Settings and tap again.",
@@ -48927,7 +48941,7 @@ function _bgPostHtml(c,i,nomeMundo){
       <div class="bg-corpo${longo?' bg-corta':''}">${tipo==='voz'?_bgVozHtml(id):''}${tit?`<h3 class="bg-tit">${escHtml(tit)}</h3>`:''}${_bgCorpo(c,txt,tipo)}</div>
       ${longo?`<button type="button" class="bg-mais" aria-expanded="false" onclick="_bgLerMais(this)">${escHtml(t('Ler mais'))}</button>`:''}
       <div class="bg-pe"><div class="bg-tags">${tags.map(x=>`<button type="button" class="bg-tag" onclick="_bgPorTag(this.dataset.tag)" data-tag="${escHtml(x)}">#${escHtml(x)}</button>`).join('')}</div>
-        <div class="bg-acoes"><button type="button" class="bg-ac" onclick="_bgAbrirNota('${escJs(id)}')">${BLOG_IC.abrir}<span>${escHtml(t('Abrir a nota'))}</span></button><button type="button" class="bg-ac" onclick="levarProBlog('${escJs(id)}')" title="${escHtml(t('Levar pro mundo'))}" aria-label="${escHtml(t('Levar pro mundo'))}">${BLOG_IC.levar}<span class="bg-ac-l">${escHtml(t('Levar'))}</span></button></div>
+        <div class="bg-acoes">${c.dataset.diarized==='true'?'':`<button type="button" class="bg-ac bg-ac-ed" onclick="_bgEditar('${escJs(id)}',this)" title="${escHtml(t('Editar no Estúdio'))}" aria-label="${escHtml(t('Editar no Estúdio'))}">${BLOG_IC.pena}<span aria-hidden="true">${escHtml(t('Editar'))}</span></button>`}<button type="button" class="bg-ac" onclick="_bgAbrirNota('${escJs(id)}')">${BLOG_IC.abrir}<span>${escHtml(t('Abrir a nota'))}</span></button><button type="button" class="bg-ac" onclick="levarProBlog('${escJs(id)}')" title="${escHtml(t('Levar pro mundo'))}" aria-label="${escHtml(t('Levar pro mundo'))}">${BLOG_IC.levar}<span class="bg-ac-l">${escHtml(t('Levar'))}</span></button></div>
       </div>
     </div>
   </article>`;
@@ -49149,17 +49163,19 @@ function _estRender(md){
   _estMdLiga();
   try{return DOMPurify.sanitize(marked.parse(md),{FORBID_TAGS:['img','style','form','input','button','iframe']})}catch(e){return ''}
 }
-let _estHist=[],_estPrevT=0,_estPop=null,_estFotos=[],_estBarraPos=null,_estBlkI=0;
-function _bgEscrever(b){
-  _jz(b,'bg-soco',240);
+let _estHist=[],_estPrevT=0,_estPop=null,_estFotos=[],_estBarraPos=null,_estBlkI=0,_estEditId=null;
+function _bgEscrever(b,editId){
+  if(b)_jz(b,'bg-soco',240);
   const ed=document.getElementById('bgEditor');if(!ed)return;
   if(!ed.hidden){document.getElementById('bgEdTx')?.focus();return}
+  const nota=editId?document.getElementById(editId):null;_estEditId=nota?editId:null;
   _bgCarregarFontes();
   if(!(window.marked&&window.DOMPurify))_loadMarkdownLibs().then(_estPrevia).catch(()=>{});
   const fb=(fmt,rot,dentro,atalho)=>`<button type="button" class="est-fb" data-fmt="${fmt}" onclick="_estFmt('${fmt}',this)" title="${escHtml(rot+(atalho?' ('+atalho+')':''))}" aria-label="${escHtml(rot)}">${dentro}</button>`;
   const fino=matchMedia('(pointer:coarse)').matches;
   _estHist=[];_estFotosLimpa();_estBarraPos=null;
-  ed.innerHTML=`<div class="est" ondragover="_estArrasta(event,1)" ondragleave="_estArrasta(event,0)" ondrop="_estSolta(event)">
+  ed.innerHTML=`<div class="est${nota?' est-ed':''}" ondragover="_estArrasta(event,1)" ondragleave="_estArrasta(event,0)" ondrop="_estSolta(event)">
+    ${nota?`<p class="est-editando"><span aria-hidden="true">${BLOG_IC.pena}</span>${escHtml(t('Mudando um post que já existe. Salvar troca a mesma nota.'))}</p>`:''}
     <label class="bg-campo"><span>${escHtml(t('Título (se quiser)'))}</span><input id="bgEdTit" type="text" maxlength="120" autocomplete="off" oninput="_estPrevia()"></label>
     <div class="est-barra" role="toolbar" aria-label="${escHtml(t('Estilo do parágrafo'))}">
       <div class="est-estilos" id="estEstilos">${EST_ESTILOS.map(([k,n])=>`<button type="button" class="est-chip" data-s="${k}" aria-pressed="${k==='normal'}" onclick="_estEstilo('${k}',this)">${escHtml(t(n))}</button>`).join('')}</div>
@@ -49185,12 +49201,87 @@ function _bgEscrever(b){
         <button type="button" class="est-mini" id="estCalmo" aria-pressed="false" onclick="_estCalmo(this)">${escHtml(t('Versão calma'))}</button></div>
       <article class="est-prev bg-pc" id="estPrev" aria-live="off"></article>
     </div>
-    <div class="bg-ed-pe"><button type="button" class="bg-btn" onclick="_bgEscreverFecha()">${escHtml(t('Agora não'))}</button><button type="button" class="bg-btn bg-btn-pri" onclick="_bgPublicar(this)">${escHtml(t('Publicar no blog'))}</button></div>
+    <div class="bg-ed-pe"><button type="button" class="bg-btn" onclick="_bgEscreverFecha()">${escHtml(nota?t('Cancelar'):t('Agora não'))}</button><button type="button" class="bg-btn bg-btn-pri" onclick="_bgPublicar(this)">${escHtml(nota?t('Salvar na nota'):t('Publicar no blog'))}</button></div>
   </div>`;
-  ed.hidden=false;_jz(ed,'bg-brota',300);_estPrevia();
-  setTimeout(()=>{try{document.getElementById('bgEdTx').focus()}catch(e){}},40);
+  if(nota){
+    document.getElementById('bgEdTit').value=String(nota.dataset.sessionName||'');
+    document.getElementById('bgEdTx').value=String(_lvTa(nota)?.value||'').replace(/\r\n?/g,'\n');
+    document.getElementById('bgEdTags').value=_cardTags(editId).join(', ');
+    _estFotosDaNota(nota);
+  }
+  ed.hidden=false;_jz(ed,'bg-brota',300);_estPrevia();_estMarcaEstilo();
+  if(nota)try{ed.scrollIntoView({block:'start',behavior:_voxReduzMov()?'auto':'smooth'})}catch(e){}
+  setTimeout(()=>{try{const ta=document.getElementById('bgEdTx');ta.focus({preventScroll:!!nota});if(nota)ta.setSelectionRange(ta.value.length,ta.value.length)}catch(e){}},40);
 }
-function _bgEscreverFecha(){_estFechaPop();const ed=document.getElementById('bgEditor');if(ed){ed.hidden=true;ed.innerHTML=''}
+// ── lote 20.3: abrir um post no Estúdio e salvar na mesma nota ──
+function _bgEditar(id,b){
+  const ed=document.getElementById('bgEditor');if(!ed||!document.getElementById(id))return;
+  if(b)_jz(b,'bg-soco',240);
+  if(!ed.hidden){
+    if(_estEditId===id){try{ed.scrollIntoView({block:'start',behavior:_voxReduzMov()?'auto':'smooth'})}catch(e){}return}
+    const tem=String(document.getElementById('bgEdTx')?.value||'').trim()||String(document.getElementById('bgEdTit')?.value||'').trim()||_estFotos.length;
+    if(tem){
+      toast(t('Antes, termine ou feche o post que está aberto no Estúdio.'),true);
+      try{ed.scrollIntoView({block:'start',behavior:_voxReduzMov()?'auto':'smooth'})}catch(e){}
+      _jz(ed,'bg-treme',320);return;
+    }
+    _bgEscreverFecha();
+  }
+  _bgEscrever(null,id);
+}
+// As fotos que já estão na nota entram na tira (com a chave delas); dá para tirar, trocar a capa e pôr mais
+async function _estFotosDaNota(nota){
+  const id=nota.id,ims=_imagesGet(nota);if(!ims.length)return;
+  const lista=[];
+  for(const im of ims){
+    try{const blob=await imgCarregar(im.k);if(blob)lista.push({k:im.k,u:URL.createObjectURL(blob)})}catch(e){}
+  }
+  if(_estEditId!==id){lista.forEach(x=>{try{URL.revokeObjectURL(x.u)}catch(e){}});return}
+  _estFotos=lista.concat(_estFotos);_estFotosPinta(0);_estPrevia();
+}
+function _estTiraFotoDaNota(c,k){
+  _imagesSet(c,_imagesGet(c).filter(im=>im.k!==k));
+  try{const txt=_txtImgGet(c);if(txt[k]){delete txt[k];_txtImgSet(c,txt)}}catch(e){}
+  const no=document.querySelector('#tira-'+CSS.escape(c.id)+' .thumb[data-k="'+CSS.escape(k)+'"]');if(no)(no.closest('.thumb-wrap')||no).remove();
+  imgApagar(k).catch(()=>{});try{_imgRevoke(k)}catch(e){}
+  _tiraLimparSeVazia(c.id);
+}
+async function _estSalvarEdicao(b){
+  const id=_estEditId,c=document.getElementById(id);
+  if(!c){toast(t('Essa nota não existe mais.'),true);_bgEscreverFecha();return}
+  const tx=String(document.getElementById('bgEdTx')?.value||'').trim();
+  const tit=String(document.getElementById('bgEdTit')?.value||'').trim();
+  if(!tx&&!_estFotos.length){_jz(document.getElementById('bgEdTx'),'bg-treme',320);toast(t('Escreva alguma coisa (ou ponha uma foto) antes de salvar.'),true);return}
+  if(b.disabled)return;b.disabled=true;_jz(b,'bg-soco',240);
+  const ta=_lvTa(c);
+  if(ta&&ta.value.replace(/\r\n?/g,'\n').trim()!==tx){pushCardHistory(id);ta.value=tx;try{autoR(ta)}catch(e){}try{updateFooter(id)}catch(e){}}
+  if(String(c.dataset.sessionName||'')!==tit)_aplicarSname(id,tit,true);
+  const velhas=_cardTags(id),novas=_estTags();
+  if(velhas.join(',')!==novas.join(',')){c.dataset.tags=novas.join(',');try{renderTags(id,novas)}catch(e){}velhas.filter(x=>!novas.includes(x)).forEach(x=>{try{_tagGuardaSeSumiu(x)}catch(e){}})}
+  // fotos: as tiradas saem da nota, as novas entram, e a ordem fica a da tira do Estúdio
+  const ficam=new Set(_estFotos.filter(x=>x.k).map(x=>x.k));let saiu=0;
+  _imagesGet(c).filter(im=>!ficam.has(im.k)).forEach(im=>{_estTiraFotoDaNota(c,im.k);saiu++});
+  const novasF=_estFotos.filter(x=>x.f&&!x.k);let falhou=0;
+  if(novasF.length){
+    _nbRecemChegadas.add=function(){return this};
+    try{for(const x of novasF){const k=await _anexarUmaImagem(id,x.f);if(k)x.k=k;else falhou++}}catch(e){falhou++}finally{delete _nbRecemChegadas.add}
+  }
+  const ordem=_estFotos.map(x=>x.k).filter(Boolean),atual=_imagesGet(c),por=new Map(atual.map(im=>[im.k,im]));
+  const nova=ordem.map(k=>por.get(k)).filter(Boolean).concat(atual.filter(im=>!ordem.includes(im.k)));
+  if(nova.map(i=>i.k).join()!==atual.map(i=>i.k).join()){
+    _imagesSet(c,nova);
+    const tira=document.getElementById('tira-'+id);
+    if(tira){const ref=tira.querySelector('.chip-link')||tira.querySelector('.tira-add');nova.forEach(im=>{const w=tira.querySelector('.thumb[data-k="'+CSS.escape(im.k)+'"]')?.closest('.thumb-wrap');if(w)tira.insertBefore(w,ref)})}
+  }
+  if(saiu||novasF.length)try{_fichRepintarTodos()}catch(e){}
+  try{saveHistory()}catch(e){}
+  _bgEscreverFecha();_bgPintar();
+  // o post volta para o lugar dele e acende
+  const alvo=document.getElementById('bgp-'+id);
+  if(alvo){try{alvo.scrollIntoView({block:'center',behavior:_voxReduzMov()?'auto':'smooth'})}catch(e){}const pc=alvo.querySelector('.bg-pc');if(pc)setTimeout(()=>{_jz(pc,'bg-brota',300);_jz(pc,'est-pisca',700)},260)}
+  toast(falhou?t('Uma foto não coube neste aparelho. O resto foi salvo.'):t('Post atualizado. A nota mudou junto.'),!!falhou);
+}
+function _bgEscreverFecha(){_estFechaPop();_estEditId=null;const ed=document.getElementById('bgEditor');if(ed){ed.hidden=true;ed.innerHTML=''}
   // solta as fotos que não foram publicadas (com respiro: o voo do post ainda mostra a capa)
   const vai=_estFotos;_estFotos=[];setTimeout(()=>vai.forEach(f=>{try{URL.revokeObjectURL(f.u)}catch(e){}}),1500)}
 function _estTags(){return [...new Set(String(document.getElementById('bgEdTags')?.value||'').split(',').map(x=>x.trim().replace(/^#+/,'').slice(0,40)).filter(Boolean))]}
@@ -49495,6 +49586,7 @@ function _estAbreMais(m){
   let x=m.nextElementSibling,i=0;while(x){x.style.animationDelay=Math.min(i++,6)*40+'ms';_jz(x,'vx-revela',420);x=x.nextElementSibling}
 }
 async function _bgPublicar(b){
+  if(_estEditId)return _estSalvarEdicao(b);
   const tx=String(document.getElementById('bgEdTx')?.value||'').trim();
   const tit=String(document.getElementById('bgEdTit')?.value||'').trim();
   if(!tx&&!_estFotos.length){_jz(document.getElementById('bgEdTx'),'bg-treme',320);toast(t('Escreva alguma coisa (ou ponha uma foto) antes de publicar.'),true);return}
