@@ -11740,7 +11740,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.11.30.2';
+const VOX_VERSION='2026.11.30.3';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -11981,7 +11981,7 @@ async function _cofreChavesDeFoto(id){
   (Array.isArray(claro)?claro:[]).forEach(function(it){
     (it.images||[]).forEach(function(im){if(im&&im.k)chaves.push(im.k)});
   });
-  return chaves;
+  return chaves.concat(_caraChavesDoMundo(id)); // plano 36: as fotos da cara do blog também mudam de cofre
 }
 async function _cofreMetaDaFoto(k){
   if(k.startsWith('opfs_')){
@@ -12205,9 +12205,10 @@ function _mundoDiasNaLixeira(m){
 // historico, que e de onde saem as referencias.
 function _mundoApagarFotos(id){
   return idbGet('!vox_history__'+id).then(h=>{
-    if(!h||!h.length)return;
     const chaves=[];
+    if(!h||!h.length)return Promise.all(_caraChavesDoMundo(id).map(k=>imgApagar(k).catch(()=>{})));
     h.forEach(it=>{(it.images||[]).forEach(im=>{if(im&&im.k)chaves.push(im.k)})});
+    chaves.push(..._caraChavesDoMundo(id)); // plano 36: a roda, a capa e o fundo do blog daquele mundo
     /* imgApagar cuida dos dois lugares possiveis, e apagar chave que nao
        existe nao da erro. A chave da foto e um id aleatorio global, nao
        leva sufixo de mundo -- entao serve de qualquer mundo. */
@@ -14715,6 +14716,8 @@ let I18N_EN={
   "Título posto. Ele também vale na nota.":"Title added. It's on the note too.",
   // Plano 34, lote 20.5: qualidade do Estúdio
   "O rascunho continua aqui. Para fechar, toque em \"{b}\".":"Your draft is still here. To close it, tap \"{b}\".",
+  // Plano 36, Fase 1: fotos da cara do blog
+  "Não consegui abrir essa foto. Tente uma em JPG ou PNG.":"I couldn't open that photo. Try a JPG or PNG.",
   // [EQUIPE B] traduções novas entram ACIMA desta linha
 // ── separador entre as equipes: não apagar, não escrever aqui ──
 "Falta a sua chave de transcrição. Coloque nas Configurações e toque de novo.":"Your transcription key is missing. Add it in Settings and tap again.",
@@ -49498,7 +49501,7 @@ function _bgLerCfg(){
     jeito:BLOG_JEITOS[c.jeito]?c.jeito:'painel',
     fonte:(c.fonte==='tema'||(/^\d$/.test(c.fonte)&&BLOG_FONTES[+c.fonte]))?c.fonte:'tema',
     cor:BLOG_CORES[c.cor]?c.cor:'auto',fundo:BLOG_FUNDOS[c.fundo]?c.fundo:'tema',dest:BLOG_DEST[c.dest]?c.dest:'tema',
-    forma:c.forma==='quadrado'?'quadrado':'redondo'};
+    forma:c.forma==='quadrado'?'quadrado':'redondo',..._caraLerCfg(c)}; // plano 36 (🅱️): fotos da cara e tom
 }
 function _bgGravarCfg(){try{localStorage.setItem('vox_blog',JSON.stringify(_bgCfg))}catch(e){}}
 // As letras dos temas só são buscadas quando o blog abre (o resto do app não
@@ -50299,6 +50302,107 @@ function _estEscape(e){
   e.preventDefault();e.stopPropagation();
   _jz(ed,'est-pisca',700);toast(t('O rascunho continua aqui. Para fechar, toque em "{b}".').replace('{b}',_estEditId?t('Cancelar'):t('Agora não')));
   return true;
+}
+// ── Plano 36, Fase 1 (🅱️): a cara do blog com fotos — a fundação ──
+// A roda (av), a foto da capa (capaFoto) e a foto do fundo (fundoFoto) ficam no
+// aparelho, cifradas pelo cofre (imgSalvar). No 'vox_blog' vai só a CHAVE, o
+// tamanho, o enquadre (x/y em %, z = zoom) e o brilho medido da foto (lum).
+// 'tom' (-100 escurece … +100 clareia) e 'desf' (desfocar) valem para a foto do fundo.
+const CARA_FOTOS={av:{lado:768,q:.85},capaFoto:{lado:1600,q:.8},fundoFoto:{lado:1920,q:.78}};
+const CARA_CHAVE=/^(opfs_|img_)[\w-]{4,80}$/;
+function _caraLerCfg(c){
+  const n=(v,a,b,p)=>typeof v==='number'&&isFinite(v)?Math.min(b,Math.max(a,v)):p;
+  const foto=f=>f&&typeof f==='object'&&CARA_CHAVE.test(String(f.k||''))?{k:f.k,w:n(f.w,1,9999,1),h:n(f.h,1,9999,1),x:n(f.x,0,100,50),y:n(f.y,0,100,50),z:n(f.z,1,4,1),
+    lum:{med:n(f.lum&&f.lum.med,0,1,.5),max:n(f.lum&&f.lum.max,0,1,1),min:n(f.lum&&f.lum.min,0,1,0)}}:null;
+  return {av:foto(c.av),capaFoto:foto(c.capaFoto),fundoFoto:foto(c.fundoFoto),tom:Math.round(n(c.tom,-100,100,0)),desf:c.desf===true};
+}
+// As chaves de foto da cara de um mundo, lidas direto do armazenamento daquele mundo
+// (serve para o cofre recifrar e para a faxina apagar junto com o mundo).
+function _caraChavesDoMundo(id){
+  try{const raw=VOX_LS.get('vox_blog'+(id===VOX_MUNDO_RAIZ?'':'__'+id));const c=_caraLerCfg(JSON.parse(raw||'{}')||{});
+    return ['av','capaFoto','fundoFoto'].map(t=>c[t]&&c[t].k).filter(Boolean)}catch(e){return []}
+}
+// Abre a foto (desvirando o giro do celular) e devolve algo que o canvas desenha.
+async function _caraAbrir(file){
+  if(typeof createImageBitmap==='function'){
+    try{return await createImageBitmap(file,{imageOrientation:'from-image'})}catch(e){}
+    try{return await createImageBitmap(file)}catch(e){}
+  }
+  return await new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();
+    im.onload=()=>{URL.revokeObjectURL(u);res(im)};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('foto'))};im.src=u});
+}
+// Diminui a foto para o tamanho de cada lugar e mede o brilho (para o véu do fundo).
+async function _caraReduzir(file,tipo){
+  const conf=CARA_FOTOS[tipo]||CARA_FOTOS.capaFoto;
+  const img=await _caraAbrir(file);
+  const W=img.width||img.naturalWidth,H=img.height||img.naturalHeight;if(!W||!H)throw new Error('foto');
+  const k=Math.min(1,conf.lado/Math.max(W,H)),w=Math.max(1,Math.round(W*k)),h=Math.max(1,Math.round(H*k));
+  const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+  const cx=cv.getContext('2d');cx.imageSmoothingQuality='high';cx.drawImage(img,0,0,w,h);
+  try{img.close&&img.close()}catch(e){}
+  const lum=_caraBrilho(cv);
+  const vira=(tp,q)=>new Promise(r=>cv.toBlob(b=>r(b),tp,q));
+  let blob=await vira('image/webp',conf.q);
+  if(!blob||blob.type!=='image/webp')blob=await vira('image/jpeg',conf.q); // o Safari não grava WebP
+  if(!blob)throw new Error('foto');
+  return {blob,w,h,lum};
+}
+// Brilho da foto em luminância relativa (0 a 1): média, o canto mais claro e o mais escuro.
+// Mede numa cópia de 32×32 já borrada, que é o que importa atrás de um texto.
+function _caraBrilho(fonte){
+  try{
+    const cv=document.createElement('canvas');cv.width=32;cv.height=32;
+    const cx=cv.getContext('2d',{willReadFrequently:true});cx.drawImage(fonte,0,0,32,32);
+    const d=cx.getImageData(0,0,32,32).data;
+    const lin=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};
+    const ls=[];for(let i=0;i<d.length;i+=4)ls.push(.2126*lin(d[i])+.7152*lin(d[i+1])+.0722*lin(d[i+2]));
+    ls.sort((a,b)=>a-b);const q=p=>ls[Math.min(ls.length-1,Math.floor(p*ls.length))];
+    return {med:+(ls.reduce((a,b)=>a+b,0)/ls.length).toFixed(4),max:+q(.95).toFixed(4),min:+q(.05).toFixed(4)};
+  }catch(e){return {med:.5,max:1,min:0}}
+}
+// Guarda uma foto da cara (tipo: 'av' | 'capaFoto' | 'fundoFoto'). A foto antiga do mesmo lugar é apagada.
+async function _caraGuardar(file,tipo){
+  if(!CARA_FOTOS[tipo])throw new Error('tipo');
+  let r;
+  try{r=await _caraReduzir(file,tipo)}catch(e){toast(t('Não consegui abrir essa foto. Tente uma em JPG ou PNG.'),true);throw e}
+  const k=await imgSalvar(r.blob,r.w,r.h);
+  if(!_bgCfg)_bgCfg=_bgLerCfg();
+  const velha=_bgCfg[tipo]&&_bgCfg[tipo].k;
+  _bgCfg[tipo]={k,w:r.w,h:r.h,x:50,y:50,z:1,lum:r.lum};_bgGravarCfg();
+  if(velha&&velha!==k){_caraUrlSolta(velha);imgApagar(velha).catch(()=>{})}
+  return _bgCfg[tipo];
+}
+// Tira a foto de um lugar (a letra, o desenho da capa ou a cor do fundo voltam).
+function _caraTirar(tipo){
+  if(!_bgCfg)_bgCfg=_bgLerCfg();
+  const f=_bgCfg[tipo];if(!f)return false;
+  _bgCfg[tipo]=null;_bgGravarCfg();_caraUrlSolta(f.k);imgApagar(f.k).catch(()=>{});
+  return true;
+}
+// Endereço da foto para mostrar na tela (um por chave, reaproveitado).
+const _caraUrls={};
+async function _caraUrl(tipo){
+  if(!_bgCfg)_bgCfg=_bgLerCfg();
+  const f=_bgCfg[tipo];if(!f)return '';
+  if(_caraUrls[f.k])return _caraUrls[f.k];
+  const b=await imgCarregar(f.k).catch(()=>null);if(!b)return '';
+  return _caraUrls[f.k]=URL.createObjectURL(b);
+}
+function _caraUrlSolta(k){if(_caraUrls[k]){try{URL.revokeObjectURL(_caraUrls[k])}catch(e){}delete _caraUrls[k]}}
+// O véu por cima da foto do fundo: a pessoa escolhe o tom, e o Vox garante a leitura.
+// tom ≤ 0: véu escuro e letra clara; tom > 0: véu claro e letra escura.
+// Devolve {cor, a (0–1), escuro (letra clara?), ajustado (o Vox subiu o véu?), ctr (contraste final)}.
+function _caraVeu(lum,tom,min){
+  lum=lum||{med:.5,max:1,min:0};tom=Math.max(-100,Math.min(100,+tom||0));min=min||4.5;
+  const escuro=tom<=0,quer=.25+.6*Math.abs(tom)/100;
+  let a;
+  if(escuro){const L=Math.max(lum.max,.0001),alvo=1.05/min-.05;a=L<=alvo?0:1-alvo/L}
+  else{const L=Math.min(lum.min,.9999),txt=.0136,alvo=min*(txt+.05)-.05;a=L>=alvo?0:(alvo-L)/(1-L)}
+  a=Math.min(.95,Math.max(0,a));
+  const fim=Math.max(a,quer),ajustado=a>quer+.005;
+  const Lf=escuro?lum.max*(1-fim):lum.min+(1-lum.min)*fim;
+  const ctr=escuro?1.05/(Lf+.05):(Lf+.05)/(.0136+.05);
+  return {cor:escuro?'#0b1220':'#ffffff',a:+Math.min(.95,fim).toFixed(3),escuro,ajustado,ctr:+ctr.toFixed(2)};
 }
 // ── lote 20.4: a fala vira post (voo do microfone até o post, o tipo estala, título sugerido sem chamada a mais) ──
 let _estFalou=0,_estSug=null;
