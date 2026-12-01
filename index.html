@@ -12148,7 +12148,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.01.9';
+const VOX_VERSION='2026.12.01.10';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -15478,6 +15478,8 @@ let I18N_EN={
 "Detecta o idioma e traduz — ou escolha você mesmo":"Detects the language and translates — or choose it yourself",
 "Trecho colado":"Pasted excerpt",
 "Novo código de recuperação":"New recovery code",
+"Ver de outro jeito":"See it another way",
+"Blog, Calendário, Mapa, Diário e outros":"Blog, Calendar, Map, Journal and more",
 // [EQUIPE C] traduções novas entram ACIMA desta linha
 "Guias amigáveis nas funções avançadas (diarização, provedores, primeiros usos). Recomendado.":"Friendly guides on advanced features (diarization, providers, first uses). Recommended.",
 "Zerar o app":"Reset the app",
@@ -26565,6 +26567,32 @@ let _tvxIlhaEl=null,_tvxIlhaModo='';
 // quadro, e a ilha tampava o título dele no celular).
 // No Blog quem troca de tela é o livrinho da capa (plano 36, fase 7): a ilha não aparece lá.
 const TVX_ILHA_MODOS={painel:'>#painelOv .pn-cab>div:first-child',diario:'',mundos:'',conversa:'#cchat-overlay .cchat-header'};
+// Fase 12 (Dona Lúcia + especialista, M1): no celular o Blog só existia dentro de Pastas.
+// O ⋯ Mais do alto ganha a linha "Ver de outro jeito", que abre o menu de telas.
+function _tvxMaisLinha(){
+  const g=document.querySelector('#hdMoreDrop .hdm-grupo[style*="--i:1"]');if(!g||document.getElementById('btnHdmTelas'))return;
+  const cab=g.querySelector('.hdm-cab');
+  const it=document.createElement('div');it.className='hdm-item';
+  it.innerHTML=`<button class="hdm-linha" id="btnHdmTelas" type="button" aria-haspopup="menu" aria-expanded="false"><span class="hdm-bolha" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg></span><span class="hdm-txt"><span class="hdm-t">${escHtml(t('Ver de outro jeito'))}</span><span class="hdm-sub">${escHtml(t('Blog, Calendário, Mapa, Diário e outros'))}</span></span></button>`;
+  it.querySelector('button').addEventListener('click',e=>{
+    e.stopPropagation();_hdMoreFechar();
+    // abre ancorado no ⋯ do alto (o menu Mais está saindo da tela)
+    setTimeout(()=>_tvxAbrir(document.getElementById('btnHdMore'),'mais'),0);
+  });
+  if(cab)cab.after(it);else g.prepend(it);
+}
+// Tocar fora do ⋯ Mais só fecha o menu: o toque não atravessa para o card de baixo
+// (no celular ele abria o card e o botão de gravar mudava de função).
+document.addEventListener('pointerdown',e=>{
+  const d=document.getElementById('hdMoreDrop');if(!d||!d.classList.contains('on'))return;
+  const w=document.getElementById('hdMoreWrap');if(w&&w.contains(e.target))return;
+  if(e.target.closest&&e.target.closest('.tvx-balao,#tvxBalao'))return;
+  _hdMoreFechar();
+  const engole=ev=>{ev.preventDefault();ev.stopPropagation();ev.stopImmediatePropagation()};
+  window.addEventListener('click',engole,{capture:true,once:true});
+  setTimeout(()=>window.removeEventListener('click',engole,true),700);
+},true);
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',_tvxMaisLinha);else _tvxMaisLinha();
 function _tvxIlhaMontar(){
   if(_tvxIlhaEl)return _tvxIlhaEl;
   const b=document.createElement('button');
