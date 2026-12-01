@@ -7372,7 +7372,11 @@ body.colagem-puxando,body.colagem-puxando *{cursor:grabbing!important;user-selec
 .bg-ov .camarim-c.entra-e{animation:camarimE .22s cubic-bezier(.22,1,.36,1)}
 @keyframes camarimD{from{opacity:0;transform:translateX(16px)}}
 @keyframes camarimE{from{opacity:0;transform:translateX(-16px)}}
-.bg-ov .camarim-pe{padding:10px 14px;border-top:1px solid var(--line)}
+.bg-ov .camarim-pe{padding:10px 14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+/* Fase 12: "Voltar a como era" desfaz de verdade (o "segure" só mostra) */
+.bg-ov .camarim-volta{min-height:40px;border-radius:12px;border:0;background:none;color:var(--ink2,var(--ink));font:600 13px var(--f-ui);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.bg-ov .camarim-volta:hover{color:var(--ink)}
+.bg-ov .camarim-volta:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
 .bg-ov .camarim-era{width:100%;min-height:42px;border-radius:12px;border:1px solid var(--line2);background:var(--bg);color:var(--ink);font:600 13px var(--f-ui);cursor:pointer;
   touch-action:none;user-select:none;-webkit-user-select:none;transition:background .15s,color .15s,transform .12s}
 .bg-ov .camarim-bt[aria-pressed="true"]{background:var(--acc);color:var(--on-acc);border-color:transparent}
@@ -12069,7 +12073,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.01.5';
+const VOX_VERSION='2026.12.01.6';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -15311,6 +15315,9 @@ let I18N_EN={
 "A foto virou o fundo.":"The photo became the background.",
 "Segure para ver como era":"Hold to see how it was",
 "Pôr aqui":"Put here",
+"Voltar a como era":"Go back to how it was",
+"O blog voltou a como era.":"The blog went back to how it was.",
+"Mostrando só {t}.":"Showing only {t}.",
 // [EQUIPE C] traduções novas entram ACIMA desta linha
 "Guias amigáveis nas funções avançadas (diarização, provedores, primeiros usos). Recomendado.":"Friendly guides on advanced features (diarization, providers, first uses). Recommended.",
 "Zerar o app":"Reset the app",
@@ -50483,7 +50490,7 @@ function _camarimAbrir(){
   el.innerHTML=`<div class="camarim-cab"><b>${escHtml(t('Camarim'))}</b><small>${escHtml(t('Passe o mouse numa opção para provar; clique para ficar.'))}</small></div>
     <div class="camarim-abas" role="tablist" aria-label="${escHtml(t('Partes do blog'))}">${abas.map(([k,n])=>`<button type="button" class="camarim-aba" role="tab" id="camarimAba-${k}" data-aba="${k}" aria-controls="caraBal" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CAMARIM_IC[k]||''}</svg><span>${escHtml(n)}</span></button>`).join('')}<span class="camarim-ind" aria-hidden="true"></span></div>
     <div id="caraBal" class="camarim-c" role="tabpanel"><div class="cara-bal-c"></div></div>
-    <div class="camarim-pe"><button type="button" class="camarim-era" aria-describedby="camarimEraDica">${escHtml(t('Segure para ver como era'))}</button><span id="camarimEraDica" hidden>${escHtml(t('Enquanto você segura, o blog mostra como estava quando o Camarim abriu.'))}</span></div>`;
+    <div class="camarim-pe"><button type="button" class="camarim-era" aria-describedby="camarimEraDica">${escHtml(t('Segure para ver como era'))}</button><span id="camarimEraDica" hidden>${escHtml(t('Enquanto você segura, o blog mostra como estava quando o Camarim abriu.'))}</span><button type="button" class="camarim-volta" hidden>${escHtml(t('Voltar a como era'))}</button></div>`;
   ov.appendChild(el);ov.classList.add('camarim-on');
   el.querySelector('.camarim-abas').addEventListener('click',e=>{const b=e.target.closest('.camarim-aba');if(b){e.stopPropagation();_camarimIr(b.dataset.aba)}});
   el.addEventListener('pointerover',_camarimProvar);el.addEventListener('pointerout',_camarimDesprovar);
@@ -50495,6 +50502,9 @@ function _camarimAbrir(){
   era.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();_camarimEra(true)}});
   era.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')_camarimEra(false)});
   era.addEventListener('blur',()=>_camarimEra(false));
+  el.querySelector('.camarim-volta').addEventListener('click',e=>{e.stopPropagation();_camarimVoltar()});
+  // depois de cada escolha, o "Voltar a como era" aparece se algo mudou
+  el.addEventListener('click',()=>{clearTimeout(_camarimVoltaVer._t);clearTimeout(_camarimVoltaVer._t2);_camarimVoltaVer._t=setTimeout(_camarimVoltaVer,150);_camarimVoltaVer._t2=setTimeout(_camarimVoltaVer,900)},true);// a Equipe B grava depois da animação
   _camarimPos();
   _camarimIr(_camarimAtiva,false,true);
   if(!_voxReduzMov()){el.classList.add('entra');setTimeout(()=>el.classList.remove('entra'),300)}
@@ -50584,6 +50594,29 @@ function _camarimDesprovar(e,ja){
   const cap=document.getElementById('bgCapa');
   if(cap&&p.antes){cap.dataset.capa=p.antes.capa;cap.innerHTML=p.antes.html;if(_bgCfg&&_bgCfg.capaFoto)_caraPintar()}
 }
+// O blog com a cara que está em _bgCfg (usado pelo "segure" e pelo "Voltar a como era").
+function _camarimRepintar(){
+  const ov=document.getElementById('blogOverlay');if(!ov||!_bgCfg)return;
+  ov.dataset.pal=_bgCfg.pal;
+  try{_bgAplicarCara()}catch(e){}
+  const cap=ov.querySelector('#bgCapa');
+  if(cap&&!_bgCfg.capaFoto){cap.dataset.capa=_bgCfg.capa;cap.innerHTML=_bgCfg.capa==='onda'?_bgCapaOnda():''}
+  try{_caraPintar()}catch(e){}
+  try{_largAplicar()}catch(e){}
+}
+function _camarimMudou(){return !!(_camarimAntes&&_bgCfg)&&JSON.stringify(_camarimAntes)!==JSON.stringify(_camarimSegura&&_camarimGuarda?_camarimGuarda:_bgCfg)}
+function _camarimVoltaVer(){const b=document.querySelector('#camarim .camarim-volta');if(b)b.hidden=!_camarimMudou()}
+// "Voltar a como era": desfaz tudo o que mudou desde que o Camarim abriu (com Desfazer no aviso).
+function _camarimVoltar(){
+  if(!_camarimMudou())return;
+  _camarimEra(false);_camarimDesprovar(null,true);
+  const agora=JSON.parse(JSON.stringify(_bgCfg));
+  _bgCfg=JSON.parse(JSON.stringify(_camarimAntes));_bgGravarCfg();_camarimRepintar();_camarimVoltaVer();
+  try{_camarimLarguraMarca()}catch(e){}
+  if(_camarimEl())try{_camarimIr(_camarimAtiva,false,true)}catch(e){}
+  _jzTato(8);
+  toastDesfazer(t('O blog voltou a como era.'),()=>{_bgCfg=agora;_bgGravarCfg();_camarimRepintar();_camarimVoltaVer();if(_camarimEl())try{_camarimIr(_camarimAtiva,false,true)}catch(e){}});
+}
 // ── "Segure para ver como era": enquanto aperta, o blog volta à cara de quando o Camarim abriu ──
 function _camarimEra(sim){
   if(sim===_camarimSegura||!_camarimAntes||!_bgCfg)return;
@@ -50592,12 +50625,7 @@ function _camarimEra(sim){
   _camarimSegura=sim;
   if(sim){_camarimGuarda=_bgCfg;_bgCfg=JSON.parse(JSON.stringify(_camarimAntes))}
   else if(_camarimGuarda){_bgCfg=_camarimGuarda;_camarimGuarda=null}
-  ov.dataset.pal=_bgCfg.pal;
-  try{_bgAplicarCara()}catch(e){}
-  const cap=ov.querySelector('#bgCapa');
-  if(cap&&!_bgCfg.capaFoto){cap.dataset.capa=_bgCfg.capa;cap.innerHTML=_bgCfg.capa==='onda'?_bgCapaOnda():''}
-  try{_caraPintar()}catch(e){}
-  try{_largAplicar()}catch(e){}
+  _camarimRepintar();
   const b=document.querySelector('#camarim .camarim-era');if(b)b.classList.toggle('segurando',sim);
   _camarimSelo(sim?t('como era'):null);
   if(sim)_jzTato(6);
@@ -51109,6 +51137,8 @@ function _seloFiltrar(tipo,b){
   if(fl&&k!=='tudo')fl.hidden=false;// com um tipo só o trilho fica escondido; ligado o filtro, ele aparece pra mostrar o "Tudo"
   _bgFiltrar(k);_jzTato(8);
   if(b&&!_voxReduzMov())_jz(b,'selo-toca',300);
+  // Fase 12 (Dona Lúcia): o filtro esconde posts; o aviso diz isso e traz o caminho de volta
+  if(k!=='tudo')toastDesfazer(t('Mostrando só {t}.').replace('{t}',t(BLOG_TIPOS[k].n).toLowerCase()),()=>{_bgFiltrar('tudo')},t('Mostrar tudo'));
   if(fl&&k!=='tudo')try{fl.scrollIntoView({block:'nearest',behavior:_voxReduzMov()?'auto':'smooth'})}catch(e){}
 }
 function _seloFechar(volta){
