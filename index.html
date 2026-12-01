@@ -12148,7 +12148,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.01.7';
+const VOX_VERSION='2026.12.01.8';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -50585,6 +50585,7 @@ function _camarimAbas(){
   const a=[['capa',t('Capa')],['roda',t('Foto')]];
   if(CARA_PARTES.fundo)a.push(['fundo',t('Fundo')]);
   if(CARA_PARTES.letra)a.push(['letra',t('Letra')]);
+  if(typeof _caraClimasHtml==='function'&&typeof CARA_CLIMAS!=='undefined')a.push(['climas',t('Climas')]);// Fase 9 da 🅱️
   a.push(['largura',t('Largura')]);
   return a;
 }
@@ -50650,7 +50651,7 @@ function _camarimAbrir(){
   era.addEventListener('blur',()=>_camarimEra(false));
   el.querySelector('.camarim-volta').addEventListener('click',e=>{e.stopPropagation();_camarimVoltar()});
   // depois de cada escolha, o "Voltar a como era" aparece se algo mudou
-  el.addEventListener('click',()=>{clearTimeout(_camarimVoltaVer._t);clearTimeout(_camarimVoltaVer._t2);_camarimVoltaVer._t=setTimeout(_camarimVoltaVer,150);_camarimVoltaVer._t2=setTimeout(_camarimVoltaVer,900)},true);// a Equipe B grava depois da animação
+  el.addEventListener('click',()=>{clearTimeout(_camarimVoltaVer._t);clearTimeout(_camarimVoltaVer._t2);_camarimVoltaVer._t=setTimeout(_camarimVoltaVer,150);_camarimVoltaVer._t2=setTimeout(()=>{_camarimVoltaVer();try{_camarimClimasSinc()}catch(e){}},2600)},true);// o clima e o sorteio aplicam com a tinta (~1,7 s)// a Equipe B grava depois da animação
   _camarimPos();
   _camarimIr(_camarimAtiva,false,true);
   if(!_voxReduzMov()){el.classList.add('entra');setTimeout(()=>el.classList.remove('entra'),300)}
@@ -50689,6 +50690,7 @@ function _camarimIr(id,doLapis,primeira){
   const c=el.querySelector('.camarim-c');c.setAttribute('aria-labelledby',nova.id);
   _camarimAtiva=id;
   if(id==='largura'){_caraBalParte=null;c.querySelector('.cara-bal-c').innerHTML=_camarimLarguraHtml()}
+  else if(id==='climas'){_caraBalParte=null;_camarimClimasPintar()}
   else{_caraBalParte=id;_caraBalPintar()}
   _camarimInd(!primeira);
   if(!primeira&&!_voxReduzMov()&&i0!==i1){c.classList.remove('entra-d','entra-e');void c.offsetWidth;c.classList.add(i1>i0?'entra-d':'entra-e');setTimeout(()=>c.classList.remove('entra-d','entra-e'),260)}
@@ -50739,6 +50741,20 @@ function _camarimDesprovar(e,ja){
   if(p.tipo==='larg'){_largAplicar();return}
   const cap=document.getElementById('bgCapa');
   if(cap&&p.antes){cap.dataset.capa=p.antes.capa;cap.innerHTML=p.antes.html;if(_bgCfg&&_bgCfg.capaFoto)_caraPintar()}
+}
+// Aba Climas: a seção da 🅱️ (_caraClimasHtml) dentro do Camarim. As funções dela procuram
+// #caraClimas pelo id; com o painel "A cara" fechado, a cópia escondida dele perde o id.
+function _camarimClimasPintar(){
+  const c=document.querySelector('#camarim .cara-bal-c');if(!c)return;
+  const pn=document.getElementById('bgTemas');if(pn&&pn.hidden)pn.querySelectorAll('#caraClimas').forEach(x=>x.removeAttribute('id'));
+  c.innerHTML=_caraClimasHtml();
+}
+// Depois de um clima, sorteio ou combinação, a aba mostra o que ficou valendo (sem repintar no meio do giro).
+function _camarimClimasSinc(){
+  if(_camarimAtiva!=='climas'||typeof CARA_CLIMAS==='undefined')return;
+  const sec=document.querySelector('#camarim #caraClimas');if(!sec)return;
+  sec.querySelectorAll('[data-clima]').forEach(b=>{const cl=CARA_CLIMAS.find(x=>x[0]===b.dataset.clima);if(cl)b.setAttribute('aria-pressed',String(_caraClimaOn(cl)))});
+  sec.querySelectorAll('.cara-rolo[data-rolo]').forEach(r=>{const j=r.querySelector('.cara-rolo-j');if(j&&!j.classList.contains('gira')&&j.firstElementChild)j.firstElementChild.textContent=_caraRoloNome(r.dataset.rolo,_caraRoloAtual(r.dataset.rolo))});
 }
 // O blog com a cara que está em _bgCfg (usado pelo "segure" e pelo "Voltar a como era").
 function _camarimRepintar(){
