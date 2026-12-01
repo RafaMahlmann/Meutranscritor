@@ -7346,6 +7346,7 @@ body.bg-aberto{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.bg-ov .cara-lp.colagem-squash,.bg-ov .cara-lp.colagem-treme{animation:none}}
 @keyframes colagemTreme{20%{transform:translateX(-5px)}50%{transform:translateX(5px)}80%{transform:translateX(-2px)}}
 .colagem-fantasma{position:fixed;z-index:10006;pointer-events:none;margin:0;border-radius:10px;overflow:hidden;box-shadow:0 18px 36px rgba(0,0,0,.4);transform-origin:50% 50%;will-change:transform}
+.colagem-fantasma.colagem-papelf{background-size:cover;background-position:center}/* o arrasto leva o desenho, não um retângulo vazio */
 body.colagem-puxando,body.colagem-puxando *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
 /* ── Camarim (plano 36, fase 10, Equipe C) ──
    No computador (≥ 1100 px) com o modo de mexer ligado: o balão das
@@ -12073,7 +12074,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.01.6';
+const VOX_VERSION='2026.12.01.7';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -15318,6 +15319,12 @@ let I18N_EN={
 "Voltar a como era":"Go back to how it was",
 "O blog voltou a como era.":"The blog went back to how it was.",
 "Mostrando só {t}.":"Showing only {t}.",
+"Passe o mouse para experimentar; clique para ficar.":"Hover to try it on; click to keep it.",
+"Toque num desenho ou foto e depois em \"Pôr aqui\".":"Tap a design or photo, then \"Put here\".",
+"Arraste um desenho ou foto até o blog, ou toque nele e depois em \"Pôr aqui\".":"Drag a design or photo onto the blog, or tap it and then \"Put here\".",
+"Desenhos para a capa":"Designs for the cover",
+"Desenhos para o fundo":"Designs for the background",
+"Letras do título":"Title lettering",
 // [EQUIPE C] traduções novas entram ACIMA desta linha
 "Guias amigáveis nas funções avançadas (diarização, provedores, primeiros usos). Recomendado.":"Friendly guides on advanced features (diarization, providers, first uses). Recommended.",
 "Zerar o app":"Reset the app",
@@ -26351,6 +26358,8 @@ function _tvxLivroAbrir(sim,peloTeclado){
     if(!_voxReduzMov())_jz(bt,'selo-toca',300);
     _jzTato(8);
     if(peloTeclado&&atual)atual.focus({preventScroll:true});
+    // tela de toque não tem "passar o mouse": o nome do ícone marcado aparece por 2 s
+    if(atual&&matchMedia('(hover:none)').matches){clearTimeout(el._nm);setTimeout(()=>{if(_tvxLivroAberto)_tvxLivroNome(atual)},_voxReduzMov()?0:380);el._nm=setTimeout(()=>_tvxLivroNome(null),2400)}
   }else{
     _tvxLivroNome(null);
     // Fechando: a barrinha continua visível enquanto recolhe (360 ms).
@@ -50487,7 +50496,7 @@ function _camarimAbrir(){
   _camarimAntes=JSON.parse(JSON.stringify(_bgCfg));_camarimSegura=false;_camarimProva=null;
   const el=document.createElement('aside');el.id='camarim';el.className='camarim';el.setAttribute('aria-label',t('Camarim'));
   const abas=_camarimAbas();if(!abas.some(a=>a[0]===_camarimAtiva))_camarimAtiva='capa';
-  el.innerHTML=`<div class="camarim-cab"><b>${escHtml(t('Camarim'))}</b><small>${escHtml(t('Passe o mouse numa opção para provar; clique para ficar.'))}</small></div>
+  el.innerHTML=`<div class="camarim-cab"><b>${escHtml(t('Camarim'))}</b><small>${escHtml(t('Passe o mouse para experimentar; clique para ficar.'))}</small></div>
     <div class="camarim-abas" role="tablist" aria-label="${escHtml(t('Partes do blog'))}">${abas.map(([k,n])=>`<button type="button" class="camarim-aba" role="tab" id="camarimAba-${k}" data-aba="${k}" aria-controls="caraBal" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CAMARIM_IC[k]||''}</svg><span>${escHtml(n)}</span></button>`).join('')}<span class="camarim-ind" aria-hidden="true"></span></div>
     <div id="caraBal" class="camarim-c" role="tabpanel"><div class="cara-bal-c"></div></div>
     <div class="camarim-pe"><button type="button" class="camarim-era" aria-describedby="camarimEraDica">${escHtml(t('Segure para ver como era'))}</button><span id="camarimEraDica" hidden>${escHtml(t('Enquanto você segura, o blog mostra como estava quando o Camarim abriu.'))}</span><button type="button" class="camarim-volta" hidden>${escHtml(t('Voltar a como era'))}</button></div>`;
@@ -50743,12 +50752,12 @@ function _colagemPintar(){
   const carimbos=[['tema',t('Letra do tema'),'var(--bg-tit-f0,inherit)']].concat(BLOG_FONTES.map((f,i)=>[String(i),f[0],f[1]])).map(([v,nm,ff])=>
     `<button type="button" class="colagem-peca colagem-carimbo" data-tipo="carimbo" data-v="${v}" aria-pressed="false" aria-label="${escHtml(t('Letra do título: {n}').replace('{n}',nm))}" title="${escHtml(nm)}" style="font-family:${v==='tema'?'inherit':escHtml(ff)}">Aa</button>`).join('');
   const vazio=_colagemCarregou&&!_colagemFotos.length?`<p class="colagem-vazio">${escHtml(t('Os seus posts ainda não têm foto. Traga uma.'))}</p>`:'';
-  m.innerHTML=`<div class="colagem-cab"><div><b>${escHtml(t('Mesa de colagem'))}</b><small>${escHtml(toque?t('Toque numa peça e depois em "Pôr aqui".'):t('Arraste uma peça até o blog, ou toque nela e depois em "Pôr aqui".'))}</small></div>${m.classList.contains('folha')?`<button type="button" class="colagem-x" aria-label="${escHtml(t('Fechar a mesa'))}">×</button>`:''}</div>
+  m.innerHTML=`<div class="colagem-cab"><div><b>${escHtml(t('Mesa de colagem'))}</b><small>${escHtml(toque?t('Toque num desenho ou foto e depois em "Pôr aqui".'):t('Arraste um desenho ou foto até o blog, ou toque nele e depois em "Pôr aqui".'))}</small></div>${m.classList.contains('folha')?`<button type="button" class="colagem-x" aria-label="${escHtml(t('Fechar a mesa'))}">×</button>`:''}</div>
     <section><h5>${escHtml(t('Fotos'))}</h5><div class="colagem-g"><label class="colagem-add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>${escHtml(t('Trazer foto'))}</span><input type="file" accept="image/*"></label>${fotos}${vazio}</div></section>
-    <section><h5>${escHtml(t('Papéis desenhados'))}</h5><div class="colagem-g">${papeis}</div></section>
-    ${_colagemFundoPronto()?`<section><h5>${escHtml(t('Papéis de fundo'))}</h5><div class="colagem-g">${CARA_FUNDOS.map(([id,nm])=>{let u='';try{const d=_caraFundoDes(id,_bgCfg.pal,'mini');u=d&&d.url||''}catch(e){}
+    <section><h5>${escHtml(t('Desenhos para a capa'))}</h5><div class="colagem-g">${papeis}</div></section>
+    ${_colagemFundoPronto()?`<section><h5>${escHtml(t('Desenhos para o fundo'))}</h5><div class="colagem-g">${CARA_FUNDOS.map(([id,nm])=>{let u='';try{const d=_caraFundoDes(id,_bgCfg.pal,'mini');u=d&&d.url||''}catch(e){}
       return `<button type="button" class="colagem-peca colagem-papelf" data-tipo="papelf" data-v="${escHtml(id)}" aria-pressed="false" aria-label="${escHtml(t('Papel de fundo: {n}').replace('{n}',t(nm)))}" title="${escHtml(t(nm))}"${u?` style="background-image:url(&quot;${escHtml(u)}&quot;)"`:''}></button>`}).join('')}</div></section>`:''}
-    <section><h5>${escHtml(t('Carimbos de letra'))}</h5><div class="colagem-g">${carimbos}</div></section>`;
+    <section><h5>${escHtml(t('Letras do título'))}</h5><div class="colagem-g">${carimbos}</div></section>`;
   if(_colagemSel){const p=m.querySelector(`.colagem-peca[data-tipo="${_colagemSel.tipo}"][data-v="${CSS.escape(String(_colagemSel.v))}"]`);if(p)p.setAttribute('aria-pressed','true');else _colagemCancelar()}
 }
 // As polaroides: as fotos que já estão nos posts deste mundo (as mais novas primeiro, até 12).
@@ -50874,6 +50883,7 @@ function _colagemSoltar(e,cancelou){
   }else{
     // volta voando para a mesa (320 ms, mola); se caiu num lugar errado, o lugar treme
     if(a.errada){const el=_colagemZonaEl(a.errada);if(el&&!_voxReduzMov())_jz(el,'colagem-treme',300);toast(t('Essa peça vai em: {l}.').replace('{l}',_colagemOndeVai(tipo)))}
+    else if(!cancelou)toast(t('Essa peça vai em: {l}.').replace('{l}',_colagemOndeVai(tipo)));// soltou no meio do nada: diz onde vai
     if(_voxReduzMov()){g.remove();p.style.opacity='';return}
     g.style.transition='transform .32s cubic-bezier(.2,1.4,.36,1)';g.style.transform=`translate(${a.r.left}px,${a.r.top}px) rotate(0deg) scale(1)`;
     setTimeout(()=>{g.remove();p.style.opacity=''},330);
@@ -51007,6 +51017,9 @@ function _largAplicar(w){
   const x=Math.min(w||_largAtual(),_largTeto());
   ov.style.setProperty('--bg-larg',x+'px');
   ov.querySelectorAll('.larg-alca').forEach(h=>{h.setAttribute('aria-valuenow',String(x));h.setAttribute('aria-valuetext',x+' px')});
+  // o botão diz qual largura está valendo (Estreita / Larga); no padrão, só "Largura"
+  const nm=(LARG_IMAS.find(i=>i[0]===x&&i[0]!==LARG_PADRAO)||[])[1],sp=ov.querySelector('.larg-bt span');
+  if(sp)sp.textContent=nm?t(nm):t('Largura');
   _largPosicionar();
   // A Mesa de colagem decide entre ficar ao lado ou virar botão pelo espaço que sobra:
   // com a coluna mais larga ela cobria o blog (achado da Dona Lúcia, Fase 12).
@@ -51058,7 +51071,7 @@ function _largPor(w,modo){
   if(col&&!calmo&&modo!=='tecla')_jz(col,'larg-assenta',300);
   if(!calmo)requestAnimationFrame(()=>setTimeout(_largPosicionar,modo==='botao'||modo==='padrao'?400:0));
   const nome=(LARG_IMAS.find(x=>x[0]===w)||[])[1];
-  _largDiz(modo==='padrao'?t('Voltou ao padrão · {px} px').replace('{px}',w):modo==='botao'&&nome?t(nome)+' · '+w+' px':t('Guardado · {px} px').replace('{px}',w),true);
+  _largDiz(modo==='padrao'?t('Voltou ao padrão · {px} px').replace('{px}',w):modo==='botao'&&nome?t(nome):t('Guardado · {px} px').replace('{px}',w),true);
   _jzTato(8);
 }
 function _largPegar(e){
