@@ -7444,6 +7444,14 @@ body.colagem-puxando,body.colagem-puxando *{cursor:grabbing!important;user-selec
 .bg-ov[data-jeito="revista"] .cara-lp[data-parte="capa"],.bg-ov[data-jeito="revista"] .cara-lp[data-parte="roda"]{display:none}
 .bg-ov.cara-mexe [data-zona]{outline:2px dashed var(--acc);outline-offset:3px;animation:caraRespira 1.6s ease-in-out infinite;cursor:pointer}
 .bg-ov.cara-mexe .bg-av[data-zona]{outline-offset:5px}
+.bg-ov.cara-mexe [data-escreve]{cursor:text;border-radius:6px}
+.bg-ov.cara-mexe .bg-desc[data-escreve]{outline:2px dashed color-mix(in srgb,var(--acc) 55%,transparent);outline-offset:3px}
+.bg-ov.cara-mexe [data-escreve]:focus{outline:2px solid var(--acc);outline-offset:3px;animation:none;background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.bg-ov.cara-mexe [data-escreve]:empty::before{content:attr(data-ph);opacity:.45;pointer-events:none}
+.bg-me-txt{display:grid;gap:10px;margin:12px 0 4px}
+.bg-me-txt .bg-nota{margin:0}
+@media(min-width:641px){.bg-me-txt{grid-template-columns:1fr 1fr}.bg-me-txt .bg-nota{grid-column:1/-1}}
+@media(pointer:coarse){.bg-me-txt .bg-campo input{font-size:16px}}
 @keyframes caraRespira{50%{outline-color:color-mix(in srgb,var(--acc) 30%,transparent)}}
 .bg-ov.cara-mexe .bg-capa[data-capa="foto"]{touch-action:none;cursor:grab}
 .bg-ov.cara-mexe .bg-capa.cara-arrasta{cursor:grabbing}
@@ -12063,7 +12071,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.01.1';
+const VOX_VERSION='2026.12.01.2';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -14720,6 +14728,10 @@ let I18N_EN={
 "Capa":"Cover",
 "Criar um post":"Create a post",
 "Descrição do blog":"Blog description",
+"Título do blog":"Blog title",
+"Frase de baixo":"Line below",
+"Também dá para tocar no título ou na frase e escrever ali mesmo.":"You can also tap the title or the line below it and type right there.",
+"Título vazio usa o nome do mundo. Tudo aqui vale só para este mundo.":"An empty title uses the world's name. Everything here applies to this world only.",
 "Escreva alguma coisa antes de publicar.":"Write something before publishing.",
 "Escreva aqui. **negrito**, *itálico* e # título funcionam.":"Write here. **bold**, *italic* and # heading work.",
 "Escrever":"Write",
@@ -50042,7 +50054,7 @@ const BLOG_IC={
 let _bgCfg=null,_bgFiltro='tudo',_bgTag=null,_bgObs=null,_bgObsT=0,_bgUrls=[],_bgVistos=null,_bgSom=null,_bgFontes=false,_bgPintou=false,_bgMicT=0;
 function _bgLerCfg(){
   let c={};try{c=JSON.parse(localStorage.getItem('vox_blog')||'{}')||{}}catch(e){}
-  return {pal:BLOG_PALS.some(p=>p.id===c.pal)?c.pal:'noite',capa:BLOG_CAPAS.some(x=>x[0]===c.capa)?c.capa:'onda',desc:typeof c.desc==='string'?c.desc.slice(0,90):'',
+  return {pal:BLOG_PALS.some(p=>p.id===c.pal)?c.pal:'noite',capa:BLOG_CAPAS.some(x=>x[0]===c.capa)?c.capa:'onda',desc:typeof c.desc==='string'?c.desc.slice(0,90):'',titulo:typeof c.titulo==='string'?c.titulo.slice(0,60):'',
     jeito:BLOG_JEITOS[c.jeito]?c.jeito:'painel',
     fonte:(c.fonte==='tema'||(/^\d$/.test(c.fonte)&&BLOG_FONTES[+c.fonte]))?c.fonte:'tema',
     cor:BLOG_CORES[c.cor]?c.cor:'auto',fundo:BLOG_FUNDOS[c.fundo]?c.fundo:'tema',dest:BLOG_DEST[c.dest]?c.dest:'tema',
@@ -50050,6 +50062,8 @@ function _bgLerCfg(){
     forma:c.forma==='quadrado'?'quadrado':'redondo',..._caraLerCfg(c)}; // plano 36 (🅱️): fotos da cara e tom
 }
 function _bgGravarCfg(){try{localStorage.setItem('vox_blog',JSON.stringify(_bgCfg))}catch(e){}}
+// O título do blog: o que a pessoa escreveu ou, vazio, o nome do mundo.
+function _bgTitulo(){return (_bgCfg&&_bgCfg.titulo)||_mundoAtual().nome||t('Meu blog')}
 // As letras dos temas só são buscadas quando o blog abre (o resto do app não
 // paga por elas). Sem internet, cada tema cai na letra reserva e continua legível.
 function _bgCarregarFontes(){
@@ -50261,17 +50275,18 @@ function fecharBlog(opts){
 }
 function _bgPintarCab(){
   const ov=document.getElementById('blogOverlay');if(!ov)return;
-  const nome=_mundoAtual().nome||t('Meu blog');
+  const nome=_bgTitulo();
   const capa=ov.querySelector('#bgCapa');
   if(_bgCfg.capaFoto)capa.dataset.capa='foto';else{capa.dataset.capa=_bgCfg.capa;capa.innerHTML=_bgCfg.capa==='onda'?_bgCapaOnda():''}
   if(!_bgCfg.av)ov.querySelector('#bgAvG').textContent=_bgIni(nome);
   _caraPintar(); // plano 36: a foto da capa e a da roda, quando a pessoa pôs
-  ov.querySelector('#bgTit').textContent=nome;
+  const ti=ov.querySelector('#bgTit');if(document.activeElement!==ti)ti.textContent=nome;
   // Revista: a linha da edição (data, posts e minutos de voz). Escondida nos outros jeitos.
   let rl=ov.querySelector('#bgRvLinha');if(!rl){rl=document.createElement('p');rl.className='bg-rv-linha';rl.id='bgRvLinha';ov.querySelector('#bgTit').before(rl)}
   {const ns=_bgNotas(),min=Math.round(ns.reduce((s,c)=>s+_bgFalado(c),0)/60);
     rl.innerHTML=`<span>${escHtml(new Date().toLocaleDateString(getLocale(),{day:'numeric',month:'long',year:'numeric'}))}</span><span>${escHtml(t('{n} posts').replace('{n}',ns.length))}</span>${min?`<span>${escHtml(t('{m} min de voz').replace('{m}',min))}</span>`:''}`}
   const d=ov.querySelector('#bgDesc');
+  if(document.activeElement===d)return; // escrevendo nela agora (modo A cara)
   // Sem descrição própria: a frase do blog, com a "voz" em onda.
   if(_bgCfg.desc)d.textContent=_bgCfg.desc;
   else{const f=t('Seu blog nasce da sua {voz}.'),[a,b]=f.split('{voz}');d.innerHTML=escHtml(a)+'<span class="bg-onda">'+[...t('voz')].map((l,i)=>`<span style="--i:${i}">${escHtml(l)}</span>`).join('')+'</span>'+escHtml(b||'')}
@@ -50279,7 +50294,7 @@ function _bgPintarCab(){
 function _bgPintar(){
   const ov=document.getElementById('blogOverlay');if(!ov)return;
   const feed=ov.querySelector('#bgFeed');
-  const nome=_mundoAtual().nome||t('Meu blog');
+  const nome=_bgTitulo();
   const notas=_bgNotas();
   _bgUrls.forEach(u=>{try{URL.revokeObjectURL(u)}catch(e){}});_bgUrls=[];
   // filtro: só os tipos que existem neste blog
@@ -51767,6 +51782,7 @@ function _caraModo(sim){
   if(!cab)return;
   const zonas={capa:'#bgCapa',roda:'#bgAvG',cores:'#bgTit'};
   Object.keys(zonas).forEach(k=>{const el=ov.querySelector(zonas[k]);if(el){if(sim)el.dataset.zona=k;else delete el.dataset.zona}});
+  _bgEscreveLiga(sim);
   if(sim&&!cab.querySelector('.cara-lp'))Object.keys(CARA_PARTES).forEach((k,i)=>{
     const b=document.createElement('button');b.type='button';b.className='cara-lp';b.dataset.parte=k;b.style.setProperty('--k',i);
     b.innerHTML=CARA_IC_LAPIS+'<span>'+escHtml(t(CARA_PARTES[k]))+'</span>';
@@ -51801,7 +51817,7 @@ function _caraPosLapis(){
   poe('fundo',cab,(r,b)=>[r.right-b.offsetWidth-4,r.bottom-b.offsetHeight-2]);
 }
 function _caraZonaClique(e){
-  if(!_caraMexendo()||e.target.closest('.cara-lp,.cara-bal'))return;
+  if(!_caraMexendo()||e.target.closest('.cara-lp,.cara-bal,[data-escreve]'))return;
   if(Date.now()-_caraArrastou<350)return;
   const z=e.target.closest('[data-zona]');if(z)_caraBalAbrir(z.dataset.zona,z);
 }
@@ -51889,7 +51905,7 @@ let _caraNova=null,_caraVoando=0; // _caraNova: {orig,w,h,url} — ainda não gu
 function _caraOndeFica(w,h){return w/h>=1.25?'capaFoto':'av'}
 // Miniatura do blog. o.capa: 'nova' | 'foto' | id de desenho (sem = como está); o.av: 'nova' (sem = como está).
 function _caraMiniHtml(o){
-  const c=_bgCfg,tits=_bgMeTitulos(),nm=_mundoAtual().nome||t('Meu blog');
+  const c=_bgCfg,tits=_bgMeTitulos(),nm=_bgTitulo();
   const a=escHtml(tits[0]||t('Seu primeiro post')),b=tits[1]?escHtml(tits[1]):'';
   const cp=o.capa||(c.capaFoto?'foto':c.capa),fotoCapa=cp==='nova'?'nova':cp==='foto'?'capaFoto':'';
   const capa=fotoCapa?`<span class="bg-capa cara-mn-capa" data-capa="foto"><img class="cara-img" alt="" draggable="false" data-foto="${fotoCapa}"></span>`
@@ -52216,7 +52232,7 @@ function _caraPintar(){
     let im=cap.querySelector('.cara-img');if(!im){cap.innerHTML='<img class="cara-img" alt="" draggable="false">';im=cap.firstChild}
     if(im.getAttribute('src')!==u)im.src=u;im.style.objectPosition='50% '+f.y+'%'};
   const roda=async()=>{if(!av)return;const f=_bgCfg.av;
-    const letra=()=>{av.classList.remove('cara-tem');av.textContent=_bgIni(_mundoAtual().nome||t('Meu blog'))};
+    const letra=()=>{av.classList.remove('cara-tem');av.textContent=_bgIni(_bgTitulo())};
     if(!f){if(av.classList.contains('cara-tem')||!av.textContent)letra();return}
     const u=await _caraUrl('av');if(_bgCfg.av!==f||!av.isConnected)return;
     if(!u){letra();return}
@@ -52497,6 +52513,11 @@ function _bgTemaPintar(p){
   p.innerHTML=`<div class="bg-temas-in">
     <button type="button" class="bg-me-alca" onclick="_bgTemaAlternar()" aria-label="${escHtml(t('Fechar A cara'))}"></button>
     <div class="bg-me-topo"><b>${escHtml(t('A cara do blog'))}</b><div class="bg-me-seg" role="tablist" aria-label="${escHtml(t('A cara do blog'))}"><span class="bg-me-ind" aria-hidden="true"></span><button type="button" role="tab" data-v="prontos" aria-selected="true" onclick="_bgMeVer('prontos')">${escHtml(t('Prontos'))}</button><button type="button" role="tab" data-v="ajustar" aria-selected="false" tabindex="-1" onclick="_bgMeVer('ajustar')">${escHtml(t('Ajustar'))}</button></div></div>
+    <div class="bg-me-txt">
+      <label class="bg-campo"><span>${escHtml(t('Título do blog'))}</span><input type="text" id="bgCampoTit" maxlength="60" value="${escHtml(_bgCfg.titulo||'')}" placeholder="${escHtml(_mundoAtual().nome||t('Meu blog'))}" oninput="_bgTitMuda(this.value)"></label>
+      <label class="bg-campo"><span>${escHtml(t('Frase de baixo'))}</span><input type="text" id="bgCampoDesc" maxlength="90" value="${escHtml(_bgCfg.desc)}" placeholder="${escHtml(t('Seu blog nasce da sua {voz}.').replace('{voz}',t('voz')))}" oninput="_bgDescMuda(this.value)"></label>
+      <p class="bg-nota">${escHtml(t('Também dá para tocar no título ou na frase e escrever ali mesmo.'))}</p>
+    </div>
     <div class="bg-me-vista" data-v="prontos" role="tabpanel">
       <p class="bg-nota">${escHtml(t('Cada um já vem com as cores que combinam. Dá para trocar depois em Ajustar.'))}</p>
       <div class="bg-me-grade">${BLOG_PRONTOS.map(([j,pal],i)=>`<button type="button" class="bg-me-op" onclick="_bgPronto(${i},this)" aria-label="${escHtml(t(J[j].n)+' · '+nmPal(pal))}"><span class="bg-me-mold">${_bgMiniJeito(j,pal,tits)}</span><span class="bg-me-nm">${escHtml(t(J[j].n)+' · '+nmPal(pal))}<small>${escHtml(t(J[j].d))}</small></span></button>`).join('')}<button type="button" class="bg-me-op" data-agora="1" onclick="_bgPronto(-1,this)" aria-label="${escHtml(t('Como está agora'))}"><span class="bg-me-mold">${_bgMiniJeito(c.jeito,c.pal,tits,1)}</span><span class="bg-me-nm">${escHtml(t('Como está agora'))}<small>${escHtml(t(J[c.jeito].n)+' · '+nmPal(c.pal))}</small></span></button></div>
@@ -52525,8 +52546,7 @@ function _bgTemaPintar(p){
       ${_bgRadios('dest',t('Destaque'),_bgSws(BLOG_DEST,t('Do tema')),c.dest)}
       <p class="bg-nota">${escHtml(t('A cor das letras se ajusta sozinha ao fundo. Trocar de tema volta o fundo e o destaque ao jeito do tema.'))}</p>
     </div></details>
-    <label class="bg-campo"><span>${escHtml(t('Descrição do blog'))}</span><input type="text" maxlength="90" value="${escHtml(_bgCfg.desc)}" placeholder="${escHtml(t('Seu blog nasce da sua {voz}.').replace('{voz}',t('voz')))}" oninput="_bgDescMuda(this.value)"></label>
-    <p class="bg-nota">${escHtml(t('O título do blog é o nome do mundo. Tudo aqui vale só para este mundo.'))} ${escHtml(t('No teclado, Shift+P passa para o próximo tema.'))}</p>
+    <p class="bg-nota">${escHtml(t('Título vazio usa o nome do mundo. Tudo aqui vale só para este mundo.'))} ${escHtml(t('No teclado, Shift+P passa para o próximo tema.'))}</p>
     <button type="button" class="bg-reset" onclick="_bgCaraPadrao()">${escHtml(t('Voltar ao padrão'))}</button>
     </div></details>
     </div>
@@ -52593,7 +52613,7 @@ const _BG_OK='<span class="bg-me-ok" aria-hidden="true"><svg viewBox="0 0 24 24"
 const _BG_DADO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.3" fill="currentColor"/><circle cx="15" cy="15" r="1.3" fill="currentColor"/><circle cx="15" cy="9" r="1.3" fill="currentColor"/><circle cx="9" cy="15" r="1.3" fill="currentColor"/></svg>';
 function _bgMeTitulos(){return _bgNotas().slice(0,2).map(c=>String(c.dataset.sessionName||'').trim()||String(_lvTa(c)?.value||'').replace(/\s+/g,' ').trim().slice(0,30))}
 function _bgMiniJeito(j,pal,tits,vivo){
-  const nome=escHtml(_mundoAtual().nome||t('Meu blog')),a=escHtml(tits[0]||t('Seu primeiro post')),b=tits[1]?escHtml(tits[1]):'';
+  const nome=escHtml(_bgTitulo()),a=escHtml(tits[0]||t('Seu primeiro post')),b=tits[1]?escHtml(tits[1]):'';
   const h=j==='revista'
     ?`<i class="bg-me-k"></i><b class="bg-me-t">${nome}</b><i class="bg-me-r"></i><b class="bg-me-g">${a}</b><i class="bg-me-l"></i><i class="bg-me-l"></i><i class="bg-me-l c"></i>${b?`<i class="bg-me-r"></i><b class="bg-me-g">${b}</b><i class="bg-me-l"></i>`:''}`
     :`<i class="bg-me-capa"></i><i class="bg-me-av"></i><b class="bg-me-t">${nome}</b><span class="bg-me-card"><b>${a}</b><i class="bg-me-l"></i><i class="bg-me-l c"></i></span>${b?`<span class="bg-me-card"><b>${b}</b><i class="bg-me-l"></i></span>`:''}`;
@@ -52648,12 +52668,63 @@ function _bgSurpresa(ev,b){
   if(b&&!_voxReduzMov())_jz(b,'bg-me-gira',720);
   _bgJeitoEscolher(j);if(pal!==_bgCfg.pal)_bgPalEscolher(pal,ev);
 }
-function _bgDescMuda(v){_bgCfg.desc=String(v||'').slice(0,90).trim();_bgGravarCfg();_bgPintarCab()}
+function _bgDescMuda(v){_bgCfg.desc=String(v||'').replace(/\s+/g,' ').slice(0,90).trim();_bgGravarCfg();_bgPintarCab();_bgTxtSinc()}
+function _bgTitMuda(v){v=String(v||'').replace(/\s+/g,' ').slice(0,60).trim();_bgCfg.titulo=v===(_mundoAtual().nome||'')?'':v;_bgGravarCfg();_bgPintarCab();_bgTxtSinc()}
+// Depois de mudar título ou frase: os campos do painel, as miniaturas e o lápis acompanham.
+function _bgTxtSinc(){
+  const a=document.activeElement,ct=document.getElementById('bgCampoTit'),cd=document.getElementById('bgCampoDesc');
+  if(ct&&a!==ct)ct.value=_bgCfg.titulo||'';if(cd&&a!==cd)cd.value=_bgCfg.desc||'';
+  document.querySelectorAll('#bgTemas .bg-me-t').forEach(b=>{b.textContent=_bgTitulo()});
+  if(_caraMexendo())_caraPosLapis();
+}
+// Plano 36 (pedido do Rafa, 01/12): no modo A cara, o título e a frase viram campo ali
+// mesmo. Enter ou sair guarda; Esc desfaz; título vazio volta ao nome do mundo.
+function _bgEscreveLiga(sim){
+  const ov=document.getElementById('blogOverlay');if(!ov)return;
+  [['#bgTit','tit',60,t('Título do blog')],['#bgDesc','desc',90,t('Frase de baixo')]].forEach(([sel,k,max,rot])=>{
+    const el=ov.querySelector(sel);if(!el)return;
+    if(!sim){if(el.dataset.escreve){if(document.activeElement===el)el.blur();el.removeAttribute('contenteditable');['role','aria-label','aria-multiline','tabindex','spellcheck'].forEach(a=>el.removeAttribute(a));delete el.dataset.escreve;delete el.dataset.ph}return}
+    if(el.dataset.escreve)return;
+    el.dataset.escreve=k;
+    try{el.contentEditable='plaintext-only';if(el.contentEditable!=='plaintext-only')throw 0}catch(e){el.contentEditable='true'}
+    el.setAttribute('role','textbox');el.setAttribute('aria-label',rot);el.setAttribute('aria-multiline','false');el.tabIndex=0;el.spellcheck=false;
+    el.dataset.ph=k==='tit'?(_mundoAtual().nome||t('Meu blog')):t('Seu blog nasce da sua {voz}.').replace('{voz}',t('voz'));
+    if(el._escreveOuve)return;el._escreveOuve=1;
+    const texto=()=>String(el.textContent||'').replace(/\s+/g,' ');
+    const guarda=()=>{const v=texto();if(k==='tit')_bgTitMuda(v);else _bgDescMuda(v)};
+    el.addEventListener('focus',()=>{
+      el.dataset.antes=k==='tit'?(_bgCfg.titulo||''):(_bgCfg.desc||'');
+      if(k==='desc'&&!_bgCfg.desc)el.textContent=''; // a frase padrão vira a dica do campo vazio
+      requestAnimationFrame(()=>{if(document.activeElement!==el)return;try{const r=document.createRange();r.selectNodeContents(el);if(k==='desc'&&!el.textContent)r.collapse(true);const sl=getSelection();sl.removeAllRanges();sl.addRange(r)}catch(e){}});
+    });
+    el.addEventListener('keydown',e=>{
+      if(e.key==='Enter'){e.preventDefault();el.blur();return}
+      if(e.key==='Escape'){e.preventDefault();e.stopPropagation();
+        if(k==='tit')_bgCfg.titulo=el.dataset.antes||'';else _bgCfg.desc=el.dataset.antes||'';
+        _bgGravarCfg();el.dataset.desfez='1';el.blur();return}
+    });
+    el.addEventListener('paste',e=>{e.preventDefault();
+      const cola=String((e.clipboardData&&e.clipboardData.getData('text/plain'))||'').replace(/\s+/g,' ');
+      const sl=getSelection(),sel=sl&&sl.rangeCount?String(sl.getRangeAt(0)):'';
+      const cabe=Math.max(0,max-texto().length+sel.length);if(cola&&cabe)document.execCommand('insertText',false,cola.slice(0,cabe))});
+    el.addEventListener('input',()=>{
+      let v=texto();
+      if(!v.trim()&&el.innerHTML)el.innerHTML=''; // o WebKit deixa um <br> no campo apagado (a dica não aparecia)
+      if(v.length>max||/\n/.test(el.textContent)){el.textContent=v.slice(0,max);try{const r=document.createRange();r.selectNodeContents(el);r.collapse(false);const sl=getSelection();sl.removeAllRanges();sl.addRange(r)}catch(e){}}
+      guarda();
+    });
+    el.addEventListener('blur',()=>{
+      if(el.dataset.desfez){delete el.dataset.desfez}else guarda();
+      el.scrollLeft=0;_bgPintarCab();_bgTxtSinc();
+    });
+  });
+}
 // J/K andam entre os posts, Esc fecha (primeiro o painel da cara, depois o blog).
 function _bgTecla(e){
   if(!_blogAberto())return;
   if(document.getElementById('txOverlay')?.classList.contains('on'))return; // janela por cima (Levar): ela cuida da própria tecla
   if(e.key==='Escape'){
+    if(e.target&&e.target.dataset&&e.target.dataset.escreve)return; // título/frase sendo escritos: o próprio campo desfaz
     if(_estEscape(e))return; // Estúdio: Esc fecha só a janelinha e nunca joga fora um rascunho
     if(_caraBalFechar()){e.stopPropagation();return} // plano 36: primeiro o balão do lápis
     const p=document.getElementById('bgTemas');
