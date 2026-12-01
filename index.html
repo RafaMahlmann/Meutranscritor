@@ -7391,15 +7391,21 @@ body.colagem-puxando,body.colagem-puxando *{cursor:grabbing!important;user-selec
 @media (prefers-reduced-motion:reduce){.bg-ov .colagem.entra,.bg-ov .colagem.folha.entra,.bg-ov .colagem-aqui,.bg-ov [data-zona].colagem-squash,.bg-ov [data-zona].colagem-treme{animation:none}.bg-ov .colagem-peca{transition:none}}
 .bg-ov .tvx-livro{position:absolute;top:10px;right:10px;left:10px;z-index:6;height:42px;pointer-events:none;
   --lv-vidro:rgba(8,14,28,.64);--lv-borda:rgba(255,255,255,.32);--lv-ind:rgba(255,255,255,.26)}
-.bg-ov .tvx-livro-bt{position:absolute;right:0;top:0;z-index:2;width:42px;height:42px;border-radius:50%;border:1px solid var(--lv-borda);background:var(--lv-vidro);color:#fff;
+.bg-ov .tvx-livro-bt{position:absolute;right:0;top:0;z-index:2;min-width:42px;height:42px;padding:0 11px;gap:7px;border-radius:21px;border:1px solid var(--lv-borda);background:var(--lv-vidro);color:#fff;font:700 13px/1 var(--f-ui);white-space:nowrap;grid-auto-flow:column;
   display:grid;place-items:center;cursor:pointer;pointer-events:auto;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:transform .12s cubic-bezier(.2,.8,.2,1);-webkit-tap-highlight-color:transparent}
 .bg-ov .tvx-livro-bt:active{transform:scale(.9)}
-.bg-ov .tvx-livro-bt svg{width:19px;height:19px}
+.bg-ov .tvx-livro-bt svg{width:19px;height:19px;flex:none}
+/* Fase 12: no computador o livrinho diz o que é ("Ver como"); no celular fica só o ícone */
+@media(max-width:640px){.bg-ov .tvx-livro-nm{display:none}.bg-ov .tvx-livro-bt{padding:0}}
 .bg-ov .tvx-livro-bt .lv-l{transition:transform .32s cubic-bezier(.2,1.4,.36,1)}
 .bg-ov .tvx-livro.aberto .tvx-livro-bt .lv-l{transform:translateX(-6px)}
-.bg-ov .tvx-livro-bar{position:absolute;right:0;top:0;height:42px;max-width:100%;display:flex;align-items:center;padding:0 46px 0 4px;border-radius:21px;
+.bg-ov .tvx-livro-bar{position:absolute;right:0;top:0;height:42px;max-width:100%;display:flex;align-items:center;padding:0 calc(var(--bw,42px) + 4px) 0 4px;border-radius:21px;
   background:var(--lv-vidro);border:1px solid var(--lv-borda);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);overflow-x:auto;overflow-y:hidden;
-  scrollbar-width:none;overscroll-behavior:contain;clip-path:inset(0 0 0 calc(100% - 42px) round 21px);transition:clip-path .36s cubic-bezier(.22,1,.36,1);pointer-events:none;visibility:hidden}
+  scrollbar-width:none;overscroll-behavior:contain;clip-path:inset(0 0 0 calc(100% - var(--bw,42px)) round 21px);transition:clip-path .36s cubic-bezier(.22,1,.36,1);pointer-events:none;visibility:hidden}
+/* Fase 12: quando a barrinha rola de lado (celular), as beiradas esmaecem para dizer "tem mais" */
+.bg-ov .tvx-livro-bar.mais-e{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 26px);mask-image:linear-gradient(to right,transparent 0,#000 26px)}
+.bg-ov .tvx-livro-bar.mais-d{-webkit-mask-image:linear-gradient(to left,transparent calc(var(--bw,42px) + 2px),#000 calc(var(--bw,42px) + 28px));mask-image:linear-gradient(to left,transparent calc(var(--bw,42px) + 2px),#000 calc(var(--bw,42px) + 28px))}
+.bg-ov .tvx-livro-bar.mais-e.mais-d{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 26px,#000 calc(100% - var(--bw,42px) - 28px),transparent calc(100% - var(--bw,42px) - 2px));mask-image:linear-gradient(to right,transparent 0,#000 26px,#000 calc(100% - var(--bw,42px) - 28px),transparent calc(100% - var(--bw,42px) - 2px))}
 .bg-ov .tvx-livro-bar::-webkit-scrollbar{display:none}
 .bg-ov .tvx-livro.aberto .tvx-livro-bar{clip-path:inset(0 0 0 0 round 21px);pointer-events:auto;visibility:visible}
 .bg-ov .tvx-livro.fechando .tvx-livro-bar{visibility:visible}
@@ -12063,7 +12069,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.01.4';
+const VOX_VERSION='2026.12.01.5';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -26010,9 +26016,13 @@ function _tvxFecharTudo(){
   const ta=_telaAtual();if(ta)TELAS[ta].fechar();
 }
 // A troca única. Devolve true se foi.
+// Saiu do Blog para Mapa/Órbita/Calendário pelo livrinho ou pelo menu: fechar essa
+// tela (o ×) volta ao Blog, não aos cards (achado da Dona Lúcia, Fase 12).
+let _tvxVolta=null;
 function _tvxIr(id){
   const de=_tvxOnde();
   if(id===de)return false;
+  _tvxVolta=(de==='blog'&&TELAS[id])?{para:'blog',de:id}:null;
   if(id==='conversa'){
     const c=_tvxCardConversa();
     if(!c){toast(t('Grave ou escreva uma nota primeiro.'));return false}
@@ -26267,6 +26277,13 @@ function _tvxChip(ch){
 // TVX_TELAS, nos 3 grupos; troca com _tvxIr. O nome aparece numa etiqueta
 // fora da barrinha (a barrinha rola de lado no celular e cortaria uma dica).
 let _tvxLivroAberto=false;
+// As beiradas da barrinha esmaecem só do lado em que ainda tem ícone escondido.
+function _tvxLivroBeiras(){
+  const bar=document.querySelector('#tvxLivro .tvx-livro-bar');if(!bar)return;
+  const rola=bar.scrollWidth>bar.clientWidth+2;
+  bar.classList.toggle('mais-e',rola&&bar.scrollLeft>2);
+  bar.classList.toggle('mais-d',rola&&bar.scrollLeft+bar.clientWidth<bar.scrollWidth-2);
+}
 function _tvxLivroMontar(ov){
   const cab=ov&&ov.querySelector('.bg-cab');if(!cab)return;
   cab.querySelector('#tvxLivro')?.remove();
@@ -26280,7 +26297,7 @@ function _tvxLivroMontar(ov){
   el.style.setProperty('--n',String(k-1));
   const rot=escHtml(t('Ver como: trocar o jeito de ver'));
   el.innerHTML=`<div class="tvx-livro-bar" role="group" aria-label="${escHtml(t('Ver como'))}"><span class="tvx-livro-ind" aria-hidden="true"></span>${h}</div>`+
-    `<button type="button" class="tvx-livro-bt" aria-expanded="false" aria-label="${rot}" title="${escHtml(t('Ver como'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="2"/><line class="lv-l" x1="15" y1="3" x2="15" y2="21"/></svg></button>`+
+    `<button type="button" class="tvx-livro-bt" aria-expanded="false" aria-label="${rot}" title="${escHtml(t('Ver como'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="2"/><line class="lv-l" x1="15" y1="3" x2="15" y2="21"/></svg><span class="tvx-livro-nm" aria-hidden="true">${escHtml(t('Ver como'))}</span></button>`+
     `<span class="tvx-livro-rot" aria-hidden="true"></span>`;
   cab.appendChild(el);
   const bt=el.querySelector('.tvx-livro-bt'),bar=el.querySelector('.tvx-livro-bar');
@@ -26289,7 +26306,8 @@ function _tvxLivroMontar(ov){
   bar.addEventListener('pointerover',e=>{const b=e.target.closest('.tvx-livro-b');if(b)_tvxLivroNome(b)});
   bar.addEventListener('pointerleave',()=>_tvxLivroNome(null));
   bar.addEventListener('focusin',e=>{const b=e.target.closest('.tvx-livro-b');if(b)_tvxLivroNome(b)});
-  bar.addEventListener('scroll',()=>_tvxLivroNome(null),{passive:true});
+  bar.addEventListener('scroll',()=>{_tvxLivroNome(null);_tvxLivroBeiras()},{passive:true});
+  el.style.setProperty('--bw',bt.offsetWidth+'px');// a largura do botão (com o nome, no computador)
   _tvxLivroAberto=false;
 }
 function _tvxLivroEl(){return document.getElementById('tvxLivro')}
@@ -26320,7 +26338,9 @@ function _tvxLivroAbrir(sim,peloTeclado){
     const atual=el.querySelector('.tvx-livro-b[aria-current="true"]');
     _tvxLivroInd(atual,false);
     // O Blog (o atual) aparece na barrinha mesmo quando ela rola de lado (celular).
+    el.style.setProperty('--bw',bt.offsetWidth+'px');
     if(atual)bar.scrollLeft=Math.max(0,atual.offsetLeft-bar.clientWidth/2+atual.offsetWidth/2);
+    _tvxLivroBeiras();
     if(!_voxReduzMov())_jz(bt,'selo-toca',300);
     _jzTato(8);
     if(peloTeclado&&atual)atual.focus({preventScroll:true});
@@ -26410,6 +26430,11 @@ function _tvxIlhaPosicionar(onde){
 }
 function _tvxIlhaSinc(){
   const onde=_tvxOnde();
+  if(_tvxVolta){
+    // ainda na tela que abriu pelo blog (ou trocou entre Mapa/Órbita/Calendário): espera
+    if(TELAS[onde]){_tvxVolta.de=onde;_tvxVolta.viu=1}
+    else if(_tvxVolta.viu||onde==='blog'){const v=_tvxVolta;_tvxVolta=null;if((onde==='masonry'||onde==='list'||onde==='doc')&&v.para==='blog'&&!_blogAberto()){try{abrirBlog()}catch(e){}return}}
+  }
   let mostrar=Object.prototype.hasOwnProperty.call(TVX_ILHA_MODOS,onde);
   // No primeiro céu ("Onde você quer começar?") a pessoa ainda não tem telas.
   try{if(onde==='mundos'&&(_1aLer()||{}).etapa==='ceu')mostrar=false}catch(e){}
