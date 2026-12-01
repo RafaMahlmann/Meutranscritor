@@ -12063,7 +12063,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.01.2';
+const VOX_VERSION='2026.12.01.3';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -36575,7 +36575,8 @@ async function exportProject(){
     learnedRules:JSON.parse(localStorage.getItem('vox_learned_rules')||'null'),
     tagNomes:_nomesCofreAtivo()&&_nomesProntos?_tagNomesLer():JSON.parse(localStorage.getItem('vox_tag_nomes')||'null'),
     // Biblioteca de tags (lote 16): as guardadas e as arquivadas. Backup antigo não tem.
-    tagBiblio:_tagBiblioLer()
+    tagBiblio:_tagBiblioLer(),
+    blog:await _copiaBlog()// plano 36, Fase 12 (🅲): a cara do blog e as fotos dela vão junto
   };
   let json=JSON.stringify(data),protegido=false;
   // Mundo trancado: a cópia sai protegida por uma senha, nunca em texto puro.
@@ -36597,6 +36598,45 @@ async function exportProject(){
   // Etapa 3: se existir uma pasta configurada com permissão concedida,
   // grava o MESMO json ali também — reaproveitando, não duplicando.
   _pastaBackupSalvarSeConfigurada(json);
+  return true;
+}
+// ── A cara do blog na cópia de segurança (plano 36, Fase 12, Equipe C) ──
+// Antes a cópia levava as notas e as fotos dos posts, mas não o vox_blog (tema,
+// capa, roda, fundo, Tom, largura, letra) nem as fotos da cara: restaurar em
+// outro aparelho voltava ao blog padrão. Agora vão o vox_blog do mundo e as
+// fotos da cara em base64 (como as dos posts). Na volta, as fotos são gravadas
+// com a MESMA chave e o vox_blog é posto de volta; quem valida cada campo
+// continua sendo o _bgLerCfg/_caraLerCfg na hora de abrir o blog.
+async function _copiaBlog(){
+  let cfg=null;try{cfg=JSON.parse(localStorage.getItem('vox_blog')||'null')}catch(e){}
+  if(!cfg||typeof cfg!=='object'||Array.isArray(cfg))return null;
+  const fotos={};
+  for(const tp of ['av','capaFoto','fundoFoto']){
+    const f=cfg[tp];if(!f||!f.k)continue;
+    try{const b=await imgCarregar(f.k);if(b)fotos[f.k]=await _blobParaDataURL(await _copiaComTipo(b))}catch(e){}
+  }
+  return {cfg,fotos};
+}
+// A foto volta do armazenamento sem tipo (application/octet-stream): descobre pelos primeiros bytes.
+async function _copiaComTipo(b){
+  if(/^image\//.test(b.type||''))return b;
+  let tp='image/jpeg';
+  try{const u=new Uint8Array(await b.slice(0,12).arrayBuffer());
+    if(u[0]===0x89&&u[1]===0x50&&u[2]===0x4e&&u[3]===0x47)tp='image/png';
+    else if(u[0]===0x52&&u[1]===0x49&&u[2]===0x46&&u[3]===0x46&&u[8]===0x57&&u[9]===0x45&&u[10]===0x42&&u[11]===0x50)tp='image/webp';
+    else if(u[0]===0x47&&u[1]===0x49&&u[2]===0x46)tp='image/gif'}catch(e){}
+  return new Blob([b],{type:tp});
+}
+async function _copiaBlogRestaurar(b){
+  if(!b||typeof b!=='object'||!b.cfg||typeof b.cfg!=='object'||Array.isArray(b.cfg))return false;
+  const chaveOk=k=>typeof k==='string'&&(typeof CARA_CHAVE!=='undefined'?CARA_CHAVE.test(k):/^[\w.-]{1,80}$/.test(k));
+  for(const tp of ['av','capaFoto','fundoFoto']){
+    const f=b.cfg[tp];if(!f||!chaveOk(f.k))continue;
+    const data=b.fotos&&b.fotos[f.k];if(typeof data!=='string'||!/^data:(image\/(png|jpe?g|webp|gif)|application\/octet-stream);base64,/.test(data))continue;
+    try{const blob=await _dataURLParaBlob(data);await imgSalvar(blob,+f.w||0,+f.h||0,f.k)}catch(e){}
+  }
+  try{localStorage.setItem('vox_blog',JSON.stringify(b.cfg))}catch(e){return false}
+  try{if(_blogAberto()){_bgCfg=_bgLerCfg();fecharBlog();abrirBlog()}}catch(e){}
   return true;
 }
 function triggerImportProject(){document.getElementById('projInput').click()}
@@ -36715,6 +36755,7 @@ async function _restoreProject(data){
     if(typeof renderLearningPanel==='function')renderLearningPanel();
   }
   if(data.stats&&typeof updateStats==='function')updateStats();
+  try{if(data.blog)await _copiaBlogRestaurar(data.blog)}catch(e){}// plano 36, Fase 12 (🅲)
   let added=0,skipped=0,voltaram=0;
   for(const it of (data.history||[])){
     const sig=(it.dt||'')+'|'+(it.text||'').slice(0,60);
