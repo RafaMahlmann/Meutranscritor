@@ -7336,6 +7336,14 @@ body.bg-aberto{overflow:hidden}
 .bg-ov [data-zona].colagem-squash{animation:colagemSquash .36s cubic-bezier(.2,1.4,.36,1)}
 @keyframes colagemSquash{0%{transform:scale(.95,1.04)}100%{transform:none}}
 .bg-ov [data-zona].colagem-treme{animation:colagemTreme .3s linear}
+/* o Fundo não tem data-zona: o alvo é o lápis "Fundo" (e o espaço fora da coluna, que acende por dentro) */
+.bg-ov .cara-lp.colagem-pode{outline:2px dashed var(--acc);outline-offset:3px}
+.bg-ov .cara-lp.colagem-alvo{outline:3px solid var(--acc);outline-offset:3px;box-shadow:0 0 0 8px color-mix(in srgb,var(--acc) 22%,transparent)}
+.bg-ov .cara-lp.colagem-squash{animation:colagemSquash .36s cubic-bezier(.2,1.4,.36,1)}
+.bg-ov .cara-lp.colagem-treme{animation:colagemTreme .3s linear}
+.bg-ov .bg-rolo.colagem-fundo-alvo{box-shadow:inset 0 0 0 3px var(--acc),inset 0 0 40px color-mix(in srgb,var(--acc) 25%,transparent)}
+.bg-ov .colagem-papelf{aspect-ratio:.8;background-size:cover;background-position:center}
+@media (prefers-reduced-motion:reduce){.bg-ov .cara-lp.colagem-squash,.bg-ov .cara-lp.colagem-treme{animation:none}}
 @keyframes colagemTreme{20%{transform:translateX(-5px)}50%{transform:translateX(5px)}80%{transform:translateX(-2px)}}
 .colagem-fantasma{position:fixed;z-index:10006;pointer-events:none;margin:0;border-radius:10px;overflow:hidden;box-shadow:0 18px 36px rgba(0,0,0,.4);transform-origin:50% 50%;will-change:transform}
 body.colagem-puxando,body.colagem-puxando *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
@@ -12055,7 +12063,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.11.30.11';
+const VOX_VERSION='2026.12.01.1';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -15291,6 +15299,10 @@ let I18N_EN={
 "provando":"trying",
 "como era":"how it was",
 "Camarim: as opções num painel ao lado do blog":"Dressing room: the options in a panel beside the blog",
+"Papéis de fundo":"Background papers",
+"Papel de fundo: {n}":"Background paper: {n}",
+"Papel no fundo: {n}.":"Paper on the background: {n}.",
+"A foto virou o fundo.":"The photo became the background.",
 // [EQUIPE C] traduções novas entram ACIMA desta linha
 "Guias amigáveis nas funções avançadas (diarização, provedores, primeiros usos). Recomendado.":"Friendly guides on advanced features (diarization, providers, first uses). Recommended.",
 "Zerar o app":"Reset the app",
@@ -50547,9 +50559,23 @@ window.addEventListener('blur',()=>_camarimEra(false));
 // e o único no toque, onde arrastar brigaria com a rolagem). Fotos do
 // computador também podem ser soltas direto na capa ou na roda. Gravar e
 // mostrar é tudo da Equipe B: _caraGuardar, _caraPintar, _caraCapaDesenho.
-const COLAGEM_ZONAS={capa:'#bgCapa',roda:'#bgAvG',titulo:'#bgTit'};
-const COLAGEM_ACEITA={foto:['capa','roda'],papel:['capa'],carimbo:['titulo']};
-const COLAGEM_PARTE={capa:'Capa',roda:'Foto redonda',titulo:'Título'};
+// O Fundo (Fase 4 da Equipe B) não tem data-zona: o alvo dele é o lápis "Fundo"
+// e, no arrasto, também o espaço do blog fora da coluna.
+const COLAGEM_ZONAS={capa:'#bgCapa',roda:'#bgAvG',titulo:'#bgTit',fundo:'.cara-lp[data-parte="fundo"]'};
+const COLAGEM_ACEITA={foto:['capa','roda','fundo'],papel:['capa'],papelf:['fundo'],carimbo:['titulo']};
+const COLAGEM_PARTE={capa:'Capa',roda:'Foto redonda',titulo:'Título',fundo:'Fundo'};
+function _colagemFundoPronto(){return typeof _caraFundoComFoto==='function'&&typeof _caraPorFundo==='function'&&typeof CARA_FUNDOS!=='undefined'}
+// Em que parte está o ponto (ou o alvo de um soltar)? null se em nenhuma.
+function _colagemZonaDe(alvo,so){
+  if(!alvo)return null;
+  for(const k of (so||Object.keys(COLAGEM_ZONAS))){const el=_colagemZonaEl(k);if(el&&(el===alvo||el.contains(alvo)))return k}
+  if((!so||so.includes('fundo'))&&_colagemFundoPronto()&&_colagemZonaEl('fundo')){
+    const ro=document.getElementById('bgRolo'),col=ro&&ro.querySelector('.bg-col');
+    if(ro&&ro.contains(alvo)&&!(col&&col.contains(alvo)))return 'fundo';
+  }
+  return null;
+}
+function _colagemFundoAcende(sim){document.getElementById('bgRolo')?.classList.toggle('colagem-fundo-alvo',!!sim)}
 let _colagemFotos=[],_colagemSel=null,_colagemObs=null,_colagemArr=null,_colagemOcupado=false,_colagemFolha=false,_colagemCarregou=false;
 function _colagemMontar(ov){
   if(!ov)return;
@@ -50624,6 +50650,8 @@ function _colagemPintar(){
   m.innerHTML=`<div class="colagem-cab"><div><b>${escHtml(t('Mesa de colagem'))}</b><small>${escHtml(toque?t('Toque numa peça e depois em "Pôr aqui".'):t('Arraste uma peça até o blog, ou toque nela e depois em "Pôr aqui".'))}</small></div>${m.classList.contains('folha')?`<button type="button" class="colagem-x" aria-label="${escHtml(t('Fechar a mesa'))}">×</button>`:''}</div>
     <section><h5>${escHtml(t('Fotos'))}</h5><div class="colagem-g"><label class="colagem-add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>${escHtml(t('Trazer foto'))}</span><input type="file" accept="image/*"></label>${fotos}${vazio}</div></section>
     <section><h5>${escHtml(t('Papéis desenhados'))}</h5><div class="colagem-g">${papeis}</div></section>
+    ${_colagemFundoPronto()?`<section><h5>${escHtml(t('Papéis de fundo'))}</h5><div class="colagem-g">${CARA_FUNDOS.map(([id,nm])=>{let u='';try{const d=_caraFundoDes(id,_bgCfg.pal,'mini');u=d&&d.url||''}catch(e){}
+      return `<button type="button" class="colagem-peca colagem-papelf" data-tipo="papelf" data-v="${escHtml(id)}" aria-pressed="false" aria-label="${escHtml(t('Papel de fundo: {n}').replace('{n}',t(nm)))}" title="${escHtml(t(nm))}"${u?` style="background-image:url(&quot;${escHtml(u)}&quot;)"`:''}></button>`}).join('')}</div></section>`:''}
     <section><h5>${escHtml(t('Carimbos de letra'))}</h5><div class="colagem-g">${carimbos}</div></section>`;
   if(_colagemSel){const p=m.querySelector(`.colagem-peca[data-tipo="${_colagemSel.tipo}"][data-v="${CSS.escape(String(_colagemSel.v))}"]`);if(p)p.setAttribute('aria-pressed','true');else _colagemCancelar()}
 }
@@ -50679,7 +50707,7 @@ function _colagemSelecionar(p){
     const b=document.createElement('button');b.type='button';b.className='colagem-aqui';b.dataset.zona=z;
     b.style.setProperty('animation-delay',(i*45)+'ms');
     b.innerHTML=escHtml(t('Pôr aqui'));b.setAttribute('aria-label',t('Pôr aqui: {p}').replace('{p}',t(COLAGEM_PARTE[z])));
-    b.style.left=Math.round(r.left-cr.left+r.width/2)+'px';b.style.top=Math.round(r.top-cr.top+Math.min(r.height/2,z==='titulo'?r.height+22:r.height/2))+'px';
+    b.style.left=Math.round(r.left-cr.left+r.width/2)+'px';b.style.top=Math.round(z==='fundo'?r.top-cr.top-24:r.top-cr.top+Math.min(r.height/2,z==='titulo'?r.height+22:r.height/2))+'px';
     b.addEventListener('click',ev=>{ev.stopPropagation();_colagemPor(_colagemSel,z,p)});
     cab.appendChild(b);el.classList.add('colagem-pode');
   });
@@ -50722,11 +50750,11 @@ function _colagemMover(e){
   a.g.style.transform=`translate(${e.clientX-a.dx}px,${e.clientY-a.dy}px) rotate(${a.rot.toFixed(1)}deg) scale(1.06)`;
   // que zona está embaixo?
   a.g.style.visibility='hidden';const sob=document.elementFromPoint(e.clientX,e.clientY);a.g.style.visibility='';
-  let z=null;for(const k of Object.keys(COLAGEM_ZONAS)){const el=_colagemZonaEl(k);if(el&&sob&&(el===sob||el.contains(sob))){z=k;break}}
+  const z=_colagemZonaDe(sob);
   const ok=z&&COLAGEM_ACEITA[a.p.dataset.tipo].includes(z);
   if(z!==a.zona){
-    if(a.zona){const v=_colagemZonaEl(a.zona);if(v)v.classList.remove('colagem-alvo')}
-    if(ok){_colagemZonaEl(z).classList.add('colagem-alvo');_jzTato(8)}
+    if(a.zona){const v=_colagemZonaEl(a.zona);if(v)v.classList.remove('colagem-alvo');if(a.zona==='fundo')_colagemFundoAcende(false)}
+    if(ok){_colagemZonaEl(z).classList.add('colagem-alvo');if(z==='fundo')_colagemFundoAcende(true);_jzTato(8)}
     a.zona=z;
   }
   a.errada=z&&!ok?z:null;
@@ -50737,6 +50765,7 @@ function _colagemSoltar(e,cancelou){
   if(!a.puxou){_colagemArr=null;return}
   setTimeout(()=>{if(_colagemArr===a)_colagemArr=null},0);// deixa o clique que vem logo depois saber que foi arrasto
   const tipo=a.p.dataset.tipo,z=!cancelou&&a.zona&&COLAGEM_ACEITA[tipo].includes(a.zona)?a.zona:null;
+  _colagemFundoAcende(false);
   document.querySelectorAll('#blogOverlay .colagem-pode,#blogOverlay .colagem-alvo').forEach(x=>x.classList.remove('colagem-pode','colagem-alvo'));
   const g=a.g,p=a.p;
   if(z){
@@ -50772,8 +50801,20 @@ async function _colagemPor(peca,z,deEl){
     if(tipo==='foto'){
       const f=_colagemFotos[+peca.v];if(!f)return;
       const tp=z==='roda'?'av':'capaFoto';
-      await _caraGuardar(f.blob,tp);await _caraPintar();
-      toast(t(tp==='av'?'A foto entrou na roda.':'A foto virou a capa.'));
+      if(z==='fundo'){
+        if(!_colagemFundoPronto())return;
+        await _caraFundoComFoto(f.blob);
+        toast(t('A foto virou o fundo.'));
+      }else{
+        await _caraGuardar(f.blob,tp);await _caraPintar();
+        toast(t(tp==='av'?'A foto entrou na roda.':'A foto virou a capa.'));
+      }
+    }else if(tipo==='papelf'){
+      if(!_colagemFundoPronto()||!CARA_FUNDOS.some(c=>c[0]===peca.v))return;
+      // quem aplica é o _caraPorFundo da Equipe B (a peça faz o papel do botão da prateleira)
+      _caraPorFundo(peca.v,deEl||_colagemEl().querySelector(`.colagem-papelf[data-v="${CSS.escape(peca.v)}"]`));
+      await new Promise(r=>setTimeout(r,60));
+      toast(t('Papel no fundo: {n}.').replace('{n}',t((CARA_FUNDOS.find(c=>c[0]===peca.v)||[])[1]||'')));
     }else if(tipo==='papel'){
       if(!BLOG_CAPAS.some(c=>c[0]===peca.v))return;
       _caraCapaDesenho(peca.v);
@@ -50797,18 +50838,20 @@ function _colagemTemArquivo(dt){return !!dt&&[...(dt.types||[])].includes('Files
 window.addEventListener('dragover',e=>{
   if(!_colagemLigada()||!_colagemTemArquivo(e.dataTransfer))return;
   e.preventDefault();e.stopPropagation();
-  let z=null;for(const k of ['capa','roda']){const el=_colagemZonaEl(k);if(el&&el.contains(e.target)){z=k;break}}
+  const z=_colagemZonaDe(e.target,['capa','roda','fundo']);
   document.querySelectorAll('#blogOverlay .colagem-alvo').forEach(x=>{if(!z||x!==_colagemZonaEl(z))x.classList.remove('colagem-alvo')});
   if(z)_colagemZonaEl(z).classList.add('colagem-alvo');
+  _colagemFundoAcende(z==='fundo');
   try{e.dataTransfer.dropEffect='copy'}catch(_){}
 },true);
-window.addEventListener('dragleave',e=>{if(_colagemLigada()&&!e.relatedTarget)document.querySelectorAll('#blogOverlay .colagem-alvo').forEach(x=>x.classList.remove('colagem-alvo'))},true);
+window.addEventListener('dragleave',e=>{if(_colagemLigada()&&!e.relatedTarget){document.querySelectorAll('#blogOverlay .colagem-alvo').forEach(x=>x.classList.remove('colagem-alvo'));_colagemFundoAcende(false)}},true);
 window.addEventListener('drop',async e=>{
   if(!_colagemLigada()||!_colagemTemArquivo(e.dataTransfer))return;
   e.preventDefault();e.stopPropagation();
   document.querySelectorAll('#blogOverlay .colagem-alvo').forEach(x=>x.classList.remove('colagem-alvo'));
   const f=_colagemArquivo(e.dataTransfer);if(!f){toast(t('Não consegui abrir essa foto. Tente uma em JPG ou PNG.'),true);return}
-  let z=null;for(const k of ['capa','roda']){const el=_colagemZonaEl(k);if(el&&el.contains(e.target)){z=k;break}}
+  _colagemFundoAcende(false);
+  const z=_colagemZonaDe(e.target,['capa','roda','fundo']);
   _colagemAddFoto(f,f.name?f.name.replace(/\.[a-z0-9]{2,5}$/i,''):t('Foto trazida'));
   if(z)await _colagemPor({tipo:'foto',v:'0'},z,null);
   else{if(_colagemEl()&&_colagemEl().hidden){_colagemFolha=true;_colagemSinc(true)}toast(t('A foto foi para a mesa.'))}
