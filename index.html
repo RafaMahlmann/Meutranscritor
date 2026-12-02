@@ -2420,13 +2420,20 @@ body.dio-k-pele .dio-neste-bts .dio-link{margin-left:auto;color:var(--ch-ink2);f
 .dio-k-tira .hj small{color:var(--ch-ink)}
 /* painel Seus dias (só no computador) */
 .dio-k-surf{display:none;border:1px solid var(--ch-line);border-radius:20px;padding:16px;box-shadow:var(--dioK-sombra);background-color:var(--ch-card);background-image:var(--dioK-grao);color:var(--ch-ink)}
+/* fora do computador o invólucro some da casca (não interfere no celular) */
+.dio-k-row{display:contents}
 @media (min-width:1100px){
   body.dio-k-pele .dio-k-surf{display:block}
-  /* o painel Seus dias fica ao lado da página (a classe vem do _dioKDiasSinc,
-     só quando o painel existe — cofre fechado não deixa coluna vazia) */
-  body.dio-k-pele .content-area.dio-k-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,390px);gap:18px;align-items:start}
-  body.dio-k-pele .content-area.dio-k-grid>*{grid-column:1;min-width:0}
-  body.dio-k-pele .content-area.dio-k-grid>#dioKDias{grid-column:2;grid-row:1/span 60;position:sticky;top:12px}
+  /* o par [caderno | Seus dias] ocupa a largura TODA da área dos cards, como
+     na demo (revisão da 🅲, 02/12): o caderno largo, o painel grudado à
+     direita — não uma coluna espremida do Mural com o painel solto no meio */
+  body.dio-k-pele .dio-k-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,390px);gap:18px;align-items:start;margin-bottom:14px}
+  body.dio-k-pele .dio-k-row>.dio-topo{margin:0}
+  body.dio-k-pele .dio-k-row>#dioKDias{position:sticky;top:12px}
+  /* para o caderno ficar largo como na demo (~800 px), as Pastas abertas
+     viram uma gaveta flutuante por cima, como já acontece no celular —
+     nada some: fechou a gaveta, o painel Seus dias reaparece inteiro */
+  body.dio-k-pele .folders-bar.open{position:fixed;top:70px;right:12px;bottom:12px;width:288px;z-index:300;max-height:none}
 }
 .dio-k-sd-cab{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:12px}
 .dio-k-sd-cab .dio-k-sd-tit{font-family:var(--dioK-f-serif);font-weight:700;letter-spacing:-.01em;font-size:22px}
@@ -12395,7 +12402,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.02.5';
+const VOX_VERSION='2026.12.02.6';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -48315,10 +48322,14 @@ function _dioKDiasHtml(){
 }
 function _dioKDiasSinc(){
   let p=document.getElementById('dioKDias');
-  const topo=document.getElementById('dioTopo'),ca=topo&&topo.parentNode;
-  if(!_mundoEhDiario()||!topo||topo.hidden||_cofreFechado()){if(p)p.remove();if(ca)ca.classList.remove('dio-k-grid');return}
-  if(!p){p=document.createElement('aside');p.id='dioKDias';p.className='dio-k-surf';p.setAttribute('aria-label',t('Seus dias'));topo.parentNode.insertBefore(p,topo.nextSibling)}
-  if(ca)ca.classList.add('dio-k-grid');
+  const topo=document.getElementById('dioTopo');
+  const desfaz=()=>{if(p)p.remove();const r=document.getElementById('dioKRow');if(r){r.before(topo);r.remove()}};
+  if(!_mundoEhDiario()||!topo||topo.hidden||_cofreFechado()){desfaz();return}
+  // O par [caderno | Seus dias] ocupa a largura toda da área dos cards, como
+  // na demo: um invólucro próprio abraça o #dioTopo e o painel (revisão 🅲).
+  let row=document.getElementById('dioKRow');
+  if(!row){row=document.createElement('div');row.id='dioKRow';row.className='dio-k-row';topo.parentNode.insertBefore(row,topo);row.appendChild(topo)}
+  if(!p){p=document.createElement('aside');p.id='dioKDias';p.className='dio-k-surf';p.setAttribute('aria-label',t('Seus dias'));row.appendChild(p)}
   p.innerHTML=_dioKDiasHtml();
 }
 function _dioKVista(v){if(!['semana','mes','ano'].includes(v))return;_dioKVistaAtual=v;const p=document.getElementById('dioKDias');if(p)p.innerHTML=_dioKDiasHtml()}
