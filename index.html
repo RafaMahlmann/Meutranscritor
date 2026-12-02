@@ -12160,7 +12160,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.01.13';
+const VOX_VERSION='2026.12.02.1';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -19034,7 +19034,7 @@ function _1aChegarNoMural(){
   const p=m.perfil?_abrePerfil(m.perfil):null;
   if(p){
     _lsPor('vox_perfil',p.id);
-    _abreGravar(p.abre);_lsPor('vox_abre_do_jeito','1');
+    _abreGravar(p.abre);_lsPor('vox_abre_do_jeito','1');_lsPor('vox_ultima_tela',null);// perfil novo: a 1ª abertura é a tela dele
     if(p.modo&&p.modo!==sessionMode)setTimeout(()=>setMode(p.modo),420);
   }
   if(!_temNotaDaPessoa())_1aCardBoasVindas(m,p);
@@ -19084,7 +19084,8 @@ function _temNotaDaPessoa(){
 }
 function _lsPor(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
 function _telaMarcar(id){_lsPor('vox_ultima_tela',id)}
-function _telaDesmarcar(id){if(_lsLer('vox_ultima_tela')===id)_lsPor('vox_ultima_tela',null)}
+// 'cards' = a pessoa saiu da tela e ficou nos cards (Mural/Lista/Documento): diferente de "nunca abriu nada"
+function _telaDesmarcar(id){if(_lsLer('vox_ultima_tela')===id)_lsPor('vox_ultima_tela','cards')}
 function _abreEscolha(){const v=_lsLer('vox_abre_em');return ABRE_OPCOES.some(o=>o.id===v)?v:'last'}
 function _abreOpcao(id){return ABRE_OPCOES.find(o=>o.id===id)||ABRE_OPCOES[0]}
 function _abrePerfil(id){return ABRE_PERFIS.find(p=>p.id===id)||null}
@@ -19133,7 +19134,7 @@ function _abrePerfilPendente(){
   if(!p||_lsLer('vox_perfil'))return;
   _lsPor('vox_perfil',p.id);
   if(p.modo)_lsPor('vox_modo',p.modo);
-  _abreGravar(p.abre);_lsPor('vox_abre_do_jeito','1');
+  _abreGravar(p.abre);_lsPor('vox_abre_do_jeito','1');_lsPor('vox_ultima_tela',null);// perfil novo: a 1ª abertura é a tela dele
 }
 function _abreAoIniciar(){
   _abrePerfilPendente();
@@ -19155,7 +19156,13 @@ function _abreAoIniciar(){
   // Chegou por um link de transferência: ele fica na frente.
   if(/^#voxk?=/.test(location.hash))return;
   const esc=_abreEscolha();
-  let alvo=esc==='last'?_lsLer('vox_ultima_tela'):esc;
+  // Onde parou vale também para quem veio de um perfil ("Blog", "Reunião"…): a tela do perfil é só a
+  // da primeira vez; depois o app abre onde a pessoa parou. Só a escolha feita à mão em Configurações
+  // ("Abrir em: Calendário") continua fixa. Pedido do Rafa, 01/12/2026.
+  const ult=_lsLer('vox_ultima_tela'),doJeito=_lsLer('vox_abre_do_jeito')==='1';
+  let alvo=esc==='last'?ult:(doJeito&&ult?ult:esc);
+  const peloPerfil=esc!=='last'&&alvo===esc;
+  if(alvo==='cards')alvo='';
   // Parou no Painel da Consulta: volta pra ele (não é uma das telas de ABRE_OPCOES).
   if(alvo==='painel'){alvo='';if(_mundoEhConsulta())setTimeout(()=>{try{abrirPainel()}catch(e){}},300)}
   if(alvo==='list'||alvo==='masonry'||alvo==='doc'){if(viewMode!==alvo)setViewMode(alvo);alvo=''}
@@ -19175,7 +19182,7 @@ function _abreAoIniciar(){
   if(alvo)setTimeout(()=>_abreTela(alvo),120);
   // Não abriu na tela do jeito porque o mundo ainda não tem nota: não avisa
   // "abriu em" (seria mentira) e guarda os avisos pra quando abrir de verdade.
-  if(esc!=='last'&&avisos>0&&!semNota){
+  if(peloPerfil&&avisos>0&&!semNota){
     _lsPor('vox_abre_avisos',String(avisos-1));
     // Verdade nos dois casos: a pessoa escolheu, ou o jeito do mundo escolheu.
     const per=_abrePerfilAtual();
@@ -19368,7 +19375,7 @@ function _abrePerguntaEscolher(pid,calado){
   const p=_abrePerfil(pid);if(!p)return;
   _lsPor('vox_perfil',p.id);
   if(p.modo&&p.modo!==sessionMode)setMode(p.modo);
-  _abreGravar(p.abre);_lsPor('vox_abre_do_jeito','1');
+  _abreGravar(p.abre);_lsPor('vox_abre_do_jeito','1');_lsPor('vox_ultima_tela',null);// perfil novo: a 1ª abertura é a tela dele
   if(calado)return;
   // O Blog abre na hora: quem escolhe Blog quer ver o blog (Rafa, 29/11/2026).
   if(p.id==='blog'){setTimeout(abrirBlog,200);return}
