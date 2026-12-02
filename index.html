@@ -12167,7 +12167,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.02.2';
+const VOX_VERSION='2026.12.02.3';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -12408,7 +12408,7 @@ async function _cofreChavesDeFoto(id){
   (Array.isArray(claro)?claro:[]).forEach(function(it){
     (it.images||[]).forEach(function(im){if(im&&im.k)chaves.push(im.k)});
   });
-  return chaves.concat(_caraChavesDoMundo(id)); // plano 36: as fotos da cara do blog também mudam de cofre
+  return chaves.concat(_caraChavesDoMundo(id),_dioKCaraChavesDoMundo(id)); // plano 36: as fotos da cara do blog também mudam de cofre; plano 38: e as da cara do Diário
 }
 async function _cofreMetaDaFoto(k){
   if(k.startsWith('opfs_')){
@@ -12633,9 +12633,9 @@ function _mundoDiasNaLixeira(m){
 function _mundoApagarFotos(id){
   return idbGet('!vox_history__'+id).then(h=>{
     const chaves=[];
-    if(!h||!h.length)return Promise.all(_caraChavesDoMundo(id).map(k=>imgApagar(k).catch(()=>{})));
+    if(!h||!h.length)return Promise.all(_caraChavesDoMundo(id).concat(_dioKCaraChavesDoMundo(id)).map(k=>imgApagar(k).catch(()=>{})));
     h.forEach(it=>{(it.images||[]).forEach(im=>{if(im&&im.k)chaves.push(im.k)})});
-    chaves.push(..._caraChavesDoMundo(id)); // plano 36: a roda, a capa e o fundo do blog daquele mundo
+    chaves.push(..._caraChavesDoMundo(id),..._dioKCaraChavesDoMundo(id)); // plano 36: a roda, a capa e o fundo do blog daquele mundo; plano 38: as fotos do Diário
     /* imgApagar cuida dos dois lugares possiveis, e apagar chave que nao
        existe nao da erro. A chave da foto e um id aleatorio global, nao
        leva sufixo de mundo -- entao serve de qualquer mundo. */
@@ -36896,7 +36896,8 @@ async function exportProject(){
     tagNomes:_nomesCofreAtivo()&&_nomesProntos?_tagNomesLer():JSON.parse(localStorage.getItem('vox_tag_nomes')||'null'),
     // Biblioteca de tags (lote 16): as guardadas e as arquivadas. Backup antigo não tem.
     tagBiblio:_tagBiblioLer(),
-    blog:await _copiaBlog()// plano 36, Fase 12 (🅲): a cara do blog e as fotos dela vão junto
+    blog:await _copiaBlog(),// plano 36, Fase 12 (🅲): a cara do blog e as fotos dela vão junto
+    diarioCara:await _copiaDiarioCara()// plano 38, G1 (🅲): a cara do Diário e as fotos dela também
   };
   let json=JSON.stringify(data),protegido=false;
   // Mundo trancado: a cópia sai protegida por uma senha, nunca em texto puro.
@@ -36946,6 +36947,78 @@ async function _copiaComTipo(b){
     else if(u[0]===0x52&&u[1]===0x49&&u[2]===0x46&&u[3]===0x46&&u[8]===0x57&&u[9]===0x45&&u[10]===0x42&&u[11]===0x50)tp='image/webp';
     else if(u[0]===0x47&&u[1]===0x49&&u[2]===0x46)tp='image/gif'}catch(e){}
   return new Blob([b],{type:tp});
+}
+// ══ PLANO 38 · A CARA DO DIÁRIO (Equipe C) — G1: onde a cara mora e as fotos cifradas ══════
+// A cara do caderno é por mundo e mora no painel do mundo (vox_painel), nunca no dataset.diario:
+//   diarioCara  = {papel, ceu, letra, clima, capaFoto:{k,w,h,lum}, mes:{'2026-12':{tipo:'auto'|'ceu'|'foto', v, k,w,h,lum}}}
+//   diarioFotos = {'2026-12-01':{k,w,h,lum}}  (a foto do dia)
+// As fotos passam pelo mesmo caminho das do Blog (_caraReduzir + imgSalvar): cifradas pelo cofre,
+// mudam de cofre ao trancar/destrancar, somem quando o mundo é apagado e vão na cópia de segurança.
+const DIOK_CARA0={papel:'cafe',ceu:'por',letra:'livro'};
+const DIOK_DIA=/^\d{4}-\d{2}-\d{2}$/,DIOK_MES=/^\d{4}-\d{2}$/;
+function _dioKCaraLer(p){const c=(p||_painelLer()).diarioCara;return Object.assign({},DIOK_CARA0,(c&&typeof c==='object'&&!Array.isArray(c))?c:{})}
+function _dioKCaraGravar(patch){return _painelGravar({diarioCara:Object.assign({},_dioKCaraLer(),patch)}).diarioCara}
+function _dioKFotosLer(p){const f=(p||_painelLer()).diarioFotos;return (f&&typeof f==='object'&&!Array.isArray(f))?f:{}}
+// Todas as chaves de foto da cara do Diário num painel (lido já em claro).
+function _dioKChavesDoPainel(p){
+  const ks=[],c=(p&&p.diarioCara)||{};
+  if(c.capaFoto&&c.capaFoto.k)ks.push(c.capaFoto.k);
+  if(c.mes&&typeof c.mes==='object')Object.values(c.mes).forEach(m=>{if(m&&m.k)ks.push(m.k)});
+  const f=(p&&p.diarioFotos)||{};Object.values(f).forEach(x=>{if(x&&x.k)ks.push(x.k)});
+  return ks.filter(k=>typeof k==='string');
+}
+function _dioKCaraChavesDoMundo(id){
+  try{return _dioKChavesDoPainel(JSON.parse(VOX_LS.get('vox_painel'+(id===VOX_MUNDO_RAIZ?'':'__'+id))||'{}')||{})}catch(e){return []}
+}
+// Guarda uma foto da cara do Diário. tipo: 'capa' | 'dia' (dia = 'AAAA-MM-DD') | 'mes' (dia = 'AAAA-MM').
+// A foto antiga do mesmo lugar é apagada. Devolve {k,w,h,lum}.
+async function _dioKFotoGuardar(file,tipo,quando){
+  if(tipo==='dia'&&!DIOK_DIA.test(quando||''))throw new Error('dia');
+  if(tipo==='mes'&&!DIOK_MES.test(quando||''))throw new Error('mes');
+  if(!['capa','dia','mes'].includes(tipo))throw new Error('tipo');
+  let r;
+  try{r=await _caraReduzir(file,'capaFoto')}catch(e){toast(t('Não consegui abrir essa foto. Tente uma em JPG ou PNG.'),true);throw e}
+  const k=await imgSalvar(r.blob,r.w,r.h),f={k,w:r.w,h:r.h,lum:r.lum};
+  let velha=null;
+  if(tipo==='capa'){velha=_dioKCaraLer().capaFoto;_dioKCaraGravar({capaFoto:f})}
+  else if(tipo==='mes'){const mes=Object.assign({},_dioKCaraLer().mes||{});velha=mes[quando];mes[quando]=Object.assign({tipo:'foto'},f);_dioKCaraGravar({mes})}
+  else{const fs=Object.assign({},_dioKFotosLer());velha=fs[quando];fs[quando]=f;_painelGravar({diarioFotos:fs})}
+  if(velha&&velha.k&&velha.k!==k){_dioKUrlSolta(velha.k);imgApagar(velha.k).catch(()=>{})}
+  return f;
+}
+function _dioKFotoTirar(tipo,quando){
+  let f=null;
+  if(tipo==='capa'){f=_dioKCaraLer().capaFoto;if(f)_dioKCaraGravar({capaFoto:null})}
+  else if(tipo==='mes'){const mes=Object.assign({},_dioKCaraLer().mes||{});f=mes[quando];if(f){delete mes[quando];_dioKCaraGravar({mes})}}
+  else{const fs=Object.assign({},_dioKFotosLer());f=fs[quando];if(f){delete fs[quando];_painelGravar({diarioFotos:fs})}}
+  if(f&&f.k){_dioKUrlSolta(f.k);imgApagar(f.k).catch(()=>{})}
+  return !!f;
+}
+// Endereço para mostrar a foto (um por chave, reaproveitado; solto quando a foto sai).
+const _dioKUrls={};
+async function _dioKFotoUrl(k){
+  if(!k)return '';if(_dioKUrls[k])return _dioKUrls[k];
+  try{const b=await imgCarregar(k);if(!b)return '';return _dioKUrls[k]=URL.createObjectURL(b)}catch(e){return ''}
+}
+function _dioKUrlSolta(k){if(_dioKUrls[k]){try{URL.revokeObjectURL(_dioKUrls[k])}catch(e){}delete _dioKUrls[k]}}
+// Cópia de segurança: a cara e as fotos do Diário vão junto (como o Blog, plano 36 fase 12).
+async function _copiaDiarioCara(){
+  const p=_painelLer();if(!p.diarioCara&&!p.diarioFotos)return null;
+  const fotos={};
+  for(const k of _dioKChavesDoPainel(p)){try{const b=await imgCarregar(k);if(b)fotos[k]=await _blobParaDataURL(await _copiaComTipo(b))}catch(e){}}
+  return {cara:p.diarioCara||null,fotosDia:p.diarioFotos||null,fotos};
+}
+async function _copiaDiarioCaraRestaurar(d){
+  if(!d||typeof d!=='object')return false;
+  const ok=v=>v&&typeof v==='object'&&!Array.isArray(v);
+  const chaveOk=k=>typeof k==='string'&&(typeof CARA_CHAVE!=='undefined'?CARA_CHAVE.test(k):/^[\w.-]{1,80}$/.test(k));
+  const patch={};if(ok(d.cara))patch.diarioCara=d.cara;if(ok(d.fotosDia))patch.diarioFotos=d.fotosDia;
+  for(const k of _dioKChavesDoPainel(patch)){
+    const data=d.fotos&&d.fotos[k];if(!chaveOk(k)||typeof data!=='string'||!/^data:(image\/(png|jpe?g|webp|gif)|application\/octet-stream);base64,/.test(data))continue;
+    try{await imgSalvar(await _dataURLParaBlob(data),0,0,k)}catch(e){}
+  }
+  if(Object.keys(patch).length)_painelGravar(patch);
+  return true;
 }
 async function _copiaBlogRestaurar(b){
   if(!b||typeof b!=='object'||!b.cfg||typeof b.cfg!=='object'||Array.isArray(b.cfg))return false;
@@ -37076,6 +37149,7 @@ async function _restoreProject(data){
   }
   if(data.stats&&typeof updateStats==='function')updateStats();
   try{if(data.blog)await _copiaBlogRestaurar(data.blog)}catch(e){}// plano 36, Fase 12 (🅲)
+  try{if(data.diarioCara)await _copiaDiarioCaraRestaurar(data.diarioCara)}catch(e){}// plano 38, G1 (🅲)
   let added=0,skipped=0,voltaram=0;
   for(const it of (data.history||[])){
     const sig=(it.dt||'')+'|'+(it.text||'').slice(0,60);
