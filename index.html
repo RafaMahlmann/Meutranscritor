@@ -2345,7 +2345,21 @@ body.dio-fechado #cardsList,body.dio-fechado .empty-state,body.dio-fechado #empt
 .dio-kc-prova{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);z-index:5;padding:5px 12px;border-radius:999px;background:rgba(20,14,8,.78);color:#fff;font:700 12px var(--font);pointer-events:none}
 .dio-kc-treme{animation:dioKCTreme .3s linear}
 @keyframes dioKCTreme{20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
-@media (prefers-reduced-motion:reduce){.dio-kc-pn,.dio-kc-ov,.dio-kc-op{transition:none}.dio-kc-treme{animation:none}}
+/* G4: peça por peça (prateleiras no painel) e os lápis amarelos no caderno */
+.dio-kc-pecas-bt{margin-top:16px;border:0;background:none;padding:10px 0;min-height:44px;color:var(--dioK-acc);font:700 14px var(--font);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.dio-kc-prat{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.dio-kc-prat .dio-kc-n{font-size:12.5px}
+.dio-kc-sec h4.alvo{animation:dioKCPisca 1s ease 2}
+@keyframes dioKCPisca{50%{color:var(--dioK-acc)}}
+.dio-kc-lp{position:absolute;z-index:4;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 13px;border-radius:999px;border:0;background:#ffd23f;color:#2a1d00;
+  font:700 13px var(--font);box-shadow:0 6px 16px rgba(0,0,0,.18);cursor:pointer;transition:transform .3s cubic-bezier(.2,1.4,.36,1);animation:dioKCBrota .32s cubic-bezier(.2,1.4,.36,1)}
+.dio-kc-lp:active{transform:scale(.94);transition-duration:.08s}
+.dio-kc-lp:focus-visible{outline:3px solid #2a1d00;outline-offset:2px}
+.dio-kc-lp svg{width:15px;height:15px}
+@keyframes dioKCBrota{from{transform:scale(.6);opacity:0}}
+.dio-kc-voo{position:fixed;z-index:9600;pointer-events:none;border-radius:14px;overflow:hidden;box-shadow:0 14px 30px rgba(0,0,0,.25)}
+.dio-kc-segura.era{margin-top:8px}
+@media (prefers-reduced-motion:reduce){.dio-kc-pn,.dio-kc-ov,.dio-kc-op{transition:none}.dio-kc-treme,.dio-kc-lp,.dio-kc-sec h4.alvo{animation:none}}
 /* ══ Plano 37, fase 2 (Equipe K): A PELE DO CADERNO ═══════════════════════
    Os tokens da demo (37_DIARIO_COM_CORPO/propostas/demo_diario_mistura_C.html)
    passam a valer no app quando o Mundo é Diário: _dioKPeleSinc() põe a classe
@@ -12464,7 +12478,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.02.7';
+const VOX_VERSION='2026.12.02.8';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -15876,6 +15890,11 @@ let I18N_EN={
 "De livro":"Book",
 "De mão":"Handwritten",
 "De máquina":"Typewriter",
+"Ajustar peça por peça ▾":"Adjust piece by piece ▾",
+"Esconder as peças ▴":"Hide the pieces ▴",
+"Céu da capa":"Cover sky",
+"Segure: ver como era":"Hold: see how it was",
+"Mudar: {p}":"Change: {p}",
 // [EQUIPE C] traduções novas entram ACIMA desta linha
 "Guias amigáveis nas funções avançadas (diarização, provedores, primeiros usos). Recomendado.":"Friendly guides on advanced features (diarization, providers, first uses). Recommended.",
 "Zerar o app":"Reset the app",
@@ -37428,7 +37447,7 @@ const DIOKC_CLIMAS=[
 const DIOKC_ROLOS=[['papel','Papel',['cafe','linho','quadri','antigo']],['ceu','Céu',['por','aurora','mar','inverno']],['letra','Letra',['livro','mao','maquina','moderna']]];
 const DIOKC_VARS=['--ch-bg','--ch-card','--dioK-pp2','--ch-ink','--ch-on','--ch-ink2','--ch-line','--dioK-line2','--dioK-acc','--dioK-on-acc','--dioK-fita',
   '--dioK-ceu-a','--dioK-ceu-b','--dioK-noite-a','--dioK-noite-b','--dioK-ceu-ink','--dioK-ceu-ink2','--dioK-f-serif','--dioK-grao','--dioKC-gr','--dioK-sombra','--dh0'];
-let _dioKCTrava={papel:false,ceu:false,letra:false},_dioKCProvando=null;
+let _dioKCTrava={papel:false,ceu:false,letra:false},_dioKCProvando=null,_dioKCPecas=false;
 function _dioKCEscuro(){return document.documentElement.getAttribute('data-theme')==='dark'}
 function _dioKCPadrao(c){return c.papel===DIOK_CARA0.papel&&c.ceu===DIOK_CARA0.ceu&&c.letra===DIOK_CARA0.letra}
 function _dioKCMesma(a,b){return a.papel===b.papel&&a.ceu===b.ceu&&a.letra===b.letra}
@@ -37509,15 +37528,15 @@ function _dioKCAbrir(de){
   requestAnimationFrame(()=>{ov.classList.add('on');pn.classList.add('on')});
   ov.addEventListener('click',()=>_dioKCFechar());
   pn.addEventListener('click',_dioKCClique);
-  pn.addEventListener('pointerover',e=>{const b=e.target.closest('.dio-kc-op');if(!b||e.pointerType!=='mouse')return;_dioKCProvar(DIOKC_CLIMAS[+b.dataset.i][3])});
+  pn.addEventListener('pointerover',e=>{const b=e.target.closest('.dio-kc-op');if(!b||e.pointerType!=='mouse')return;_dioKCProvar(_dioKCDoBotao(b))});
   pn.addEventListener('pointerout',e=>{const b=e.target.closest('.dio-kc-op');if(!b||e.pointerType!=='mouse'||(e.relatedTarget&&b.contains(e.relatedTarget)))return;_dioKCProvar(null)});
-  const seg=pn.querySelector('.dio-kc-segura');if(seg)_dioKCSeguraLigar(seg);
+  pn._antes=_dioKCaraLer();_dioKCLapis(_dioKCPecas);
   pn._volta=de||null;(pn.querySelector('.dio-kc-op.agora')||pn.querySelector('.dio-kc-op')).focus({preventScroll:true});
   document.addEventListener('keydown',_dioKCTecla,true);_jzTato(6);
 }
 function _dioKCFechar(){
   const pn=_dioKCPainelEl(),ov=document.getElementById('dioKCOv');if(!pn)return;
-  _dioKCProvar(null);document.removeEventListener('keydown',_dioKCTecla,true);
+  _dioKCProvar(null);_dioKCLapis(false);document.removeEventListener('keydown',_dioKCTecla,true);
   const volta=pn._volta;pn.classList.remove('on');if(ov)ov.classList.remove('on');
   setTimeout(()=>{pn.remove();ov&&ov.remove()},_voxReduzMov()?0:260);
   if(volta&&volta.isConnected)volta.focus({preventScroll:true});
@@ -37525,6 +37544,7 @@ function _dioKCFechar(){
 function _dioKCTecla(e){if(e.key==='Escape'){e.preventDefault();e.stopPropagation();_dioKCFechar()}}
 function _dioKCProvar(c){
   const cap=document.getElementById('dioKCapa');
+  if(c&&_dioKCMesma(c,_dioKCaraLer()))c=null;// provar o que já está vestido não é provar
   if(!c){if(_dioKCProvando){_dioKCProvando=null;_dioKCVestir()}cap&&cap.querySelector('.dio-kc-prova')?.remove();return}
   _dioKCProvando=c;_dioKCVestir(c);
   if(cap&&!cap.querySelector('.dio-kc-prova')){const s=document.createElement('span');s.className='dio-kc-prova';s.setAttribute('role','status');s.textContent=t('Provando · ainda não mudou');cap.appendChild(s)}
@@ -37535,18 +37555,28 @@ function _dioKCPainelPintar(){
     return `<button type="button" class="dio-kc-op${ag?' agora':''}" data-i="${i}" aria-pressed="${ag}" aria-label="${escHtml(t('Clima {n}').replace('{n}',t(n))+(ag?' ('+t('agora')+')':''))}">${_dioKCMini(cc)}<span class="dio-kc-n">${escHtml(t(n))}${ag?`<em>${escHtml(t('agora'))}</em>`:''}<small>${escHtml(t(d))}</small></span></button>`}).join('');
   const rolos=DIOKC_ROLOS.map(([k,n])=>{const tr=_dioKCTrava[k];const nome=k==='papel'?DIOKC_PAPEIS[c.papel].n:k==='ceu'?DIOKC_CEUS[c.ceu].n:DIOKC_LETRAS[c.letra].n;
     return `<div class="dio-kc-rolo" data-rolo="${k}"><span class="dio-kc-rolo-n">${escHtml(t(n))}</span><span class="dio-kc-rolo-j"><span>${escHtml(t(nome))}</span></span><button type="button" class="dio-kc-cad" data-cad="${k}" aria-pressed="${tr}" aria-label="${escHtml((tr?t('Travado: {p}'):t('Livre: {p}')).replace('{p}',t(n)))}">${tr?DIOKC_ICO.fechado:DIOKC_ICO.aberto}</button></div>`}).join('');
+  const pecas=_dioKCPecas?DIOKC_PECAS.map(([k,n,obj])=>`<div class="dio-kc-sec" id="dioKCSec-${k}"><h4>${escHtml(t(n))}</h4><div class="dio-kc-prat">${Object.keys(obj).map(v=>{const cc=Object.assign({},c,{[k]:v}),ag=c[k]===v,nome=t(obj[v].n);
+      return `<button type="button" class="dio-kc-op${ag?' agora':''}" data-k="${k}" data-v="${v}" aria-pressed="${ag}" aria-label="${escHtml(t(n)+': '+nome+(ag?' ('+t('agora')+')':''))}">${_dioKCMini(cc)}<span class="dio-kc-n">${escHtml(nome)}${ag?`<em>${escHtml(t('agora'))}</em>`:''}</span></button>`}).join('')}</div></div>`).join(''):'';
   const rol=pn.querySelector('.dio-kc-corpo'),sc=rol?rol.scrollTop:0;
   pn.innerHTML=`<div class="dio-kc-cab"><div><b id="dioKCTit">${escHtml(t('Climas do caderno'))}</b><small>${escHtml(t('Um toque muda tudo junto: papel, céu e letra.'))}</small></div><button type="button" class="dio-kc-x" aria-label="${escHtml(t('Fechar'))}">×</button></div>
     <div class="dio-kc-corpo"><div class="dio-kc-climas">${climas}</div>
       <div class="dio-kc-sec"><h4>${escHtml(t('Sortear uma mistura'))}</h4><p>${escHtml(t('O cadeado guarda o que você gostou.'))}</p><div class="dio-kc-rolos">${rolos}</div>
-        <p style="margin-top:12px"><button type="button" class="dio-kc-bt forte dio-kc-sortear">${DIOKC_ICO.dado}${escHtml(t('Sortear'))}</button></p></div></div>
-    <div class="dio-kc-pe"><button type="button" class="dio-kc-bt dio-kc-segura"><span>${escHtml(t('Segure: voltar ao padrão'))}</span></button></div>`;
+        <p style="margin-top:12px"><button type="button" class="dio-kc-bt forte dio-kc-sortear">${DIOKC_ICO.dado}${escHtml(t('Sortear'))}</button></p></div>
+      <button type="button" class="dio-kc-pecas-bt" aria-expanded="${_dioKCPecas}">${escHtml(_dioKCPecas?t('Esconder as peças ▴'):t('Ajustar peça por peça ▾'))}</button>${pecas}</div>
+    <div class="dio-kc-pe"><button type="button" class="dio-kc-bt dio-kc-segura"><span>${escHtml(t('Segure: voltar ao padrão'))}</span></button>
+      ${_dioKCMesma(pn._antes||c,c)?'':`<button type="button" class="dio-kc-bt dio-kc-segura era" data-era="1"><span>${escHtml(t('Segure: ver como era'))}</span></button>`}</div>`;
   const nr=pn.querySelector('.dio-kc-corpo');if(nr)nr.scrollTop=sc;
-  const seg=pn.querySelector('.dio-kc-segura');if(seg)_dioKCSeguraLigar(seg);
+  const seg=pn.querySelector('.dio-kc-segura:not([data-era])');if(seg)_dioKCSeguraLigar(seg);
+  const era=pn.querySelector('.dio-kc-segura[data-era]');if(era)_dioKCEraLigar(era);
 }
 function _dioKCClique(e){
   if(e.target.closest('.dio-kc-x')){_dioKCFechar();return}
-  const op=e.target.closest('.dio-kc-op');if(op){const cl=DIOKC_CLIMAS[+op.dataset.i];_dioKCEscolher(cl[3],op,cl[0]);return}
+  const pb=e.target.closest('.dio-kc-pecas-bt');if(pb){_dioKCPecas=!_dioKCPecas;_dioKCPainelPintar();_dioKCLapis(_dioKCPecas);
+    if(_dioKCPecas){const s=_dioKCPainelEl().querySelector('#dioKCSec-papel');if(s)s.scrollIntoView({block:'start',behavior:_voxReduzMov()?'auto':'smooth'})}
+    _dioKCPainelEl().querySelector('.dio-kc-pecas-bt')?.focus({preventScroll:true});return}
+  const op=e.target.closest('.dio-kc-op');if(op){
+    if(op.dataset.k){_dioKCVoar(op,op.dataset.k).then(()=>_dioKCEscolher(_dioKCDoBotao(op),op,null));return}
+    const cl=DIOKC_CLIMAS[+op.dataset.i];_dioKCEscolher(cl[3],op,cl[0]);return}
   const cad=e.target.closest('.dio-kc-cad');if(cad){const k=cad.dataset.cad;_dioKCTrava[k]=!_dioKCTrava[k];_jzTato(_dioKCTrava[k]?[4,20,6]:4);_dioKCPainelPintar();
     const nb=_dioKCPainelEl().querySelector(`.dio-kc-cad[data-cad="${k}"]`);if(nb)nb.focus({preventScroll:true});return}
   const so=e.target.closest('.dio-kc-sortear');if(so){_dioKCSortear(so);return}
@@ -37575,6 +37605,62 @@ function _dioKCSeguraLigar(b){
     const anda=()=>{const p=Math.min(1,(Date.now()-t0)/700);b.style.setProperty('--p',p);if(p<1){raf=requestAnimationFrame(anda)}else{t0=0;b.style.setProperty('--p',0);_dioKCEscolher(Object.assign({},DIOK_CARA0),b,'cafe')}};raf=requestAnimationFrame(anda)});
   ['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>{if(t0)solta(false)}));
   b.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&!e.repeat){e.preventDefault();_dioKCEscolher(Object.assign({},DIOK_CARA0),b,'cafe')}});
+}
+// ── G4: peça por peça ──
+const DIOKC_PECAS=[['papel','Papel',DIOKC_PAPEIS],['ceu','Céu da capa',DIOKC_CEUS],['letra','Letra',DIOKC_LETRAS]];
+// A cara que um botão do painel representa (um clima inteiro, ou a cara de agora com uma peça trocada).
+function _dioKCDoBotao(b){if(b.dataset.k)return Object.assign({},_dioKCaraLer(),{[b.dataset.k]:b.dataset.v});return Object.assign({},DIOKC_CLIMAS[+b.dataset.i][3])}
+// O lugar do caderno de cada peça (para onde a miniatura voa e onde fica o lápis).
+function _dioKCParte(k){
+  if(k==='ceu')return document.querySelector('#dioKCapa .dio-k-ceu')||document.getElementById('dioKCapa');
+  if(k==='letra')return document.querySelector('#dioKCapa .dio-hoje b');
+  return document.querySelector('#dioTopo .dio-k-miolo')||document.getElementById('dioTopo');
+}
+// Ao escolher uma peça, a miniatura voa até a parte do caderno (520 ms) e a parte dá um pulinho.
+function _dioKCVoar(de,k){
+  return new Promise(res=>{
+    const alvo=_dioKCParte(k),mini=de.querySelector('.dio-kc-mc');
+    if(_voxReduzMov()||!alvo||!mini){res();return}
+    const a=mini.getBoundingClientRect(),b=alvo.getBoundingClientRect();
+    if(!b.width||b.bottom<0||b.top>innerHeight){res();return}
+    const g=mini.cloneNode(true);g.classList.add('dio-kc-voo');g.style.cssText+=`;left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.height}px;margin:0`;
+    document.body.appendChild(g);
+    const dx=b.left+b.width/2-(a.left+a.width/2),dy=b.top+Math.min(b.height/2,60)-(a.top+a.height/2);
+    g.animate([{transform:'none',opacity:1},{transform:`translate(${dx}px,${dy}px) scale(.25)`,opacity:.2}],{duration:520,easing:'cubic-bezier(.55,0,.25,1)'}).finished.then(()=>{g.remove();
+      alvo.animate([{transform:'scale(.98)'},{transform:'scale(1.01)'},{transform:'none'}],{duration:360,easing:'cubic-bezier(.2,1.4,.36,1)'});res()});
+  });
+}
+// Os lápis amarelos no caderno (com "peça por peça" aberto): tocar leva à prateleira da peça.
+function _dioKCLapis(sim){
+  document.querySelectorAll('.dio-kc-lp').forEach(x=>x.remove());
+  if(!sim)return;
+  const cap=document.getElementById('dioKCapa'),mio=document.querySelector('#dioTopo .dio-k-miolo');
+  const poe=(onde,k,n,est)=>{if(!onde)return;const b=document.createElement('button');b.type='button';b.className='dio-kc-lp';b.dataset.peca=k;b.style.cssText=est;
+    b.innerHTML=DIOKC_ICO.lapis+escHtml(t(n));b.setAttribute('aria-label',t('Mudar: {p}').replace('{p}',t(n)));
+    b.addEventListener('click',e=>{e.stopPropagation();_dioKCIrPeca(k)});
+    if(getComputedStyle(onde).position==='static')onde.style.position='relative';onde.appendChild(b)};
+  poe(cap,'ceu','Céu da capa','right:18px;bottom:64px');
+  poe(cap,'letra','Letra','right:18px;top:16px');
+  poe(mio,'papel','Papel','right:16px;top:12px');
+}
+function _dioKCIrPeca(k){
+  if(!_dioKCPainelEl())_dioKCAbrir();
+  if(!_dioKCPecas){_dioKCPecas=true;_dioKCPainelPintar();_dioKCLapis(true)}
+  const s=_dioKCPainelEl().querySelector('#dioKCSec-'+k);if(!s)return;
+  s.scrollIntoView({block:'start',behavior:_voxReduzMov()?'auto':'smooth'});
+  const h=s.querySelector('h4');if(h){h.classList.remove('alvo');void h.offsetWidth;h.classList.add('alvo')}
+  const op=s.querySelector('.dio-kc-op.agora')||s.querySelector('.dio-kc-op');if(op)op.focus({preventScroll:true});_jzTato(6);
+}
+// "Segure: ver como era": enquanto segura, o caderno mostra a cara de quando o painel abriu.
+function _dioKCEraLigar(b){
+  const pn=_dioKCPainelEl();if(!pn)return;
+  const liga=()=>{_dioKCVestir(pn._antes);b.classList.add('segurando');_jzTato(6)};
+  const desliga=()=>{if(!b.classList.contains('segurando'))return;b.classList.remove('segurando');_dioKCVestir(_dioKCProvando)};
+  b.addEventListener('pointerdown',e=>{if(e.button>0)return;e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}liga()});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,desliga));
+  b.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();liga()}});
+  b.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')desliga()});
+  b.addEventListener('blur',desliga);
 }
 // Trocar claro/escuro: a cara se veste de novo no tema novo.
 try{new MutationObserver(()=>{if(document.body&&document.body.classList.contains('dio-k-pele'))_dioKCVestir(_dioKCProvando)}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']})}catch(e){}
