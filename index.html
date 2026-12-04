@@ -2082,6 +2082,7 @@ body.doc-mode .card.focus-active .nb-rod{padding-left:44px;padding-right:44px}
 .conversa-bar{display:flex;gap:6px;padding:8px 10px;background:var(--cat,transparent)}
 /* Super Diário: a faixa do Diário embaixo do texto (sempre à vista, diferente da conversa-bar) */
 .dio-bar{display:flex;gap:6px;flex-wrap:wrap;padding:2px 12px 8px}
+.dio-bar .dio-bt{min-height:40px;padding:0 13px}/* 04/12 (🅿): Mandar, Meu dia e Espelho tinham 26 px (achado #19 da G7) */
 .card[data-origem-dt] .dio-bar .dio-meudia,.card[data-origem-dt] .dio-bar .dio-espelho,.card.proc-card .dio-bar,body.dio-sem-ia .dio-espelho,body.dio-sem-ia .dio-meudia{display:none}
 .dio-topo{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border:1px solid var(--border);border-radius:14px;background:var(--bg-card)}
 .dio-topo[hidden]{display:none}
@@ -2387,6 +2388,9 @@ body.dio-k-pele[data-dio-ceu="foto"] #dioKCapa .dio-k-sol{opacity:.78}
 /* G7: o "+ Foto do dia" na página, os lápis por cima, a folha pela metade no celular, contraste na capa */
 .dio-k-miolo>.dio-kc-fdlink{position:absolute;z-index:4;right:16px;top:-22px;box-shadow:0 4px 12px rgba(40,25,10,.14);min-height:40px;padding:0 14px;border-radius:999px;border:1px dashed var(--dioK-line2,rgba(0,0,0,.28));background:var(--ch-card);color:var(--ch-ink);font:700 13px var(--font);cursor:pointer}
 .dio-k-miolo>.dio-kc-fdlink:focus-within{outline:3px solid var(--dioK-acc,#b87a1e);outline-offset:2px}
+/* 04/12 (🅿): no celular o "+ Foto do dia" ficava em cima de "Pergunta da… · toque
+   para trocar" (e do "O céu de hoje ainda está sem cor."): entra na linha, à direita */
+@media (max-width:640px){.dio-k-miolo>.dio-kc-fdlink{position:relative;top:auto;right:auto;display:flex;align-items:center;width:max-content;margin:-4px 0 10px auto}}
 .dio-kc-ov.pecas{background:transparent;pointer-events:none}
 .dio-kc-lp{z-index:6}
 @media (max-width:640px){.dio-kc-pn{max-height:58vh}.dio-kc-pn.pecas{max-height:50vh}}
@@ -2559,9 +2563,17 @@ body.dio-k-pele .dio-neste-bts .dio-link{margin-left:auto;color:var(--ch-ink2);f
   /* o par [caderno | Seus dias] ocupa a largura TODA da área dos cards, como
      na demo (revisão da 🅲, 02/12): o caderno largo, o painel grudado à
      direita — não uma coluna espremida do Mural com o painel solto no meio */
-  body.dio-k-pele .dio-k-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,390px);gap:18px;align-items:start;margin-bottom:14px}
-  body.dio-k-pele .dio-k-row>.dio-topo{margin:0}
-  body.dio-k-pele .dio-k-row>#dioKDias{position:sticky;top:12px}
+  /* 04/12 (🅿, comparação com a demo): o painel Seus dias acompanha a rolagem
+     ao lado das PÁGINAS também, como na demo. Antes o par [caderno | painel]
+     era uma grade só da altura do alto, e o painel ia embora ao descer. Agora
+     a grade é a área dos cards inteira: caderno e páginas na coluna 1, o painel
+     grudado na coluna 2 (abaixo do cabeçalho e acima da barra de gravar). */
+  body.dio-k-pele .content-area{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,390px);column-gap:18px;align-items:start}
+  body.dio-k-pele .content-area>*{grid-column:1/-1}
+  body.dio-k-pele .content-area>.dio-k-row{display:contents}
+  body.dio-k-pele .dio-k-row>.dio-topo{grid-column:1;margin:0 0 14px}
+  body.dio-k-pele .dio-k-row>#dioKDias{grid-column:2;grid-row:span 2;align-self:start;position:sticky;top:90px;max-height:calc(100vh - 198px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+  body.dio-k-pele .content-area>#cardsList{grid-column:1}
   /* para o caderno ficar largo como na demo (~800 px), as Pastas abertas
      viram uma gaveta flutuante por cima, como já acontece no celular —
      nada some: fechou a gaveta, o painel Seus dias reaparece inteiro */
@@ -2640,12 +2652,16 @@ body.dio-k-pele .dio-neste-bts .dio-link{margin-left:auto;color:var(--ch-ink2);f
    (o painel Seus dias fica à direita), como na demo. O empacotamento do Mural
    (JS, posição absoluta em colunas estreitas) é desligado só nesta pele —
    saiu do Diário, o Mural volta a mandar sem nenhuma mudança */
-@media (min-width:1100px){
-  body.dio-k-pele #cardsList{max-width:calc(100% - 408px)}
-  body.dio-k-pele #cardsList.masonry{height:auto !important}
-  body.dio-k-pele #cardsList.masonry .card{position:static !important;width:100% !important;max-height:none !important;overflow:visible !important}
-  body.dio-k-pele #cardsList.masonry-preview .card .cb::after{display:none}
-}
+/* 04/12 (🅿): vale em TODAS as larguras, não só ≥ 1100 px. No celular e no
+   iPad o Mural espremia as páginas em 2 a 4 colunas de ~170 px, cortava o
+   texto e, a 768–820 px, a tela rolava para o lado. A demo tem uma coluna só. */
+body.dio-k-pele #cardsList.masonry{height:auto !important}
+/* relative (e não static): a página precisa continuar sendo a âncora da própria borda na cor do dia
+   (::before) e dos anéis. Com static, a borda de cada página esticava até o fim da lista e virava
+   uma linha contínua à esquerda (04/12). left/top:auto anulam a posição que o Mural escreve. */
+body.dio-k-pele #cardsList.masonry .card{position:relative !important;left:auto !important;top:auto !important;width:100% !important;max-height:none !important;overflow:visible !important}
+body.dio-k-pele #cardsList.masonry>.card{margin:0 0 12px}
+body.dio-k-pele #cardsList.masonry-preview .card .cb::after{display:none}
 /* cabeçalho do dia ("Hoje · 1 dez", com a bolinha ou o meio sol) */
 body.dio-k-pele .dio-k-diacab{display:flex;align-items:center;gap:10px;margin:12px 4px -2px;color:var(--ch-ink2)}
 body.dio-k-pele .dio-k-diacab .dio-k-dct{font-family:var(--dioK-f-serif);font-weight:700;letter-spacing:-.01em;font-size:24px;color:var(--ch-ink)}
@@ -2672,8 +2688,11 @@ body.dio-k-pele .dio-k-ferr:focus-visible{outline:2px solid var(--dioK-acc);outl
 body.dio-k-pele #cardsList .card.dio-k-ferron .dio-k-ferr{background:var(--ch-ink);color:var(--ch-card)}
 /* a pergunta em itálico e o texto em serifa de livro */
 body.dio-k-pele .dio-qc{margin:0 20px 6px 22px;font-family:var(--dioK-f-serif);font-style:italic;font-size:15px;line-height:1.45;color:var(--ch-ink2)}
-body.dio-k-pele #cardsList .card .cb textarea{font-family:var(--dioK-f-serif);font-size:17px;line-height:1.62;color:var(--ch-ink)}
+body.dio-k-pele #cardsList .card .cb textarea{font-family:var(--dioK-f-serif);font-size:17px;line-height:1.62;color:var(--ch-ink);max-width:62ch;resize:none}/* 04/12 (🅿): linhas na largura da demo (.nota .tx), sem a alça de esticar */
 @media (max-width:560px){body.dio-k-pele #cardsList .card .cb textarea{font-size:16.5px}}
+/* 04/12 (🅿): sem o piso de 72 px do card comum — uma página de 1 ou 2 linhas ficava com uma linha
+   vazia embaixo. A demo cola o pé no texto. A página aberta para escrever (foco) mantém o piso dela. */
+body.dio-k-pele #cardsList .card:not(.focus-active) .cb textarea{min-height:0}
 /* a barra de ferramentas do card não some: recolhida, ela aparece no hover,
    no foco ou pelo ⋯ — a página fica limpa como na demo */
 body.dio-k-pele #cardsList .card:not(.proc-card):not(.focus-active):not(.dio-k-ferron) .ch,
@@ -2702,7 +2721,8 @@ body.dio-k-pele #cardsList .card.dio-k-ferron .cf,
 body.dio-k-pele #cardsList .card.dio-k-ferron .dio-bar{display:flex}
 body.dio-k-pele #cardsList .card.dio-k-ferron .cpanel-wrap-tags{display:block}
 /* fechar o dia: "Como foi o dia?" com a janelinha de céu e o botão redondo */
-body.dio-k-pele .dio-selo{margin:16px 12px 12px;padding:16px 14px 14px;border:1px solid var(--ch-line);border-radius:16px;background:color-mix(in srgb,var(--dioK-pp2) 75%,transparent);display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+body.dio-k-pele .dio-selo{margin:0 12px 12px;padding:16px 14px 14px;border:1px solid var(--ch-line);border-radius:16px;background:color-mix(in srgb,var(--dioK-pp2) 75%,transparent);display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+body.dio-k-pele .dio-selo[hidden]{display:none}/* 04/12 (🅿): o selo das outras notas do dia ficava como uma caixa vazia */
 body.dio-k-pele .dio-sk{font:700 19px var(--dioK-f-serif);color:var(--ch-ink)}
 body.dio-k-pele .dio-humores{gap:10px}
 body.dio-k-pele .dio-humores button{width:50px;height:50px;border:2px solid transparent;font-size:23px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.08);transition:transform .3s var(--mola),box-shadow .3s var(--curva)}
@@ -2733,7 +2753,7 @@ body.dio-k-pele .dio-k-dica{font-size:13px;color:var(--ch-ink2);min-height:20px;
 @keyframes dioKTreme{25%{transform:translateX(-5px)}50%{transform:translateX(5px)}75%{transform:translateX(-2px)}}
 body.dio-k-pele .dio-segura.dio-k-treme{animation:dioKTreme .32s var(--press)}
 /* o dia selado: um pedacinho de pôr do sol */
-body.dio-k-pele .dio-selo.dio-selado{margin:16px 12px 8px;padding:12px 4px 0;background:transparent;border:0;border-top:1px dashed var(--dioK-line2);border-radius:0;flex-direction:row;justify-content:flex-start;align-items:center;gap:12px;text-align:left}
+body.dio-k-pele .dio-selo.dio-selado{margin:0 12px 8px;padding:12px 4px 0;background:transparent;border:0;border-top:1px dashed var(--dioK-line2);border-radius:0;flex-direction:row;justify-content:flex-start;align-items:center;gap:12px;text-align:left}
 body.dio-k-pele .dio-carimbo{position:relative;flex:0 0 auto;width:76px;height:50px;border:0;border-radius:12px;transform:rotate(-3deg);overflow:hidden;background:linear-gradient(to bottom,#151b36,color-mix(in oklab,var(--dc) 45%,#2a2147) 70%,var(--dc));box-shadow:0 0 0 3px var(--ch-card),0 0 0 4px var(--dioK-line2),0 6px 14px rgba(30,20,10,.18)}
 body.dio-k-pele .dio-carimbo::before{content:"";position:absolute;left:50%;bottom:-13px;width:30px;height:30px;margin-left:-15px;border-radius:50%;background:radial-gradient(circle,#fff6dc 0 30%,var(--dc) 75%);box-shadow:0 0 16px 6px color-mix(in srgb,var(--dc) 60%,transparent)}
 body.dio-k-pele .dio-carimbo::after{content:"";position:absolute;inset:0;background:radial-gradient(1.4px 1.4px at 18% 26%,#fff,transparent),radial-gradient(1.2px 1.2px at 40% 14%,#fff,transparent),radial-gradient(1.6px 1.6px at 72% 22%,#fff,transparent),radial-gradient(1.1px 1.1px at 86% 40%,#fff,transparent)}
@@ -2744,6 +2764,8 @@ body.dio-k-pele .dio-selado .dio-etqs{display:flex;gap:4px;flex-wrap:wrap}
 body.dio-k-pele .dio-selado .dio-etqs span{display:inline-flex;align-items:center;border-radius:999px;padding:3px 11px;font-size:12.5px;font-weight:600;background:var(--dioK-pp2);border:1px solid var(--ch-line);color:var(--ch-ink)}
 body.dio-k-pele .dio-selado .dio-link{margin-left:auto;background:none;border:0;padding:0 4px;min-height:40px;color:var(--dioK-acc);font-weight:700;font-size:13.5px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 body.dio-k-pele .dio-selado .dio-link:focus-visible{outline:2px solid var(--dioK-acc);outline-offset:2px}
+/* celular: o "Mudar" desce para uma linha própria, à direita, como na demo (não espreme o selo) */
+@media (max-width:560px){body.dio-k-pele .dio-selado{flex-wrap:wrap}body.dio-k-pele .dio-selo.dio-selado{margin-left:6px;margin-right:6px;gap:10px}body.dio-k-pele .dio-selado .dio-link{flex-basis:100%;text-align:right;margin-left:0}}
 /* o céu animado do clímax e do sol nascer de novo ("Mudar") */
 .dio-k-ceu.dio-k-anima .dio-k-sol{transition:transform 1s var(--curva)}
 .dio-k-ceu.dio-k-anima .dio-k-noite,.dio-k-ceu.dio-k-anima .dio-k-luz{transition:opacity 1.1s var(--curva)}
@@ -9407,6 +9429,10 @@ body.larg-puxando,body.larg-puxando *{cursor:ew-resize!important;user-select:non
    parte do texto e ninguém clica. */
 .toast-undo{margin-left:4px;padding:5px 11px;border:none;border-left:1px solid var(--border);background:none;color:var(--accent);font-family:var(--font);font-size:13px;font-weight:700;cursor:pointer;border-radius:0 8px 8px 0;transition:color .12s linear,background .12s linear}
 .toast-undo:hover{background:var(--accent-glow)}
+/* 04/12 (🅿, achado #9 da G7): o Desfazer/Trocar do aviso tinha 27 px e, no celular,
+   o texto longo passava da borda da tela */
+.toast-undo{min-height:40px;flex:none}
+@media (max-width:640px){.toast{white-space:normal;max-width:calc(100vw - 32px)}}
 .toast-undo:active{transform:scale(.96)}
 .toast.err{border-color:rgba(255,59,48,0.3)}
 #toastIco{display:inline-flex;flex:none;width:16px;height:16px}#toastIco:empty{display:none}#toastIco svg{width:16px;height:16px}
@@ -12724,7 +12750,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.02.15';
+const VOX_VERSION='2026.12.04.1';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -48732,7 +48758,9 @@ function _dioSeloPintar(c){
   const esc=o.etq||[],sug=_dioEtqSugeridas(c);
   // Ordem estável: sugeridas, depois as de sempre, depois as escolhidas fora delas
   // (antes a tocada pulava pro começo da fileira).
-  const etq=[...new Set(sug.concat(DIO_ETQ.map(e=>e[0])).slice(0,6).concat(esc))];
+  // 04/12 (🅿): tira as repetidas ANTES de cortar em 6 — antes as sugeridas entravam duas vezes
+  // no corte e a fileira mostrava só 4 (a demo mostra 6).
+  const etq=[...new Set([...new Set(sug.concat(DIO_ETQ.map(e=>e[0])))].slice(0,6).concat(esc))];
   // Plano 37, fase 5 (K): a janelinha de céu com o próprio sol e o botão
   // redondo com anel (demo mistura). O gesto continua "segure para selar",
   // agora com 1,2 s e o sol descendo em tempo real (_dioSeguraIni/_dioKHold*).
@@ -49205,7 +49233,25 @@ function _dioKPaginasSinc(){
   const D=on?_dioDados():null;
   document.querySelectorAll('#cardsList .card').forEach(c=>{try{_dioKCardPagina(c,D)}catch(e){}});
   _dioKDiaCabsSinc();
+  _dioKAlturas();
 }
+// 04/12 (🅿): a altura do texto de cada página foi medida quando o card ainda era
+// estreito (Mural); na largura do caderno sobrava um vazio embaixo do texto.
+// Mede de novo, tudo de uma vez (uma só medida de layout), segurando a altura
+// da lista para a rolagem não pular.
+function _dioKAlturas(){
+  if(!document.body.classList.contains('dio-k-pele'))return;
+  const lista=document.getElementById('cardsList');if(!lista)return;
+  const tas=[...lista.querySelectorAll(':scope > .card:not(.proc-card):not(.focus-active) .cb textarea')].filter(ta=>ta.offsetWidth>0);
+  if(!tas.length)return;
+  const h0=lista.offsetHeight;lista.style.minHeight=h0+'px';
+  tas.forEach(ta=>{ta.style.height='auto'});
+  const hs=tas.map(ta=>ta.scrollHeight);
+  tas.forEach((ta,i)=>{ta.style.height=hs[i]+'px'});
+  lista.style.minHeight='';
+}
+var _dioKAltT=0;
+window.addEventListener('resize',()=>{if(!document.body.classList.contains('dio-k-pele'))return;clearTimeout(_dioKAltT);_dioKAltT=setTimeout(_dioKAlturas,150)});
 function _dioKDiaCabsSinc(){
   const lista=document.getElementById('cardsList');if(!lista)return;
   lista.querySelectorAll(':scope > .dio-k-diacab').forEach(x=>x.remove());
@@ -56055,8 +56101,10 @@ function _sincIndicadorProcSobreMapa(type,txtTraduzido){
 function autoR(el){
   if(el.closest&&el.closest('.focus-active'))return;
   const inCchat=el.closest&&el.closest('#cchat-overlay');
+  // 04/12 (🅿): nas páginas do Diário o texto aparece inteiro, como na demo (sem o teto de 380 px do Mural)
+  const semTeto=inCchat||(document.body.classList.contains('dio-k-pele')&&el.closest&&el.closest('#cardsList'));
   el.style.height='auto';
-  el.style.height=(inCchat?el.scrollHeight:Math.min(el.scrollHeight,380))+'px';
+  el.style.height=(semTeto?el.scrollHeight:Math.min(el.scrollHeight,380))+'px';
 }
 function checkSend(){const btn=document.getElementById('btnSend');const has=document.getElementById('itxt').value.trim().length>0;btn.classList.toggle('active',has&&!isRec&&!isProc&&!stagedFile)}
 let _toastT=null;
@@ -56108,7 +56156,7 @@ function toastDesfazer(msg,aoDesfazer,label){
   }
   _dicaSaiDoAviso();
   w.classList.add('on');
-  _toastT=setTimeout(()=>{w.classList.remove('on');if(u){u.hidden=true;u.onclick=null}},6000);
+  _toastT=setTimeout(()=>{w.classList.remove('on');if(u){u.hidden=true;u.onclick=null}},8000);// 04/12 (🅿): 8 s com Desfazer (achado #9 da G7)
 }
 function lockUI(on){
   document.getElementById('btnRec').disabled=on;document.getElementById('btnAttach').disabled=on;
