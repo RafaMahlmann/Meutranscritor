@@ -2474,6 +2474,19 @@ body.dio-k-pele #foldersBar,body.dio-k-pele .lembrete{
 body.dio-k-pele #cardsList > .card.dio-k-dica{display:none}
 /* "Compartilhe" (verde-água) sobre o papel claro dava 3,6:1; um tom mais fundo dá 5,3:1 */
 body.dio-k-pele:not([data-theme="dark"] *) .brand-share-hint{color:#0a6e72}
+/* Plano 40 (🅿): a prateleira "Temas" no painel "A cara". O CSS de cada tema entra em <style id="dioTemaCss">
+   (preso a body[data-dio-tema]) e o das miniaturas em <style id="dioTemaThCss"> (preso a cada cartão). */
+.dio-kt-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:12px}
+.dio-kt-th{display:block;border-radius:14px;overflow:hidden;border:1px solid var(--ch-line);background:var(--ch-bg);transition:box-shadow .2s}
+.dio-kt-op.agora .dio-kt-th{box-shadow:0 0 0 2px var(--ch-ink,#2b2018)}
+.dio-kt{display:block;background-color:var(--papel);background-image:var(--textura,none);color:var(--tinta)}
+.dio-kt-ceu{position:relative;display:block;height:84px;overflow:hidden;isolation:isolate;--sink:0;--p:0}
+.dio-kt-pp{display:flex;flex-direction:column;gap:5px;padding:9px 10px 11px}
+.dio-kt-pp i{display:block;height:3px;border-radius:2px;background:var(--tinta);opacity:.55}
+.dio-kt-pp i+i{width:62%;opacity:.3}
+.dio-kt-por{background:linear-gradient(180deg,#a9c8ec,#f4e3cc 88%)}
+.dio-kt-por::after{content:"";position:absolute;left:50%;bottom:-16px;width:44px;height:44px;margin-left:-22px;border-radius:50%;background:radial-gradient(circle,#fff6dc 0 30%,#f0b24a 75%);box-shadow:0 0 18px 6px rgba(240,178,74,.45)}
+[data-theme="dark"] .dio-kt-por{background:linear-gradient(180deg,#1e2a52,#5a4560 88%)}
 /* o alto vira a página do caderno */
 body.dio-k-pele .dio-topo{display:block;margin:0 0 14px;padding:0;border:1px solid var(--ch-line);border-radius:22px;background-color:var(--ch-card);background-image:var(--dioK-grao);box-shadow:var(--dioK-sombra);overflow:hidden}
 /* capa: o céu do dia */
@@ -12766,7 +12779,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.04.3';
+const VOX_VERSION='2026.12.05.1';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -16224,6 +16237,13 @@ let I18N_EN={
 "Voltou ao padrão. A foto de hoje continua na página.":"Back to default. Today's photo stays on the page.",
 "Colar uma foto na página de hoje":"Stick a photo on today's page",
 // [EQUIPE C] traduções novas entram ACIMA desta linha
+"Temas":"Themes",
+"Tema {n}":"Theme {n}",
+"O caderno de sempre":"The usual notebook",
+"A roupa inteira do caderno: cores, letras, o céu e o selo do dia.":"The notebook's whole outfit: colors, letters, the sky and the day's seal.",
+"O caderno vestiu o tema: {n}.":"The notebook is now wearing: {n}.",
+"Voltou ao caderno de sempre.":"Back to the usual notebook.",
+// [EQUIPE P] traduções novas entram ACIMA desta linha
 "Guias amigáveis nas funções avançadas (diarização, provedores, primeiros usos). Recomendado.":"Friendly guides on advanced features (diarization, providers, first uses). Recommended.",
 "Zerar o app":"Reset the app",
 "Zera todas as preferências, chaves e ajustes — como no primeiro dia.":"Resets all preferences, keys and settings — like day one.",
@@ -37828,12 +37848,14 @@ async function _dioKCFotoCapaSinc(c){
 function _dioKCGrao(){const b=document.body;b.style.removeProperty('--dioK-grao');return getComputedStyle(b).getPropertyValue('--dioK-grao').trim()||'none'}
 // A capa fica escura (letra clara) com o papel "Noite"; senão volta ao que o plano 37 pintou (dia selado = escuro).
 function _dioKCCapaEscura(sim){const cap=document.getElementById('dioKCapa');if(!cap)return;if(cap.dataset.kcBase===undefined)cap.dataset.kcBase=cap.classList.contains('escuro')?'1':'0';cap.classList.toggle('escuro',sim||cap.dataset.kcBase==='1')}
-function _dioKCLimpar(){const b=document.body;_dioKCCapaEscura(false);_dioKCEscopoEls().forEach(e=>DIOKC_ESCOPO.forEach(v=>e.style.removeProperty(v)));DIOKC_VARS.forEach(v=>b.style.removeProperty(v));b.style.removeProperty('--dioKC-foto');b.classList.remove('dio-kc-esc');delete b.dataset.dioPapel;delete b.dataset.dioCeu;delete b.dataset.dioLetra}
+function _dioKCLimpar(){const b=document.body;_dioKCCapaEscura(false);_dioKCEscopoEls().forEach(e=>DIOKC_ESCOPO.forEach(v=>e.style.removeProperty(v)));DIOKC_VARS.forEach(v=>b.style.removeProperty(v));b.style.removeProperty('--dioKC-foto');b.classList.remove('dio-kc-esc');delete b.dataset.dioPapel;delete b.dataset.dioCeu;delete b.dataset.dioLetra;_dioKTLimpar()}
 // Veste o caderno com a cara guardada (ou com a que está sendo provada). Sem escolha: nada é tocado.
 function _dioKCVestir(prova){
   const b=document.body;if(!b.classList.contains('dio-k-pele'))return _dioKCLimpar();
   const c=prova||_dioKCaraLer();
-  _dioKCLimpar();if(_dioKCPadrao(c))return;
+  _dioKCLimpar();
+  const T=!prova&&DIOKC_TEMAS[c.tema];if(T)return _dioKTVestir(T);// plano 40 (🅿): o tema veste o caderno inteiro
+  if(_dioKCPadrao(c))return;
   const P=DIOKC_PAPEIS[c.papel],fora=!!(P&&P.so&&P.so!==(_dioKCEscuro()?'e':'c')),els=fora?_dioKCEscopoEls():[];
   const v=_dioKCVars(c,_dioKCEscuro(),_dioKCGrao());
   for(const k in v){if(fora&&k==='--ch-bg')continue;if(fora&&DIOKC_ESCOPO.includes(k)){els.forEach(e=>e.style.setProperty(k,v[k]));continue}b.style.setProperty(k,v[k])}
@@ -37843,11 +37865,13 @@ function _dioKCVestir(prova){
   _dioKCFotoCapaSinc(c);
 }
 // A tinta: o papel novo se espalha a partir do dedo; a roupa troca por baixo; a tinta some.
-function _dioKCTinta(de,c){
+function _dioKCTinta(de,c){return _dioKCTintaV(de,_dioKCVars(c,_dioKCEscuro(),'none'))}
+// Plano 40 (🅿): a mesma tinta, recebendo as cores prontas (a de um tema ou a de uma cara).
+function _dioKCTintaV(de,v){
   return new Promise(res=>{
     if(_voxReduzMov()){res();return}
     const r=de&&de.getBoundingClientRect?de.getBoundingClientRect():{left:innerWidth/2,top:innerHeight/2,width:0,height:0};
-    const x=r.left+r.width/2,y=r.top+r.height/2,v=_dioKCVars(c,_dioKCEscuro(),'none');
+    const x=r.left+r.width/2,y=r.top+r.height/2;
     const tn=document.createElement('div');tn.className='dio-kc-tinta';
     tn.style.cssText=`inset:0;background:radial-gradient(circle at ${x}px ${y}px,${v['--ch-card']} 0,${v['--ch-bg']} 70%)`;
     document.body.appendChild(tn);const R=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
@@ -37860,14 +37884,183 @@ function _dioKCHeroi(){
   const t=document.getElementById('dioTopo');if(t)t.animate([{transform:'scale(.985)'},{transform:'scale(1.006)'},{transform:'none'}],{duration:480,easing:'cubic-bezier(.2,1.4,.36,1)'});
   const s=document.querySelector('#dioKCapa .dio-k-sol');if(s)s.animate([{transform:'scale(1)'},{transform:'scale(1.22)'},{transform:'scale(1)'}],{duration:540,easing:'cubic-bezier(.2,1.4,.36,1)'});
 }
+// ══ PLANO 40 · TEMAS DO DIÁRIO (🅿) ═══════════════════════════════════════════════
+// Um tema é a roupa inteira do caderno: cores (claro e escuro), letras, a cena do céu, o objeto que sela o
+// dia e o momento herói do selar. Fica por mundo em vox_painel.diarioCara.tema; sem tema (ou "Pôr do sol")
+// é o caderno de sempre, com papel, céu e letra da "A cara". Escolher um Clima, uma peça ou "voltar ao
+// padrão" tira o tema. O gesto é o mesmo em todos (segurar 1,2 s): só a fantasia muda.
+// Cada tema é o objeto da demo aprovada (vox-docs-privados, 40_TEMAS_DO_DIARIO/propostas/fonte/temas/*.js)
+// quase sem mudança: o CSS dele vem escrito com os nomes das peças da demo e _dioKTCss traduz para as peças
+// do app (DIOKT_MAPA). Ganchos usados: ceu, selo{obj,selado,kick,icone}, heroi, progresso, assenta, humor,
+// pergunta, fala, tempo, semPulo. (capaExtra, mioloExtra, depois, gravando e "so" ainda não têm gancho.)
+const DIOKC_TEMAS={};
+function _dioKTRegistrar(o){if(o&&o.id&&o.id!=='por'&&o.v&&typeof o.ceu==='function'&&o.selo)DIOKC_TEMAS[o.id]=o}
+function _dioKTRnd(seed){let x=(Math.abs(seed|0)*9301+49297)%233280||17;return()=>{x=(x*9301+49297)%233280;return x/233280}}
+function _dioKTAtivo(){const b=document.body;return (b&&b.classList.contains('dio-k-pele')&&DIOKC_TEMAS[b.dataset.dioTema])||null}
+function _dioKTCeu(T,o){try{return T.ceu(Object.assign({seed:3},o||{}))}catch(e){return ''}}
+// Peças da demo → peças do app. Classe fora da lista fica como está (as do próprio tema têm prefixo: pk-, po-, ag-…).
+const DIOKT_MAPA={topo:'#dioTopo',capa:'.dio-k-capa','capa-tx':'.dio-k-capa-tx','capa-hoje':'.dio-hoje',kick:'.dio-k',tit:'.dio-t-tit','t-bts':'.dio-k-tbts',
+  bt:':is(.dio-k-bt,.dio-falar,.da-bt)',forte:':is(.forte,.dio-falar,.da-p)',fala:'.dio-falar',press:':is(.dio-k-press,.dio-falar,.da-bt,.dio-trilhas>button)',
+  miolo:'.dio-k-miolo',perg:'.dio-perg',q:'.dio-q','perg-pe':'.dio-k-perg-pe',trilhas:'.dio-trilhas',trilha:':is(.dio-trilhas>button)',cole:'.dio-cole',
+  'sem-tira':'.dio-k-sem-tira',tira:'.dio-k-tira',w:'.dio-k-w',onda:'.dio-k-onda',
+  'dia-cab':'.dio-k-diacab',sg:'.dio-k-sg',nota:'.dio-t-nota',fechada:'.dio-k-fechada',nh:'.dio-k-pnh',nw:'.dio-k-nw','perg-c':'.dio-qc',tx:':is(.cb textarea)',
+  selo:'.dio-selo:not(.dio-selado)',sk:'.dio-sk',hums:'.dio-humores',hum:':is(.dio-humores>button)','hum-n':'.dio-hum-n',etqs:'.dio-etq',etq:':is(.dio-etq>button)','etq-on':':is(.dio-etqs>span)',
+  selar:'.dio-k-selar',segura:'.dio-segura','anel-s':'.dio-k-anel',trilho:'.dio-k-trilho',cheio:'.dio-k-cheio','segura-tx':'.dio-k-segtx',dica:':is(.dio-selo .dio-k-dica)',
+  selado:'.dio-selado','selo-obj':'.dio-carimbo','sl-tx':'.dio-k-sltx',link:'.dio-link',
+  surf:'.dio-k-surf','sd-cab':'.dio-k-sd-cab','sd-corpo':'.dio-k-sd-corpo',cascata:'.dio-k-cascata',vistas:'.dio-k-vistas',pill:'.dio-k-pill',
+  'sem-row':'.dio-k-semrow',s:'.dio-k-s',dw:'.dio-k-dw',mgrid:'.dio-k-mgrid',mcel:'.dio-k-mcel',hoje:'.hj',mnav:'.dio-k-mnav',ano:'.dio-k-ano',leg:'.dio-k-leg',
+  abajur:'.dio-abajur','ab-q':'.da-q','ab-k':'.da-sub','ab-onda':'.da-onda',
+  ceu:'.dio-k-ceu',mini:'.dio-k-miniceu',thumb:'.dio-kt-thumb',anima:'.dio-k-anima',sobe:'.dio-k-sobe',
+  // a moldura do app: o cabeçalho (só cores, por variável), as pílulas da barra de gravar, os modos e o botão de gravar
+  'vx-cab':'header','vx-dock-in':':is(#smodeCap,#ibox)','vx-modo':'.smode-btn','vx-chip':'#smodeChip','vx-rec':'#btnRec',
+  'vx-logo':'.dio-t-vx','vx-nome':'.dio-t-vx','vx-pill':'.dio-t-vx','vx-b':'.dio-t-vx','vx-status':'.dio-t-vx'};
+// O tema ganha das regras do caderno de sempre: o escopo leva o peso de 2 "ids" (:not(#a#b) não exclui ninguém).
+const DIOKT_PESO=':not(#dioT#dioT)';
+function _dioKTPartes(s){const r=[];let d=0,a=0;for(let i=0;i<s.length;i++){const ch=s[i];if(ch==='('||ch==='[')d++;else if(ch===')'||ch===']')d--;else if(ch===','&&!d){r.push(s.slice(a,i));a=i+1}}r.push(s.slice(a));return r}
+function _dioKTSel(sel,escopo,M){
+  return _dioKTPartes(sel).map(s=>{const ini=s.match(/^\s*/)[0];s=s.trim().replace(/\.vx-modo\[aria-pressed="true"\]/g,':is(.vx-modo.active,.vx-chip)');if(!s)return ini;
+    s=s.replace(/\.([a-zA-Z][\w-]*)/g,(m,k)=>Object.prototype.hasOwnProperty.call(M,k)?M[k]:m);
+    return ini+(s.includes('&')?s.replace(/&/g,escopo):escopo+' '+s)}).join(',');
+}
+// Traduz o CSS de um tema: troca "&" pelo escopo e as classes da demo pelas do app, só nos seletores
+// (fora dos valores e dos @keyframes). @container tela → @media (no app quem manda é a largura da tela).
+function _dioKTCss(css,escopo,M){
+  css=css.replace(/\/\*[\s\S]*?\*\//g,'');// comentário no meio viraria parte do seletor
+  let out='';const pilha=[],re=/([^{}]*)([{}])/g;let m,fim=0;
+  while((m=re.exec(css))){
+    const txt=m[1];fim=re.lastIndex;
+    if(m[2]==='}'){out+=txt+'}';pilha.pop();continue}
+    const pre=txt.trim();
+    if(pilha.includes('kf')){out+=txt+'{';pilha.push('x');continue}
+    if(pre.startsWith('@')){out+=(/^@container\b/.test(pre)?txt.replace(/@container\s+[\w-]*\s*/,'@media '):txt)+'{';pilha.push(/^@(-webkit-)?keyframes/.test(pre)?'kf':'at');continue}
+    out+=_dioKTSel(txt,escopo,M)+'{';pilha.push('r');
+  }
+  return out+css.slice(fim);
+}
+// A base de todo tema: o que a casca da demo pinta com as variáveis do tema (letras, cantos, céu de noite, selo).
+const DIOKT_BASE=`& .ceu{--fundo:inherit}
+& .ceu>svg.cena{position:absolute;inset:0;width:100%;height:100%;display:block}
+& .capa{--dioK-ceu-ink:var(--ceu-tinta);--dioK-ceu-ink2:var(--ceu-tinta2);color:var(--ceu-tinta)}
+& .capa.escuro{--ceu-tinta:var(--ceu-noite);--ceu-tinta2:var(--ceu-noite2)}
+[data-theme="dark"] & .capa{--ceu-tinta:var(--ceu-noite);--ceu-tinta2:var(--ceu-noite2)}
+& .capa .kick{color:var(--ceu-tinta2)}
+& .capa .tit{color:var(--ceu-tinta);text-shadow:none}
+& .kick,& .bt,& .trilha,& .etq,& .segura-tx,& .link,& .vistas button,& .nota .nh,& .dia-cab,& .leg,& .hum-n small{font-family:var(--f-ui)}
+& .tit,& .perg .q,& .cole b,& .selo .sk,& .hum-n,& .sl-tx b,& .sem-row b,& .mnav b,& .abajur .ab-q{font-family:var(--f-tit)}
+& .perg .q,& .nota .perg-c,& .abajur .ab-q{font-style:var(--perg-estilo,italic)}
+& .nota .tx{font-family:var(--f-txt)}
+& .fala>i{display:none}
+& .bt.fala::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor;flex:none}
+& .vx-cab{--bg:var(--moldura);--bg-header:var(--moldura);--bg2:color-mix(in oklab,var(--moldura-tinta) 10%,var(--moldura));--bg-card:color-mix(in oklab,var(--moldura-tinta) 10%,var(--moldura));--bg-input:color-mix(in oklab,var(--moldura-tinta) 12%,var(--moldura));--border:color-mix(in srgb,var(--moldura-tinta) 22%,transparent);--border2:color-mix(in srgb,var(--moldura-tinta) 34%,transparent);--text:var(--moldura-tinta);--text2:var(--moldura-tinta);--text3:var(--moldura-tinta);--text4:var(--moldura-tinta);background:var(--moldura);color:var(--moldura-tinta);border-bottom:1px solid var(--linha)}
+& .vx-cab .brand-share-hint,& .vx-cab .gbtn:not(.gbtn-pro),& .vx-cab .gbtn:not(.gbtn-pro) *{color:var(--moldura-tinta)}
+& .vx-dock-in .diar-toggle-chip{color:inherit}
+& .vx-dock-in{background:color-mix(in srgb,var(--moldura) 92%,transparent);color:var(--moldura-tinta)}
+& .vx-modo{color:var(--moldura-tinta)}
+& .vx-chip{border-color:var(--moldura-tinta)}
+& .vx-modo[aria-pressed="true"]{background:var(--moldura-tinta);color:var(--moldura)}
+& .vx-rec{background:var(--gravar);color:var(--sobre-gravar)}
+& .ibar-inner{background:color-mix(in srgb,var(--fundo) 90%,transparent);border-color:var(--linha)}
+& .capa .bt{background:color-mix(in srgb,var(--papel) 80%,transparent);border-color:color-mix(in srgb,var(--tinta) 16%,transparent);color:var(--tinta)}
+& .bt.forte{background:var(--acento);color:var(--sobre);border-color:transparent}
+& .link{color:var(--acento-tx,var(--acento))}
+& .selo-obj{width:76px;height:52px;border:0;border-radius:0;background:none;box-shadow:none;overflow:visible;transform:none;display:grid;place-items:center}
+& .selo-obj::before,& .selo-obj::after{content:none}
+& .selo-obj>*{max-width:100%;max-height:100%}`;
+// Só quando o tema traz a variável (sem ela, fica o desenho de sempre do app).
+const DIOKT_BASE_SE=[['--raio','& .topo{border-radius:var(--raio)}'],['--raio-pg','& .nota{border-radius:var(--raio-pg)}'],
+  ['--raio-bt','& .bt,& .trilha,& .etq,& .vistas,& .vistas button,& .vistas .pill{border-radius:var(--raio-bt)}'],['--raio-surf','& .surf{border-radius:var(--raio-surf)}'],
+  ['--abajur-fundo','& .abajur{background:var(--abajur-fundo)}'],['--abajur-tinta','& .abajur{color:var(--abajur-tinta)}& .abajur .bt.forte{background:var(--abajur-tinta);color:var(--abajur-sobre,#1b1510)}'],
+  ['--abajur-onda','& .ab-onda i{background:var(--abajur-onda)}']];
+function _dioKTCssDe(T){
+  const v=Object.assign({},T.v.c||{},T.v.e||{}),esc=`body.dio-k-pele[data-dio-tema="${T.id}"]${DIOKT_PESO}`,css=T.css||'';
+  const base=DIOKT_BASE+'\n'+DIOKT_BASE_SE.filter(([k])=>k in v||css.includes(k+':')).map(x=>x[1]).join('\n');
+  return _dioKTCss(base+'\n'+(T.css||''),esc,DIOKT_MAPA);
+}
+// As variáveis do tema: os nomes da demo (o CSS do tema usa) + os do caderno do app (o resto do Diário usa).
+const DIOKT_ALIAS=[['--ch-bg','--fundo'],['--ch-card','--papel'],['--dioK-pp2','--papel2'],['--ch-ink','--tinta'],['--ch-on','--tinta'],['--ch-ink2','--tinta2'],
+  ['--ch-line','--linha'],['--dioK-line2','--linha2'],['--dioK-acc','--acento'],['--dioK-on-acc','--sobre'],['--dioK-ceu-ink','--ceu-tinta'],['--dioK-ceu-ink2','--ceu-tinta2'],
+  ['--dioK-grao','--textura'],['--dioK-sombra','--sombra']];
+function _dioKTVars(T,escuro){
+  // como na casca da demo: o escuro vem POR CIMA do claro (o que o escuro não diz, o claro diz)
+  const c=T.so==='e'?T.v.e:(T.v.c||T.v.e),e=T.so==='c'?T.v.c:(T.v.e||T.v.c);
+  const o=Object.assign({},c,escuro?e:{});
+  const f=T.f||{};o['--f-tit']=f.tit||'inherit';o['--f-txt']=f.txt||o['--f-tit'];o['--f-ui']=f.ui||'inherit';o['--dioK-f-serif']=o['--f-tit'];
+  DIOKT_ALIAS.forEach(([a,d])=>{if(o[d]!==undefined)o[a]=o[d]});
+  return o;
+}
+let _dioKTSetas=[];
+function _dioKTLimpar(){const b=document.body;_dioKTSetas.forEach(k=>b.style.removeProperty(k));_dioKTSetas=[];delete b.dataset.dioTema}
+function _dioKTVestir(T){
+  const b=document.body,v=_dioKTVars(T,_dioKCEscuro());
+  for(const k in v){b.style.setProperty(k,v[k]);_dioKTSetas.push(k)}
+  // a inicial do nome do mundo (monograma da Agenda de couro); só letra ou número
+  let mono='V';try{const m=String((_mundoAtual()||{}).nome||'').trim().match(/[\p{L}\p{N}]/u);if(m)mono=m[0].toLocaleUpperCase()}catch(e){}
+  b.style.setProperty('--dio-mono',JSON.stringify(mono));_dioKTSetas.push('--dio-mono');
+  b.dataset.dioTema=T.id;
+  let st=document.getElementById('dioTemaCss');
+  if(!st){st=document.createElement('style');st.id='dioTemaCss';document.head.appendChild(st)}
+  if(st.dataset.t!==T.id){st.textContent=_dioKTCssDe(T);st.dataset.t=T.id}
+}
+// Trocar de tema redesenha o alto, os selos, as páginas e o "Seus dias" (o céu e o selo são do tema).
+function _dioKTRepintar(){
+  try{_dioTopoPintar()}catch(e){}
+  document.querySelectorAll('#cardsList .card .dio-selo').forEach(s=>{try{_dioSeloPintar(s.closest('.card'))}catch(e){}});
+  try{_dioKPaginasSinc()}catch(e){}try{_dioKDiasSinc()}catch(e){}
+}
+// O caderno assenta com a mola depois da tinta (na versão calma, só esmaece).
+function _dioKTAssenta(){const t0=document.getElementById('dioTopo');if(!t0)return;
+  if(_voxReduzMov()){t0.animate([{opacity:.6},{opacity:1}],{duration:150});return}
+  t0.animate([{transform:'scale(.985)'},{transform:'scale(1.006)'},{transform:'none'}],{duration:480,easing:'cubic-bezier(.2,1.4,.36,1)'})}
+// O momento herói do tema no selar (a casca da demo: céus em .posto/.anima, o pulo do botão e a espera do herói).
+async function _dioKTHeroi(T,c,top,mini,calmo){
+  const ceus=[top,mini].filter(Boolean),btn=c.querySelector('.dio-segura');
+  const ctx={ceus,top,mini,btn,aparelho:document.body,stage:document.body,calmo};
+  if(calmo){if(T.heroi)try{T.heroi(ctx)}catch(e){}return}
+  ceus.forEach(x=>x.classList.add('dio-k-anima','posto'));
+  if(btn&&!T.semPulo)btn.animate([{transform:'scale(.93)'},{transform:'scale(1.08)'},{transform:'scale(1)'}],{duration:420,easing:'cubic-bezier(.2,1.4,.36,1)'});
+  let p=null;if(T.heroi)try{p=T.heroi(ctx)}catch(e){}
+  await Promise.all([new Promise(r=>setTimeout(r,Math.min(1000,T.tempo||700))),p]);
+}
+// O ângulo final do carimbo (--sel-rot no CSS do tema; padrão -3deg).
+function _dioKTRot(el){const v=parseFloat(getComputedStyle(el).getPropertyValue('--sel-rot'));return isFinite(v)?v:-3}
+// A prateleira "Temas" no painel "A cara": a miniatura é o céu do próprio tema com um pedaço do papel.
+function _dioKTThumbCss(){
+  const ids=Object.keys(DIOKC_TEMAS).join(',');let st=document.getElementById('dioTemaThCss');if(st&&st.dataset.ids===ids)return;
+  if(!st){st=document.createElement('style');st.id='dioTemaThCss';document.head.appendChild(st)}
+  const M=Object.assign({},DIOKT_MAPA,{ceu:'.dio-kt-ceu'});
+  st.textContent='.dio-kt-ceu>svg.cena{position:absolute;inset:0;width:100%;height:100%;display:block}\n'+Object.values(DIOKC_TEMAS).map(T=>_dioKTCss(T.css||'',`.dio-kt[data-t="${T.id}"]`,M)).join('\n');st.dataset.ids=ids;
+}
+function _dioKTPrateleira(c){
+  const ids=Object.keys(DIOKC_TEMAS);if(!ids.length)return '';
+  _dioKTThumbCss();
+  const esc=_dioKCEscuro(),ag=DIOKC_TEMAS[c.tema]?c.tema:'por';
+  const cartao=(id,nome,frase,th)=>`<button type="button" class="dio-kc-op dio-kt-op${ag===id?' agora':''}" data-tema="${id}" aria-pressed="${ag===id}" aria-label="${escHtml(t('Tema {n}').replace('{n}',nome)+(ag===id?' ('+t('agora')+')':''))}"><span class="dio-kt-th">${th}</span><span class="dio-kc-n">${escHtml(nome)}${ag===id?`<em>${escHtml(t('agora'))}</em>`:''}<small>${escHtml(frase)}</small></span></button>`;
+  const por=cartao('por',t('Pôr do sol'),t('O caderno de sempre'),`<span class="dio-kt" style="--papel:var(--ch-card);--tinta:var(--ch-ink)"><span class="dio-kt-ceu dio-kt-por"></span><span class="dio-kt-pp"><i></i><i></i></span></span>`);
+  const outros=ids.map(id=>{const T=DIOKC_TEMAS[id],v=_dioKTVars(T,esc);
+    const est=Object.entries(v).map(([k,x])=>k+':'+String(x).replace(/"/g,"'")).join(';');
+    return cartao(id,t(T.app),t(T.frase),`<span class="dio-kt" data-t="${id}" style="${escHtml(est)}"><span class="dio-kt-ceu dio-kt-thumb">${_dioKTCeu(T,{thumb:true,seed:3})}</span><span class="dio-kt-pp"><i></i><i></i></span></span>`)}).join('');
+  return `<div class="dio-kc-sec dio-kt-sec"><h4>${escHtml(t('Temas'))}</h4><p>${escHtml(t('A roupa inteira do caderno: cores, letras, o céu e o selo do dia.'))}</p><div class="dio-kt-grade">${por}${outros}</div></div>`;
+}
+// Escolher um tema: a tinta do papel novo se espalha do dedo, o caderno troca por baixo e assenta; aviso com Desfazer.
+async function _dioKTEscolher(id,de){
+  const antes=_dioKCaraLer(),era=DIOKC_TEMAS[antes.tema]?antes.tema:null,novo=DIOKC_TEMAS[id]?id:null;
+  if(era===novo)return;
+  _jzTato(8);
+  const T=DIOKC_TEMAS[novo];
+  await _dioKCTintaV(de,T?_dioKTVars(T,_dioKCEscuro()):_dioKCVars(antes,_dioKCEscuro(),'none'));
+  _dioKCaraGravar({tema:novo});_dioKCProvando=null;_dioKTRepintar();_dioKTAssenta();_dioKCPainelPintar();
+  const msg=T?t('O caderno vestiu o tema: {n}.').replace('{n}',t(T.app)):t('Voltou ao caderno de sempre.');
+  toastDesfazer(msg,()=>{_dioKCaraGravar({tema:era});_dioKTRepintar();_dioKCPainelPintar()});
+}
 function _dioKCNome(c){const cl=DIOKC_CLIMAS.find(x=>_dioKCMesma(x[3],c));return cl?t(cl[1]):[t(DIOKC_PAPEIS[c.papel].n),t((DIOKC_CEUS[c.ceu]||{n:'A sua foto'}).n),t(DIOKC_LETRAS[c.letra].n)].join(' · ')}
 // Escolher: grava, a tinta veste, o caderno assenta, aviso com Desfazer.
 async function _dioKCEscolher(c,de,clima){
-  const antes=_dioKCaraLer();if(_dioKCMesma(antes,c)){_dioKCProvando=null;_dioKCVestir();return}
+  const antes=_dioKCaraLer(),tinha=!!DIOKC_TEMAS[antes.tema];if(_dioKCMesma(antes,c)&&!tinha){_dioKCProvando=null;_dioKCVestir();return}
   _jzTato(8);await _dioKCTinta(de,c);
-  _dioKCaraGravar({papel:c.papel,ceu:c.ceu,letra:c.letra,clima:clima||null});_dioKCProvando=null;document.querySelector('#dioKCapa .dio-kc-prova')?.remove();_dioKCVestir();_dioKCHeroi();_dioKCPainelPintar();
+  // plano 40 (🅿): um Clima, uma peça ou "voltar ao padrão" tira o tema (eles são o caderno de sempre).
+  _dioKCaraGravar({papel:c.papel,ceu:c.ceu,letra:c.letra,clima:clima||null,tema:null});_dioKCProvando=null;document.querySelector('#dioKCapa .dio-kc-prova')?.remove();_dioKCVestir();if(tinha)_dioKTRepintar();_dioKCHeroi();_dioKCPainelPintar();
   const msg=_dioKCPadrao(c)?(_dioKCFotoDiaUrl?t('Voltou ao padrão. A foto de hoje continua na página.'):t('Voltou ao padrão.')):t('O caderno vestiu: {n}.').replace('{n}',_dioKCNome(c));
-  toastDesfazer(msg,()=>{_dioKCaraGravar({papel:antes.papel,ceu:antes.ceu,letra:antes.letra,clima:antes.clima||null});_dioKCVestir();_dioKCPainelPintar()});
+  toastDesfazer(msg,()=>{_dioKCaraGravar({papel:antes.papel,ceu:antes.ceu,letra:antes.letra,clima:antes.clima||null,tema:tinha?antes.tema:null});_dioKCVestir();if(tinha)_dioKTRepintar();_dioKCPainelPintar()});
 }
 // ── A miniatura é o caderno DELA (a data, a pergunta e as 7 ondinhas da semana) ──
 function _dioKCMini(c){
@@ -37927,6 +38120,7 @@ function _dioKCTecla(e){
 function _dioKCFocoSel(el){const b=el.closest('button,label,input')||el,d=b.dataset||{};
   if(d.i!==undefined)return `.dio-kc-op[data-i="${d.i}"]`;
   if(d.k&&d.v)return `.dio-kc-op[data-k="${d.k}"][data-v="${d.v}"]`;
+  if(d.tema)return `.dio-kt-op[data-tema="${d.tema}"]`;
   if(d.dioMes)return `[data-dio-mes="${d.dioMes}"]`;
   if(d.cad)return `[data-cad="${d.cad}"]`;
   if(d.dioTirar)return `[data-dio-tirar="${d.dioTirar}"]`;
@@ -37939,18 +38133,19 @@ function _dioKCMostraCaderno(){if(!matchMedia('(max-width:640px)').matches)retur
 function _dioKCMesTrocar(b){const ano=b&&b.closest('#dioAnoOv');if(ano){_dioKCMesFixo=new Date(_dioAnoRef);ano.querySelector('.dio-x')?.click()}_dioKCIrPeca('mes')}
 function _dioKCProvar(c){
   const cap=document.getElementById('dioKCapa');
-  if(c&&_dioKCMesma(c,_dioKCaraLer()))c=null;// provar o que já está vestido não é provar
+  if(c&&(_dioKCMesma(c,_dioKCaraLer())||DIOKC_TEMAS[_dioKCaraLer().tema]))c=null;// com tema, os Climas não se provam por cima (plano 40)// provar o que já está vestido não é provar
   if(!c){if(_dioKCProvando){_dioKCProvando=null;_dioKCVestir()}cap&&cap.querySelector('.dio-kc-prova')?.remove();return}
   _dioKCProvando=c;_dioKCVestir(c);
   if(cap&&!cap.querySelector('.dio-kc-prova')){const s=document.createElement('span');s.className='dio-kc-prova';s.setAttribute('role','status');s.textContent=t('Provando · ainda não mudou');cap.appendChild(s)}
 }
 function _dioKCPainelPintar(){
   const pn=_dioKCPainelEl();if(!pn)return;const c=_dioKCaraLer();
-  const climas=DIOKC_CLIMAS.map(([id,n,d,cc],i)=>{const ag=_dioKCMesma(cc,c);
+  const comTema=!!DIOKC_TEMAS[c.tema];// plano 40 (🅿): com tema, nenhum Clima nem peça está "agora"
+  const climas=DIOKC_CLIMAS.map(([id,n,d,cc],i)=>{const ag=!comTema&&_dioKCMesma(cc,c);
     return `<button type="button" class="dio-kc-op${ag?' agora':''}" data-i="${i}" aria-pressed="${ag}" aria-label="${escHtml(t('Clima {n}').replace('{n}',t(n))+(ag?' ('+t('agora')+')':''))}">${_dioKCMini(cc)}<span class="dio-kc-n">${escHtml(t(n))}${ag?`<em>${escHtml(t('agora'))}</em>`:''}<small>${escHtml(t(d))}</small></span></button>`}).join('');
   const rolos=DIOKC_ROLOS.map(([k,n])=>{const tr=_dioKCTrava[k];const nome=k==='papel'?DIOKC_PAPEIS[c.papel].n:k==='ceu'?(DIOKC_CEUS[c.ceu]||{n:'A sua foto'}).n:DIOKC_LETRAS[c.letra].n;
     return `<div class="dio-kc-rolo" data-rolo="${k}"><span class="dio-kc-rolo-n">${escHtml(t(n))}</span><span class="dio-kc-rolo-j"><span>${escHtml(t(nome))}</span></span><button type="button" class="dio-kc-cad" data-cad="${k}" aria-pressed="${tr}" aria-label="${escHtml((tr?t('Travado: {p}'):t('Livre: {p}')).replace('{p}',t(n)))}">${tr?DIOKC_ICO.fechado:DIOKC_ICO.aberto}</button></div>`}).join('');
-  const opBt=(k,n,v,nome)=>{const cc=Object.assign({},c,{[k]:v}),ag=c[k]===v;
+  const opBt=(k,n,v,nome)=>{const cc=Object.assign({},c,{[k]:v}),ag=!comTema&&c[k]===v;
       return `<button type="button" class="dio-kc-op${ag?' agora':''}" data-k="${k}" data-v="${v}" aria-pressed="${ag}" aria-label="${escHtml(t(n)+': '+nome+(ag?' ('+t('agora')+')':''))}">${_dioKCMini(cc)}<span class="dio-kc-n">${escHtml(nome)}${ag?`<em>${escHtml(t('agora'))}</em>`:''}</span></button>`};
   const temCapa=!!(c.capaFoto&&c.capaFoto.k&&_dioKCFotoCapaUrl);
   const fotoCeu=temCapa?opBt('ceu','Céu da capa','foto',t('A sua foto')):`<label class="dio-kc-add">${DIOKC_ICO.foto}<span>${escHtml(t('A sua foto'))}</span><input type="file" accept="image/*" class="dio-kc-vh" data-dio-foto="capa" aria-label="${escHtml(t('Escolher uma foto para a capa'))}"></label>`;
@@ -37958,7 +38153,7 @@ function _dioKCPainelPintar(){
     +`<div class="dio-kc-sec" id="dioKCSec-dia"><h4>${escHtml(t('Foto do dia'))}</h4>${_dioKCFotoDiaBloco()}</div>${_dioKCMesBloco()}<p class="dio-kc-priv">${DIOKC_ICO.cadeado}<span>${escHtml(t('Suas fotos ficam só neste aparelho, cifradas como as do Diário, e somem com o cadeado “Só seu”.'))}</span></p>`:'';
   const rol=pn.querySelector('.dio-kc-corpo'),sc=rol?rol.scrollTop:0,fa=document.activeElement,foi=fa&&fa!==pn&&pn.contains(fa)?_dioKCFocoSel(fa):null;
   pn.innerHTML=`<div class="dio-kc-cab"><div><b id="dioKCTit">${escHtml(_dioKCPecas?t('A cara do caderno'):t('Climas do caderno'))}</b><small>${escHtml(t('Um toque muda tudo junto: papel, céu e letra.'))}</small></div><button type="button" class="dio-kc-x" aria-label="${escHtml(t('Fechar'))}">×</button></div>
-    <div class="dio-kc-corpo"><div class="dio-kc-climas">${climas}</div>
+    <div class="dio-kc-corpo">${_dioKTPrateleira(c)}<div class="dio-kc-climas">${climas}</div>
       <div class="dio-kc-sec"><h4>${escHtml(t('Sortear uma mistura'))}</h4><p>${escHtml(t('O cadeado guarda o que você gostou.'))}</p><div class="dio-kc-rolos">${rolos}</div>
         <p style="margin-top:12px"><button type="button" class="dio-kc-bt forte dio-kc-sortear">${DIOKC_ICO.dado}${escHtml(t('Sortear'))}</button></p></div>
       <div class="dio-kc-sec"><h4>${escHtml(t('Combinar com uma foto'))}</h4><p>${escHtml(t('O Vox tira as cores da foto, escolhe o papel que combina e põe a foto no céu da capa.'))}</p>
@@ -37978,6 +38173,7 @@ function _dioKCClique(e){
   const pb=e.target.closest('.dio-kc-pecas-bt');if(pb){_dioKCPecas=!_dioKCPecas;_dioKCPainelPintar();_dioKCLapis(_dioKCPecas);
     if(_dioKCPecas){const s=_dioKCPainelEl().querySelector('#dioKCSec-papel');if(s)s.scrollIntoView({block:'start',behavior:_voxReduzMov()?'auto':'smooth'})}
     _dioKCPainelEl().querySelector('.dio-kc-pecas-bt')?.focus({preventScroll:true});return}
+  const tm=e.target.closest('.dio-kt-op');if(tm){_dioKTEscolher(tm.dataset.tema,tm);return}// plano 40 (🅿)
   const op=e.target.closest('.dio-kc-op');if(op){
     if(op.dataset.k){_dioKCVoar(op,op.dataset.k).then(()=>_dioKCEscolher(_dioKCDoBotao(op),op,null));return}
     const cl=DIOKC_CLIMAS[+op.dataset.i];_dioKCEscolher(cl[3],op,cl[0]);return}
@@ -48668,6 +48864,7 @@ function _dioPergHtml(){
 function _dioPergTrocar(){
   const el=document.querySelector('#dioTopo .dio-q span');if(!el)return;
   _dioPergN++;_dioPergAtual=_dioPergunta(_dioPergN);
+  const T=_dioKTAtivo();if(T&&T.pergunta)try{if(T.pergunta(el,_dioPergAtual,_voxReduzMov())===false)return}catch(e){}// plano 40: o tema troca a pergunta do jeito dele
   if(_voxReduzMov()){el.textContent=_dioPergAtual;return}
   el.animate([{transform:'translateY(0)',opacity:1},{transform:'translateY(-10px)',opacity:0}],{duration:150,easing:'ease-in'}).onfinish=()=>{
     el.textContent=_dioPergAtual;
@@ -48675,7 +48872,9 @@ function _dioPergTrocar(){
   };
 }
 function _dioTrilhaEscolher(k){if(!DIO_PERGUNTAS[k])return;_painelGravar({diarioTrilha:k});_dioPergN=0;_dioTopoPintar()}
-function _dioResponder(){if(typeof isRec!=='undefined'&&isRec)return;if(_cofreFechado()){_cofreDestrancar();return}startRec()}
+function _dioResponder(){if(typeof isRec!=='undefined'&&isRec)return;if(_cofreFechado()){_cofreDestrancar();return}
+  const T=_dioKTAtivo();if(T&&T.fala&&!_voxReduzMov()){const a=document.activeElement,b=(a&&a.closest&&a.closest('.dio-falar'))||document.querySelector('#dioTopo .dio-falar');if(b)try{T.fala(b)}catch(e){}}// plano 40: o microgesto do tema
+  startRec()}
 // A gravação que terminou leva a pergunta que estava na tela quando começou.
 // As correções que a pessoa ensinou ("sempre trocar" no Revisar texto) valem
 // sozinhas na fala nova do Diário.
@@ -48765,15 +48964,15 @@ function _dioEtqSugeridas(c){
 function _dioEhEntrada(c){return !!c&&!c.dataset.origemDt&&!(c.dataset.tags||'').split(',').includes(t('demo'))}
 function _dioSeloPintar(c){
   const box=c.querySelector('.dio-selo');if(!box)return;
-  const o=_dioLer(c),hoje=_calChave(new Date()),id=c.id;
+  const o=_dioLer(c),hoje=_calChave(new Date()),id=c.id,T=_dioKTAtivo();// T: o tema do caderno (plano 40)
   if(o.selado){
     // Plano 37, fase 5 (K): o selo é um "pedacinho de pôr do sol" (demo) —
     // o poente na cor do humor, a data e a hora do selo e as etiquetas.
     let hora='';try{hora=new Date(o.selado).toLocaleTimeString(getLocale(),{hour:'2-digit',minute:'2-digit'})}catch(e){}
     const det=[_dioSeloData(c),hora,o.humor?_dioKHumorNome(o.humor):''].filter(Boolean).join(' · ');
     box.className='dio-selo dio-selado';box.hidden=false;
-    box.innerHTML=`<span class="dio-carimbo" style="--dc:${_dioHumorCor(o.humor)}" title="${escHtml(t('Dia selado'))}"></span>
-      <span class="dio-k-sltx"><b>${escHtml(t('Selado ao pôr do sol'))}</b><small>${escHtml(det)}</small></span>
+    box.innerHTML=`<span class="dio-carimbo" style="--dc:${_dioHumorCor(o.humor)}" title="${escHtml(t('Dia selado'))}">${T?T.selo.obj(_dioHumorCor(o.humor),_dioDiaDe(c)||hoje):''}</span>
+      <span class="dio-k-sltx"><b>${escHtml(T?t(T.selo.selado):t('Selado ao pôr do sol'))}</b><small>${escHtml(det)}</small></span>
       <span class="dio-etqs">${(o.etq||[]).map(e=>`<span>${escHtml(t(e))}</span>`).join('')}</span>
       <button type="button" class="dio-link" onclick="_dioReabrir('${escJs(id)}')">${escHtml(t('Mudar'))}</button>`;
     return;
@@ -48802,15 +49001,17 @@ function _dioSeloPintar(c){
     <div class="dio-humores" role="radiogroup" aria-label="${escHtml(t('Como foi o dia?'))}">${humores.map(([v,e,r])=>`<button type="button" role="radio" aria-checked="${o.humor===v}" aria-label="${escHtml(t(r))}" title="${escHtml(t(r))}" class="${o.humor===v?'on':''}" style="--dc:${_dioHumorCor(v)}" onclick="_dioHumor('${escJs(id)}',${v})">${modo==='3'?'':e}</button>`).join('')}</div>
     <div class="dio-hum-n" aria-live="polite">${escHtml(o.humor?_dioKHumorNome(o.humor):t('Toque numa carinha'))}</div>`:''}
     <div class="dio-etq" aria-label="${escHtml(t('Do que o dia teve'))}">${etq.map(k=>`<button type="button" aria-pressed="${esc.includes(k)}" class="${esc.includes(k)?'on':sug.includes(k)?'sug':''}" onclick="_dioEtq('${escJs(id)}','${escJs(k)}')"${sug.includes(k)&&!esc.includes(k)?` title="${escHtml(t('Sugerido pelo que você falou'))}"`:''}>${escHtml(t(k))}</button>`).join('')}</div>
-    <div class="dio-k-selar"><div class="dio-k-miniceu dio-k-ceu" aria-hidden="true"><div class="dio-k-luz"></div><div class="dio-k-noite"></div><div class="dio-k-estr">${_dioKEstrelas(10,7)}</div><div class="dio-k-sol"></div><div class="dio-k-clarao"></div>${_dioK_PAPEL}</div>
-    <button type="button" class="dio-segura" onpointerdown="_dioSeguraIni(event,'${escJs(id)}')" onkeydown="_dioKSegTecla(event,'${escJs(id)}')" onkeyup="_dioKSegTeclaSolta(event)" oncontextmenu="event.preventDefault()" aria-label="${escHtml(t('Segure para selar o dia'))}" aria-describedby="dioKSegTx-${id}"><svg class="dio-k-anel" viewBox="0 0 94 94" aria-hidden="true"><circle class="dio-k-trilho" cx="47" cy="47" r="43"/><circle class="dio-k-cheio" cx="47" cy="47" r="43" stroke-dasharray="270.2" stroke-dashoffset="270.2"/></svg>${_dioK_ICO.poente}</button>
+    <div class="dio-k-selar"><div class="dio-k-miniceu dio-k-ceu" aria-hidden="true">${T?_dioKTCeu(T,{mini:true,seed:7}):`<div class="dio-k-luz"></div><div class="dio-k-noite"></div><div class="dio-k-estr">${_dioKEstrelas(10,7)}</div><div class="dio-k-sol"></div><div class="dio-k-clarao"></div>${_dioK_PAPEL}`}</div>
+    <button type="button" class="dio-segura" onpointerdown="_dioSeguraIni(event,'${escJs(id)}')" onkeydown="_dioKSegTecla(event,'${escJs(id)}')" onkeyup="_dioKSegTeclaSolta(event)" oncontextmenu="event.preventDefault()" aria-label="${escHtml(t('Segure para selar o dia'))}" aria-describedby="dioKSegTx-${id}"><svg class="dio-k-anel" viewBox="0 0 94 94" aria-hidden="true"><circle class="dio-k-trilho" cx="47" cy="47" r="43"/><circle class="dio-k-cheio" cx="47" cy="47" r="43" stroke-dasharray="270.2" stroke-dashoffset="270.2"/></svg>${(T&&T.selo.icone)||_dioK_ICO.poente}</button>
     <span class="dio-k-segtx" id="dioKSegTx-${id}">${escHtml(t('Segure para selar'))}</span></div><div class="dio-k-dica" aria-live="polite"></div>`;
 }
 function _dioSeloData(c){try{return _calDaChave(c.dataset.quando||_calChaveDoIso(c.dataset.dt)).toLocaleDateString(getLocale(),{day:'numeric',month:'short'}).replace('.','').replace(' de ',' ')}catch(e){return ''}}
 function _dioHumor(id,v){
   const c=document.getElementById(id);if(!c)return;
   const o=_dioLer(c);o.humor=o.humor===v?undefined:v;_dioGravar(c,o);saveHistory();_dioSeloPintar(c);_dioKPeleSinc();
-  const b=c.querySelector('.dio-humores .on');if(b&&!_voxReduzMov())b.animate([{transform:'scale(.7)'},{transform:'scale(1.25)'},{transform:'scale(1.12)'}],{duration:420,easing:'cubic-bezier(.34,1.56,.64,1)'});
+  const b=c.querySelector('.dio-humores .on'),T=_dioKTAtivo();let tirou=false;
+  if(T&&T.humor&&b&&o.humor)try{tirou=T.humor({btn:b,h:o.humor,ceus:[document.getElementById('dioKCeu'),c.querySelector('.dio-k-miniceu')].filter(Boolean),calmo:_voxReduzMov()})===false}catch(e){}// plano 40
+  if(b&&!tirou&&!_voxReduzMov())b.animate([{transform:'scale(.7)'},{transform:'scale(1.25)'},{transform:'scale(1.12)'}],{duration:420,easing:'cubic-bezier(.34,1.56,.64,1)'});
   try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}
 }
 function _dioEtq(id,k){
@@ -48830,9 +49031,11 @@ function _dioKHoldLimpar(){
   const c0=_dioKHold.id&&document.getElementById(_dioKHold.id);
   const selo=c0&&c0.querySelector('.dio-selo');if(selo)selo.style.removeProperty('--p');
   document.body.style.removeProperty('--p');_dioKHold.p=0;
+  const T=_dioKTAtivo();if(T&&T.progresso)try{T.progresso(0,{stage:document.body,calmo:_voxReduzMov()})}catch(e){}// plano 40
 }
 function _dioKHoldSet(p){
   _dioKHold.p=p;
+  const T=_dioKTAtivo();if(T&&T.progresso)try{T.progresso(p,{stage:document.body,calmo:_voxReduzMov()})}catch(e){}// plano 40: o tema acompanha o segurar
   const c0=document.getElementById(_dioKHold.id);
   const anel=c0&&c0.querySelector('.dio-k-cheio');if(anel)anel.style.strokeDashoffset=(DIOK_CIRC*(1-p)).toFixed(1);
   if(!_voxReduzMov()){
@@ -48892,7 +49095,9 @@ async function _dioSelar(id){
   const ehHoje=_dioDiaDe(c)===_calChave(new Date());
   _jzTato([12,60,24]);
   const top=ehHoje?document.getElementById('dioKCeu'):null,mini=c.querySelector('.dio-k-miniceu');
-  if(kp&&!calmo){
+  const T=kp?_dioKTAtivo():null;// plano 40 (🅿): com tema, o momento herói é o do tema
+  if(T)await _dioKTHeroi(T,c,top,mini,calmo);
+  else if(kp&&!calmo){
     [top,mini].forEach(x=>{if(!x)return;x.classList.add('dio-k-anima');x.classList.add('posto');
       const cl=x.querySelector('.dio-k-clarao');
       if(cl)cl.animate([{opacity:0,transform:'scaleX(.15)'},{opacity:1,offset:.3},{opacity:0,transform:'scaleX(1.3)'}],{duration:1100,easing:'cubic-bezier(.22,1,.36,1)'});
@@ -48917,13 +49122,15 @@ async function _dioSelar(id){
   }
   const st=c.querySelector('.dio-carimbo');
   if(st&&!calmo){
-    st.animate([{transform:'scale(1.9) rotate(6deg)',opacity:0},{transform:'scale(.94) rotate(-5deg)',opacity:1,offset:.55},{transform:'scale(1.04) rotate(-2.5deg)',offset:.78},{transform:'scale(1) rotate(-3deg)'}],{duration:460,easing:'cubic-bezier(.2,1.4,.36,1)'});
+    const rot=T?_dioKTRot(st):-3;// plano 40: o carimbo pousa no ângulo do tema
+    st.animate([{transform:`scale(1.9) rotate(${rot+9}deg)`,opacity:0},{transform:`scale(.94) rotate(${rot-2}deg)`,opacity:1,offset:.55},{transform:`scale(1.04) rotate(${rot+.5}deg)`,offset:.78},{transform:`scale(1) rotate(${rot}deg)`}],{duration:460,easing:'cubic-bezier(.2,1.4,.36,1)'});
+    if(T&&T.assenta)try{T.assenta(st)}catch(e){}
     // A página "voa" até o dia de hoje, no alto do Diário, que pulsa ao receber.
     const alvo=document.querySelector('#dioTopo .dio-hoje');
     if(alvo){setTimeout(()=>{
       const r0=st.getBoundingClientRect(),r1=alvo.getBoundingClientRect();
       const g=st.cloneNode(true);g.classList.add('dio-voo');g.style.left=r0.left+'px';g.style.top=r0.top+'px';document.body.appendChild(g);
-      g.animate([{transform:'translate(0,0) rotate(-3deg) scale(1)',opacity:1},{transform:`translate(${r1.left+20-r0.left}px,${r1.top-r0.top}px) rotate(-3deg) scale(.35)`,opacity:.2}],{duration:560,easing:'cubic-bezier(.5,0,.2,1)'}).onfinish=()=>{g.remove();alvo.animate([{transform:'scale(1)'},{transform:'scale(1.06)'},{transform:'scale(1)'}],{duration:320,easing:'cubic-bezier(.34,1.56,.64,1)'})};
+      g.animate([{transform:`translate(0,0) rotate(${rot}deg) scale(1)`,opacity:1},{transform:`translate(${r1.left+20-r0.left}px,${r1.top-r0.top}px) rotate(${rot}deg) scale(.35)`,opacity:.2}],{duration:560,easing:'cubic-bezier(.5,0,.2,1)'}).onfinish=()=>{g.remove();alvo.animate([{transform:'scale(1)'},{transform:'scale(1.06)'},{transform:'scale(1)'}],{duration:320,easing:'cubic-bezier(.34,1.56,.64,1)'})};
     },460)}
   }
   document.dispatchEvent(new CustomEvent('vox-dio-selou',{detail:{id}}));
@@ -49262,7 +49469,7 @@ function _dioKPeleSinc(){
   if(!on){try{_dioKCLimpar()}catch(e){}return}// plano 38 (🅲): fora do Diário, a cara sai
   const h=_dioKHoje().h;
   document.body.style.setProperty('--hc',h?_dioHumorCor(h):'var(--dh0)');
-  document.body.style.setProperty('--ch',h?_dioHumorCor(h):'#f2bf7a');
+  document.body.style.setProperty('--ch',h?_dioHumorCor(h):'var(--ch0,#f2bf7a)');// plano 40: o tema pode trazer a cor do céu sem humor (--ch0)
   try{_dioKCVestir(_dioKCProvando)}catch(e){}// plano 38 (🅲): veste o caderno com a cara escolhida
 }
 // ── Plano 37, fase 4 (Equipe K): as páginas (cards do Mundo Diário) ──────
@@ -49276,7 +49483,7 @@ function _dioKCardPagina(c,D){
   if(!c||!c.isConnected)return;
   c.classList.toggle('dio-k-dica',_dioCara()&&(c.dataset.tags||'').split(',').includes(t('demo'))); // plano 39 · C
   c.querySelectorAll('.dio-k-pnh').forEach(x=>x.remove());
-  c.classList.remove('dio-k-fechada');
+  c.classList.remove('dio-k-fechada','dio-t-nota');
   if(c.style.getPropertyValue('--dc'))c.style.removeProperty('--dc');
   if(c.style.getPropertyValue('--wc'))c.style.removeProperty('--wc');
   if(!_dioCara())return;
@@ -49287,7 +49494,7 @@ function _dioKCardPagina(c,D){
   const i=Math.max(0,d?d.ids.indexOf(c.id):0);
   const cor=_dioKDiaCor(k,d);
   c.style.setProperty('--dc',cor);c.style.setProperty('--wc',cor);
-  c.classList.toggle('dio-k-fechada',_dioKDiaSeladoD(d));
+  c.classList.toggle('dio-k-fechada',_dioKDiaSeladoD(d));c.classList.add('dio-t-nota');// plano 40: a página, para o CSS dos temas
   let hora=c.dataset.quandoHora||'';
   if(!/^\d{2}:\d{2}/.test(hora)){try{hora=new Date(c.dataset.dt).toLocaleTimeString(getLocale(),{hour:'2-digit',minute:'2-digit'})}catch(e){hora=''}}
   const dur=parseInt(c.dataset.durAudio||'0',10)||0;
@@ -49338,7 +49545,7 @@ function _dioKDiaCabsSinc(){
     ultima=k;
     const d=D.dias[k],sel=_dioKDiaSeladoD(d);
     const h=document.createElement('div');h.className='dio-k-diacab';h.style.setProperty('--dc',_dioKDiaCor(k,d));
-    h.innerHTML=`<span class="dio-k-sg ${sel?'':'aberto'}" aria-hidden="true"></span><span class="dio-k-dct">${escHtml(_dioKDiaRot(k))}</span><span class="dio-k-dcd">${escHtml(_dioKDiaCurta(k))}${sel?' · '+escHtml(t('selado')):''}</span>`;
+    h.innerHTML=`<span class="dio-k-sg ${sel?'':'aberto'}" aria-hidden="true"></span><span class="dio-k-dct dio-t-tit">${escHtml(_dioKDiaRot(k))}</span><span class="dio-k-dcd">${escHtml(_dioKDiaCurta(k))}${sel?' · '+escHtml(t('selado')):''}</span>`;
     c.before(h);
   });
 }
@@ -49367,7 +49574,8 @@ poente:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width=
 const _dioK_PAPEL='<svg class="dio-k-papel" viewBox="0 0 400 46" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20 C 22 16, 38 23, 62 19 S 104 14, 128 19 S 168 24, 196 18 S 240 13, 266 19 S 308 24, 334 17 S 376 15, 400 19 L400 46 L0 46Z"/></svg>';
 function _dioKOnda(seed,n,cls){n=n||90;let x=0;const s=String(seed);for(let i=0;i<s.length;i++)x=(x*31+s.charCodeAt(i))%233280;x=x||17;let r='';for(let i=0;i<n;i++){x=(x*9301+49297)%233280;const h=14+150*(x/233280)*(.35+.65*Math.sin((i+.5)/n*Math.PI));x=(x*9301+49297)%233280;r+=`<rect x="${i*8+1.5}" y="${(90-h/2).toFixed(1)}" width="5" height="${h.toFixed(1)}" rx="2.5" opacity="${(.62+.38*x/233280).toFixed(2)}" style="--i:${i}"/>`}return `<svg class="dio-k-onda ${cls||''}" viewBox="0 0 ${n*8} 180" preserveAspectRatio="none" aria-hidden="true">${r}</svg>`}
 function _dioKEstrelas(n,seed){let x=seed*97+13,h='';for(let i=0;i<n;i++){x=(x*9301+49297)%233280;const l=(x/233280*96+2).toFixed(1);x=(x*9301+49297)%233280;const tp=(x/233280*70+4).toFixed(1);x=(x*9301+49297)%233280;h+=`<i style="left:${l}%;top:${tp}%;--s:${(1+x/233280*2.2).toFixed(1)}px;--o:${(.55+x/233280*.45).toFixed(2)}"></i>`}return h}
-function _dioKCeuHtml(id,cls,seed){return `<div class="dio-k-ceu ${cls||''}" id="${id}" aria-hidden="true"><div class="dio-k-luz"></div><div class="dio-k-noite"></div><div class="dio-k-estr">${_dioKEstrelas(16,seed)}</div><div class="dio-k-sol"></div><div class="dio-k-clarao"></div>${_dioK_PAPEL}</div>`}
+function _dioKCeuHtml(id,cls,seed){const T=_dioKTAtivo();if(T)return `<div class="dio-k-ceu ${cls||''}" id="${id}" aria-hidden="true">${_dioKTCeu(T,{seed})}</div>`;// plano 40 (🅿): o céu do tema
+  return `<div class="dio-k-ceu ${cls||''}" id="${id}" aria-hidden="true"><div class="dio-k-luz"></div><div class="dio-k-noite"></div><div class="dio-k-estr">${_dioKEstrelas(16,seed)}</div><div class="dio-k-sol"></div><div class="dio-k-clarao"></div>${_dioK_PAPEL}</div>`}
 // Textos de data no formato da demo ("Hoje", "Ontem", "Qua", "1 dez").
 function _dioKDiaRot(k){const hj=_calChave(new Date()),ont=_calChave(new Date(Date.now()-864e5));if(k===hj)return t('Hoje');if(k===ont)return t('Ontem');try{const s=_calDaChave(k).toLocaleDateString(getLocale(),{weekday:'short'}).replace('.','');return s.charAt(0).toUpperCase()+s.slice(1)}catch(e){return k}}
 function _dioKDiaCurta(k){try{return _calDaChave(k).toLocaleDateString(getLocale(),{day:'numeric',month:'short'}).replace(/\./g,'').replace(/ de /g,' ')}catch(e){return k}}
@@ -49382,7 +49590,7 @@ function _dioKNavHtml(titulo,proxDes){return `<div class="dio-k-mnav"><button ty
 function _dioKKickTxt(hj,vz){
   if(vz)return t('Hoje')+' · '+t('página 1');
   if(hj.sel){let hora='';try{hora=new Date(hj.sel).toLocaleTimeString(getLocale(),{hour:'2-digit',minute:'2-digit'})}catch(e){}
-    return t('Hoje')+' · '+t('selado ao pôr do sol')+(hora?', '+hora:'')}
+    const T=_dioKTAtivo();return t('Hoje')+' · '+(T?t(T.selo.kick):t('selado ao pôr do sol'))+(hora?', '+hora:'')}
   const mom={manha:t('manhã'),tarde:t('tarde'),noite:t('noite')}[_dioMomento()];
   return t('Hoje')+' · '+mom;
 }
@@ -49457,7 +49665,7 @@ function _dioKDiasCorpoHtml(v,ref,comNav){
 function _dioKDiasHtml(){
   const v=_dioKVistaAtual;
   const sub=v==='semana'?t('últimos 7 dias'):v==='mes'?t('mês a mês'):t('o ano');
-  return `<div class="dio-k-sd-cab"><span class="dio-k-sd-tit">${escHtml(t('Seus dias'))}</span><small>${escHtml(sub)}</small></div>
+  return `<div class="dio-k-sd-cab"><span class="dio-k-sd-tit dio-t-tit">${escHtml(t('Seus dias'))}</span><small>${escHtml(sub)}</small></div>
     ${_dioKDiasVistasHtml(v)}
     <div class="dio-k-sd-corpo dio-k-cascata" id="dioKDiasCorpo">${_dioKDiasCorpoHtml(v)}</div>`;
 }
@@ -49472,7 +49680,7 @@ function _dioKDiasSinc(){
   if(!row){row=document.createElement('div');row.id='dioKRow';row.className='dio-k-row';topo.parentNode.insertBefore(row,topo);row.appendChild(topo)}
   if(!p){p=document.createElement('aside');p.id='dioKDias';p.className='dio-k-surf';p.setAttribute('aria-label',t('Seus dias'));row.appendChild(p)}
   // F7: trancado, o painel fica no lugar mas só mostra o cadeado (demo).
-  if(_cofreFechado()){p.innerHTML=`<div class="dio-k-sd-cab"><span class="dio-k-sd-tit">${escHtml(t('Seus dias'))}</span></div><div class="dio-k-sd-tranc">${_dioK_ICO.cadeado}<span>${escHtml(t('Trancado. Nada aparece até destrancar.'))}</span></div>`;return}
+  if(_cofreFechado()){p.innerHTML=`<div class="dio-k-sd-cab"><span class="dio-k-sd-tit dio-t-tit">${escHtml(t('Seus dias'))}</span></div><div class="dio-k-sd-tranc">${_dioK_ICO.cadeado}<span>${escHtml(t('Trancado. Nada aparece até destrancar.'))}</span></div>`;return}
   p.innerHTML=_dioKDiasHtml();
 }
 function _dioKVista(v){if(!['semana','mes','ano'].includes(v))return;_dioKVistaAtual=v;const p=document.getElementById('dioKDias');if(p)p.innerHTML=_dioKDiasHtml();
@@ -49505,7 +49713,7 @@ function _dioTopoPintar(){
   // Só seu) com a roupa da demo. O selo de hoje vem dos cards (_dioKHoje).
   const hj=_dioKHoje(),vz=!_dioDados().nDias;
   el.innerHTML=`<div class="dio-k-capa${hj.sel?' escuro':''}" id="dioKCapa">${_dioKCeuHtml('dioKCeu',(hj.sel?'posto':'')+(vz?(hj.sel?' ':'')+'vazio':''),3)}<div class="dio-k-capa-tx">
-    <div class="dio-hoje"><span class="dio-k" id="dioKKick">${escHtml(_dioKKickTxt(hj,vz))}</span><b>${escHtml(_dioDataLonga(new Date()))}</b></div>
+    <div class="dio-hoje"><span class="dio-k" id="dioKKick">${escHtml(_dioKKickTxt(hj,vz))}</span><b class="dio-t-tit">${escHtml(_dioDataLonga(new Date()))}</b></div>
     <div class="dio-k-tbts">
       ${tranc?`<button type="button" class="dio-k-bt dio-k-press dio-soseu dio-tranca-ja" onclick="_cofreTrancarAgora()" title="${escHtml(t('Fecha o Diário agora; pra abrir de novo, só com a senha'))}">${_dioK_ICO.cadeado}${escHtml(t('Trancar agora'))}</button>`:''}
       ${_dioKCBotaoHtml()}
