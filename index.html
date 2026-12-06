@@ -12922,7 +12922,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.06.4';
+const VOX_VERSION='2026.12.06.5';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -60463,7 +60463,7 @@ function _mundosContar(){
   });
 }
 
-var NOVO={id:'__novo__',nome:'Um mundo novo',fantasma:true,pos:[296,-118,-520],r:44};
+var NOVO={id:'__novo__',nome:'Um mundo novo',fantasma:true,pos:[296,-118,-520],r:60};
 
 var ativoId='w1', selId='w1', criando=false;
 
@@ -60657,12 +60657,12 @@ function _enquadrarConjunto(){
      o botão sumir atrás da ficha. */
   /* com grupos (plano 42), cada grupo vira um cacho; sem grupo, a espiral de sempre */
   var arr=null;try{arr=VoxPlanetas.arranjo(lista)}catch(e){}
-  for(i=0;i<lista.length;i++)lista[i].pos=(arr&&arr[lista[i].id])?arr[lista[i].id].slice():_mundoPos(lista[i].i);
+  for(i=0;i<lista.length;i++)lista[i].pos=(arr&&arr[lista[i].id])?arr[lista[i].id].slice():(lista[i].id==='__novo__'?[0,240,120]:_mundoPos(lista[i].i));
   dollyBase=0;
   for(j=0;j<6;j++){
     var c=_caixaProjetada(lista,dollyBase);
     var sobra=Math.max(c.w/f.larg,c.h/f.alt);
-    if(sobra>1.01)dollyBase=Math.max(-900,dollyBase+PERSP*(1/sobra-1)*0.9);
+    if(sobra>1.01)dollyBase=Math.max(-1500,dollyBase+PERSP*(1/sobra-1)*0.9);
     c=_caixaProjetada(lista,dollyBase);
     var dx=(f.desvioX-c.cx)/(kx*c.kbx), dy=(f.desvioY-c.cy)/(ky*c.kby);
     for(i=0;i<lista.length;i++){lista[i].pos[0]+=dx;lista[i].pos[1]+=dy;}
@@ -61544,18 +61544,26 @@ var ARR=null;   /* último arranjo: centro de cada cacho e posição original de
 function arranjo(lista){var gs=grupos();if(!gs.length||modo()==='neutro'){ARR=null;return null}var topo={};
   var chaves=[''].concat(gs),cach={},pos={};chaves.forEach(function(g){cach[g]=[]});
   lista.forEach(function(w){var g=real(w)&&!w.del?nomeGrupo(w.grupo):'';(cach[g]||cach['']).push(w)});
-  var cen={};chaves.forEach(function(g,k){var R=k?760+k*190:0,a=k*2.399963+.6;cen[g]=[Math.round(Math.cos(a)*R),Math.round(Math.sin(a)*R*.55),Math.round(-k*180+40)];
+  var cen={};chaves.forEach(function(g,k){/* os grupos numa roda em volta do centro (06/12, noite): girar o céu gira a roda.
+       Antes ficavam longe demais e, girando, alguns passavam por trás da câmera. */
+    var G0=gs.length,Rc=G0?Math.min(1150,560+G0*130):0,a=(k-1)/Math.max(1,G0)*6.2832+.5,cc=k?_incl([Math.cos(a)*Rc,0,Math.sin(a)*Rc],.38):[0,0,0];cen[g]=[Math.round(cc[0]),Math.round(cc[1]),Math.round(cc[2])];
     /* quem é Sistema solar gira (ver orbitar); o sol fica no meio e os outros em volta dele */
     var gira=function(w){return real(w)&&!w.del&&vis(w).estilo==='sol'},fixos=cach[g].filter(function(w){return !gira(w)}),j0=cach[g].some(gira)?1:0,c=cen[g];
     cach[g].forEach(function(w){if(gira(w))pos[w.id]=c.slice()});
     var fm=g?formaDe(g):'girassol',N=fixos.length+j0,mn=0;fixos.forEach(function(w,q){var p=posForma(fm,N,q+j0);mn=Math.min(mn,p[1]);pos[w.id]=[Math.round(c[0]+p[0]),Math.round(c[1]+p[1]),Math.round(c[2]+p[2])]});topo[g]=mn-140});
+  var gv=G.grupoVisto;
+  if(gv&&cen[gv]){var c0=cen[gv].slice(),mxY=0,id,kk;
+    for(id in pos){var wv=W(id),dentro=wv&&wv.id===id&&real(wv)&&!wv.del&&nomeGrupo(wv.grupo)===gv;
+      pos[id]=dentro?[pos[id][0]-c0[0],pos[id][1]-c0[1],pos[id][2]-c0[2]]:[0,0,-900];if(dentro)mxY=Math.max(mxY,pos[id][1])}
+    for(kk in cen)cen[kk]=[cen[kk][0]-c0[0],cen[kk][1]-c0[1],cen[kk][2]-c0[2]];
+    pos['__novo__']=[0,mxY+260,80]}
   ARR={cen:cen,cach:cach,p0:pos,chaves:chaves,topo:topo};return pos}
 function desvio(){if(!ARR)return [0,0,0];for(var id in ARR.p0){var w=W(id);if(w&&w.id===id&&w.pos&&!(estado(w).estilo==='sol'))return [w.pos[0]-ARR.p0[id][0],w.pos[1]-ARR.p0[id][1],w.pos[2]-ARR.p0[id][2]]}return [0,0,0]}
 function centro(g){var c=ARR&&ARR.cen[g];if(!c)return null;var d=desvio();return [c[0]+d[0],c[1]+d[1],c[2]+d[2]]}
 
 /* o sol de cada cacho que tem mundo no estilo Sistema solar, e o nome de cada grupo no céu */
 function enfeites(){if(typeof orbe==='undefined')return;orbe.querySelectorAll('.gx-solg,.gx-gnome').forEach(function(e){e.remove()});if(!ARR&&!temSol())return;
-  var h='';(ARR?ARR.chaves:['']).forEach(function(g){var c=ARR?centro(g):[0,0,0],sols=solsDe(g);if(!c)return;
+  var h='';(ARR?ARR.chaves:['']).forEach(function(g){if(ARR&&G.grupoVisto&&g!==G.grupoVisto)return;var c=ARR?centro(g):[0,0,0],sols=solsDe(g);if(!c)return;
     if(sols.length)h+='<div class="pw gx-solg" aria-hidden="true" style="--x:'+(c[0]*kx).toFixed(1)+'px;--y:'+(c[1]*ky).toFixed(1)+'px;--z:'+(c[2]*kz).toFixed(1)+'px"><div class="pl"><span></span></div></div>';
     if(g&&ARR){var n=membros(g).length;h+='<div class="pw gx-gnome" style="--x:'+(c[0]*kx).toFixed(1)+'px;--y:'+((c[1]+((ARR.topo&&ARR.topo[g])||-170))*ky).toFixed(1)+'px;--z:'+(c[2]*kz).toFixed(1)+'px"><div class="pl"><button type="button" data-g="'+escHtml(g)+'">'+escHtml(g)+' <small>'+n+'</small></button></div></div>'}});
   orbe.insertAdjacentHTML('beforeend',h)}
@@ -61571,20 +61579,21 @@ function orbitar(now){if(!temSol())return;var mexeu=false;(ARR?ARR.chaves:['']).
 /* a barra de grupos: Todos, cada grupo, procurar e aproximar */
 function barra(){var b=$g('gxGrupos');if(!b)return;var gs=grupos(),v=mundosVivos();var neu=modo()==='neutro',mostra=podeMostrar();b.hidden=!mostra;if(!mostra)return;
   var foco=document.activeElement&&document.activeElement.id==='gxBusca',ini=foco?document.activeElement.selectionStart:0;
-  b.innerHTML=chaveModo()+'<div class="gg-chips">'+(gs.length&&!neu?'<button type="button" data-g="" class="'+(G.grupoVisto==null?'on':'')+'" aria-pressed="'+(G.grupoVisto==null)+'">'+escHtml(t('Todos'))+' <small>'+v.length+'</small></button>'
+  b.innerHTML=chaveModo()+acoesBarra()+'<div class="gg-chips">'+(gs.length&&!neu?'<button type="button" data-g="" class="'+(G.grupoVisto==null?'on':'')+'" aria-pressed="'+(G.grupoVisto==null)+'">'+escHtml(t('Todos'))+' <small>'+v.length+'</small></button>'
       +gs.map(function(g){var on=G.grupoVisto===g;return '<button type="button" data-g="'+escHtml(g)+'" class="'+(on?'on':'')+'" aria-pressed="'+on+'">'+escHtml(g)+' <small>'+membros(g).length+'</small></button>'}).join(''):'')+(neu?'':extrasBarra(gs))+'</div>'
     +'<input type="search" id="gxBusca" class="gg-busca" placeholder="'+escHtml(t('Procurar mundo'))+'" aria-label="'+escHtml(t('Procurar mundo'))+'" value="'+escHtml(G.busca)+'" autocomplete="off">'
     +'<button type="button" class="gg-zoom" data-z="-1" aria-label="'+escHtml(t('Afastar o céu'))+'" title="'+escHtml(t('Afastar o céu'))+'">−</button><button type="button" class="gg-zoom" data-z="1" aria-label="'+escHtml(t('Aproximar o céu'))+'" title="'+escHtml(t('Aproximar o céu'))+'">+</button>';
   if(foco){var i=$g('gxBusca');i.focus({preventScroll:true});try{i.setSelectionRange(ini,ini)}catch(e){}}}
 function sem(s){return String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase()}
 function apagar(){var q=sem(G.busca.trim()),g=G.grupoVisto;(typeof worlds==='undefined'?[]:worlds).forEach(function(w){if(!w._pw)return;
-  var fora=(q&&!(real(w)&&sem(w.nome).indexOf(q)>=0))||(g!=null&&!(real(w)&&nomeGrupo(w.grupo)===g));w._pw.classList.toggle('fora',!!fora)})}
-function verGrupo(g){G.grupoVisto=g||null;apagar();barra();som('sel');
-  if(!g){if(typeof enquadrar==='function')enquadrar();return}var c=centro(g);if(!c)return;var n=membros(g).length;
-  if(typeof enquadrarNo==='function')enquadrarNo({pos:c},(typeof mob!=='undefined'&&mob?-140:-40)-n*30,620)}
+  var fora=(q&&!(real(w)&&sem(w.nome).indexOf(q)>=0)),oc=g!=null&&!(real(w)&&!w.del&&nomeGrupo(w.grupo)===g);w._pw.classList.toggle('fora',!!fora);w._pw.classList.toggle('gx-oculto',!!oc)})}
+/* Ver um grupo (corrigido 06/12): antes a câmera voava pra dentro do cacho e
+   chegava perto demais (os planetas viravam elipses). Agora o arranjo mostra só
+   o grupo, no meio do céu, na forma dele, e a câmera volta ao lugar normal. */
+function verGrupo(g){G.grupoVisto=g||null;barra();som('sel');rearranjar()}
 function zoom(k){if(typeof cam==='undefined')return;cam.dolly=clamp(cam.dolly+k*150,dollyBase-420,dollyBase+430);alvo=null;camSuja=true;acordar();som('tic')}
 function ligarBarra(){var b=$g('gxGrupos');if(!b||b._ligado)return;b._ligado=true;
-  b.addEventListener('click',function(e){var x;if((x=e.target.closest('[data-modo]'))){porModo(x.dataset.modo);return}if(e.target.closest('[data-zero]')){abrirZero();return}if((x=e.target.closest('[data-exg]'))){exGrupos(x.dataset.exg);return}if((x=e.target.closest('[data-g]'))){verGrupo(x.dataset.g);return}if((x=e.target.closest('[data-z]')))zoom(+x.dataset.z)});
+  b.addEventListener('click',function(e){var x;if(e.target.closest('[data-nota]')){notaRapida();return}if(e.target.closest('[data-novo]')){novoMundo();return}if((x=e.target.closest('[data-modo]'))){porModo(x.dataset.modo);return}if(e.target.closest('[data-zero]')){abrirZero();return}if((x=e.target.closest('[data-exg]'))){exGrupos(x.dataset.exg);return}if((x=e.target.closest('[data-g]'))){verGrupo(x.dataset.g);return}if((x=e.target.closest('[data-z]')))zoom(+x.dataset.z)});
   b.addEventListener('input',function(e){if(e.target.id!=='gxBusca')return;G.busca=e.target.value;apagar()});
   b.addEventListener('keydown',function(e){e.stopPropagation();if(e.target.id!=='gxBusca')return;
     if(e.key==='Escape'){if(G.busca){G.busca='';e.target.value='';apagar()}else e.target.blur();return}
@@ -61698,14 +61707,25 @@ EXTRA.atmo=function(o){return '<p class="gp-sub">'+escHtml(t('Atmosfera, como no
    com 3 mostra a semente, com 8 ou 10 repete o desenho um nível acima. */
 var FORMAS=[['girassol','Girassol'],['roda','Roda'],['orbitas','Órbitas'],['arvore','Árvore'],['favo','Favo'],['triangulo','Triângulo']];
 var HEX=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
-function posForma(f,n,q){var S=270,k,i,a,r,s;
+/* As formas em 3D de verdade (06/12, noite): desenhadas no "chão" (x,z) ou no
+   volume, e o chão inclinado pra câmera. De frente lê a forma; girando com a
+   mão, os planetas continuam espalhados em profundidade (antes eram uma folha
+   chapada que, de lado, virava uma fila). */
+function _incl(p,g){var c=Math.cos(g),s=Math.sin(g);return [p[0],p[1]*c+p[2]*s,-p[1]*s+p[2]*c]}
+function posForma(f,n,q){var S=230,k,i,a,r,s,P;
+  if(n<=1&&!q)return [0,0,0];
   if((f==='roda'||f==='favo'||f==='orbitas')&&!q)return [0,0,0];
-  if(f==='roda'){k=1;i=q-1;while(i>=6*k){i-=6*k;k++}a=i/(6*k)*6.2832-1.5708+k*.3;r=k*S;return [Math.cos(a)*r,Math.sin(a)*r*.62,-k*40+Math.sin(a)*30]}
-  if(f==='orbitas'){k=1;i=q-1;var cap=2;while(i>=cap){i-=cap;k++;cap*=2}a=i/cap*6.2832+k*.7;r=150+k*240;return [Math.cos(a)*r,Math.sin(a)*r*.5,Math.sin(a)*r*.5]}
-  if(f==='favo'){k=1;i=q-1;while(i>=6*k){i-=6*k;k++}var ax=HEX[4][0]*k,bx=HEX[4][1]*k,lado=Math.floor(i/k),passo=i%k;for(s=0;s<lado;s++){ax+=HEX[s][0]*k;bx+=HEX[s][1]*k}ax+=HEX[lado][0]*passo;bx+=HEX[lado][1]*passo;return [S*(ax+bx*.5),S*bx*.866*.8,-k*30]}
-  if(f==='arvore'){var L=Math.floor(Math.log2(q+1)),M=Math.max(1,Math.floor(Math.log2(Math.max(1,n)))),id=q+1-Math.pow(2,L),x=0;for(i=1;i<=L;i++){x+=(((id>>(L-i))&1)?1:-1)*S*Math.pow(2,M-i)*.55}return [x,(L-M/2)*S*.95,-L*30]}
-  if(f==='triangulo'){var C=[[0,-1],[-.866,.5],[.866,.5]],Lt=1;while(Math.pow(3,Lt)<n)Lt++;var dg=[],v=q,px=0,py=0;for(i=0;i<Lt;i++){dg.unshift(v%3);v=Math.floor(v/3)}for(i=0;i<Lt;i++){var rt=S*.62*Math.pow(2,Lt-1-i);px+=C[dg[i]][0]*rt;py+=C[dg[i]][1]*rt}return [px,py,-q*8]}
-  r=q?230+q*70:0;a=q*2.399963;return [Math.cos(a)*r,Math.sin(a)*r*.55,-q*60]}
+  if(f==='roda'){k=1;i=q-1;while(i>=6*k){i-=6*k;k++}a=i/(6*k)*6.2832+k*.5;r=k*S;return _incl([Math.cos(a)*r,0,Math.sin(a)*r],.62)}
+  if(f==='orbitas'){k=1;i=q-1;var cap=2;while(i>=cap){i-=cap;k++;cap*=2}a=i/cap*6.2832+k*.9;r=120+k*190;P=[Math.cos(a)*r,0,Math.sin(a)*r];P=_incl(P,.5+(k%2?.22:-.12));return P}
+  if(f==='favo'){k=1;i=q-1;while(i>=6*k){i-=6*k;k++}var ax=HEX[4][0]*k,bx=HEX[4][1]*k,lado=Math.floor(i/k),passo=i%k;for(s=0;s<lado;s++){ax+=HEX[s][0]*k;bx+=HEX[s][1]*k}ax+=HEX[lado][0]*passo;bx+=HEX[lado][1]*passo;
+    return _incl([S*(ax+bx*.5),(k%2?-1:1)*40,S*bx*.866],.7)}
+  if(f==='arvore'){var L=Math.floor(Math.log2(q+1)),M=Math.max(1,Math.floor(Math.log2(Math.max(1,n)))),id=q+1-Math.pow(2,L),x=0,z=0;
+    for(i=1;i<=L;i++){var d=(((id>>(L-i))&1)?1:-1)*S*Math.pow(2,M-i)*.62;if(i%2)x+=d;else z+=d}
+    P=[x,(L-M/2)*S*.9,z];var cy=Math.cos(.6),sy=Math.sin(.6);return [P[0]*cy+P[2]*sy,P[1],-P[0]*sy+P[2]*cy]}
+  if(f==='triangulo'){var C=[[0,-1],[-.866,.5],[.866,.5]],Lt=1;while(Math.pow(3,Lt)<n)Lt++;var dg=[],v=q,px=0,pz=0,py=0;for(i=0;i<Lt;i++){dg.unshift(v%3);v=Math.floor(v/3)}
+    for(i=0;i<Lt;i++){var rt=S*.68*Math.pow(2,Lt-1-i);px+=C[dg[i]][0]*rt;pz+=C[dg[i]][1]*rt;py+=(i===Lt-1?0:-60)}return _incl([px,py,pz],.7)}
+  /* girassol: espiral de ouro numa esfera (a semente de girassol enrolada no espaço) */
+  var yv=1-2*(q+.5)/n,rr=Math.sqrt(Math.max(0,1-yv*yv)),th=q*2.399963,R=150+n*34;return [Math.cos(th)*rr*R,yv*R*.85,Math.sin(th)*rr*R]}
 function grStore(){var o=null;try{o=JSON.parse(localStorage.getItem('vox_mundos_grupos')||'null')}catch(e){}o=o&&typeof o==='object'?o:{};if(!Array.isArray(o.lista))o.lista=[];if(!o.forma||typeof o.forma!=='object')o.forma={};return o}
 function grSalvar(o){try{localStorage.setItem('vox_mundos_grupos',JSON.stringify(o))}catch(e){}}
 var FORMA_NOME={trabalho:'roda',work:'roda',pessoal:'girassol',personal:'girassol',estudos:'orbitas',estudo:'orbitas',studies:'orbitas'};
@@ -61725,6 +61745,22 @@ function porModo(m){if(m===modo())return;try{localStorage.setItem('vox_mundos_mo
   if(m==='neutro')fechar();else if(G.aberta)pintaGaveta();
   (typeof worlds==='undefined'?[]:worlds).forEach(function(w){if(w._pvs)estado(w)});
   rearranjar();botao();barra();som('sel');if(typeof toast==='function')toast(t(DIZ_MODO[m]))}
+
+/* Nota rápida e + Novo mundo (06/12): dois atalhos na barra, nos três modos.
+   A nota rápida não é um modo (modo é como o céu aparece); ela tira você do céu
+   e deixa o campo de escrever pronto, com o microfone ao lado. */
+var ICO_NOVO_P='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+function acoesBarra(){return '<div class="gg-acoes"><button type="button" class="gg-nota" data-nota="1">'+ICO_LAPIS+'<span>'+escHtml(t('Nota rápida'))+'</span></button>'
+  +'<button type="button" class="gg-novo" data-novo="1">'+ICO_NOVO_P+'<span>'+escHtml(t('Novo mundo'))+'</span></button></div>'}
+function notaRapida(){som('fecha');try{fecharGalaxia(true)}catch(e){}
+  /* usa o mesmo caminho do botão "card novo em branco": no computador o card
+     nasce com o cursor dentro; no celular abre a janela de escrever (o campo
+     da barra de baixo fica recolhido no celular e não serviria). */
+  setTimeout(function(){try{if(typeof setViewMode==='function'&&viewMode!=='masonry')setViewMode('masonry')}catch(e){}
+    try{novoCardDoMais()}catch(e){var x=document.getElementById('itxt');if(x)try{x.focus()}catch(e2){}}
+    if(typeof toast==='function'&&!(typeof _voxToque==='function'&&_voxToque()))toast(t('Escreva ou toque no microfone. A nota fica neste mundo.'))},350)}
+function novoMundo(){fecharZero();if(G.grupoVisto){G.grupoVisto=null;barra();rearranjar()}som('sel');selecionar('__novo__',true);
+  setTimeout(function(){var n=$g('inNome');if(n)try{n.focus({preventScroll:true})}catch(e){}},540)}
 
 /* 6/8 · exemplo de grupos: veste o céu só na tela, nada é gravado até "Usar estes grupos" */
 G.exGr=null;
@@ -61787,6 +61823,16 @@ function criarZero(){lerZero();var nomes=[],formas={},i;for(i=0;i<Z.n;i++){var g
 +'.gp-formas{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 4px}'
 +'.gp-formas button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:inherit;font:600 11.5px var(--font);cursor:pointer}'
 +'.gp-formas button.on{border-color:#9ec5ff;background:rgba(158,197,255,.16)}'
++'.pw.gx-oculto{display:none!important}'
++'.gg-acoes{display:inline-flex;gap:6px;flex:none;margin-right:8px}'
++'.gg-acoes button{display:inline-flex;align-items:center;gap:6px;border-radius:12px;padding:7px 12px;min-height:34px;font:700 12px/1 var(--font);cursor:pointer;white-space:nowrap}'
++'.gg-nota{border:0;background:#ffd166;color:#2a1f00}.gg-nota:hover{background:#ffdb85}'
++'.gg-novo{border:1px solid rgba(158,197,255,.7);background:rgba(158,197,255,.14);color:#e6efff}.gg-novo:hover{background:rgba(158,197,255,.24)}'
++'.gg-acoes button:focus-visible{outline:2px solid #9ec5ff;outline-offset:2px}'
++'.pw[data-id="__novo__"] .fantasma .esfera{border:2px dashed rgba(158,197,255,.85);box-shadow:0 0 22px rgba(158,197,255,.35),inset 0 0 16px rgba(158,197,255,.2);animation:gxNovoPulso 2.8s ease-in-out infinite}'
++'.pw[data-id="__novo__"] .fantasma .mais{color:#e6efff}.pw[data-id="__novo__"] .pnome{color:#dbe7ff;font-weight:700}'
++'@keyframes gxNovoPulso{0%,100%{box-shadow:0 0 14px rgba(158,197,255,.25),inset 0 0 12px rgba(158,197,255,.15)}50%{box-shadow:0 0 30px rgba(158,197,255,.5),inset 0 0 18px rgba(158,197,255,.28)}}'
++'.d1a-pressa{display:block;width:100%;margin-top:10px;background:none;border:1px dashed rgba(255,255,255,.35);color:inherit;border-radius:12px;padding:11px;min-height:44px;font:700 13px var(--font);cursor:pointer}'
 +'.gx-zero{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(6,8,20,.55);padding:16px}'
 +'.gx-zero[hidden]{display:none}'
 +'.gz-card{position:relative;width:min(420px,100%);max-height:88%;overflow:auto;background:rgba(22,24,42,.97);color:#e9edf7;border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:20px 18px 16px;box-shadow:0 20px 60px rgba(0,0,0,.5);font-family:var(--font)}'
@@ -61803,7 +61849,8 @@ function criarZero(){lerZero();var nomes=[],formas={},i;for(i=0;i<Z.n;i++){var g
 +'.gz-bts{display:flex;gap:8px;justify-content:flex-end}.gz-bts button{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:transparent;color:inherit;font:700 13px var(--font);cursor:pointer}'
 +'.gz-bts .gz-ok{background:#e9edf7;color:#16182a;border-color:#e9edf7}'
 +'@media(max-width:640px){#gxGrupos{flex-wrap:wrap;row-gap:8px}.gg-modo{display:flex;width:100%;margin-right:0}.gg-modo button{flex:1;padding:8px 6px;font-size:12px}#gxGrupos .gg-chips{flex:1 1 100%;min-width:0;overflow-x:auto}}'
-+'@media(prefers-reduced-motion:reduce){.gg-modo button{transition:none}}';
++'@media(max-width:640px){.gg-acoes{display:flex;width:100%;margin-right:0}.gg-acoes button{flex:1;justify-content:center}}'
++'@media(prefers-reduced-motion:reduce){.gg-modo button{transition:none}.pw[data-id="__novo__"] .fantasma .esfera{animation:none}}';
 document.head.appendChild(st)})();
 return {montou:function(){ligar();ligarGuia();montou();botao();enfeites();ligarBarra();barra();apagar();faixaExemplo()},guia:comecarGuia,arranjo:arranjo,cutuca:cutuca,planta:planta,selecionou:selecionou,abrir:abrir,fechar:function(){return fechar()||voltarDoExemplo()},alternar:alternar,
   fecharTudo:function(){fechar();voltarDoExemplo();exGrupos('volta');fecharZero();pararGuia();G.busca='';G.grupoVisto=null;if(raf){cancelAnimationFrame(raf);raf=null}},coresCss:coresCss,normal:normal,
@@ -61863,7 +61910,8 @@ return {montou:function(){ligar();ligarGuia();montou();botao();enfeites();ligarB
   'Trabalho':'Work','Pessoal':'Personal','Estudos':'Studies','Clientes':'Clients','Saúde':'Health','Família':'Family','Projetos':'Projects','Finanças':'Finances',
   'Monte os seus agrupamentos. Nenhum mundo é apagado: eles só mudam de lugar no céu.':'Set up your groups. No world is deleted: they only move around the sky.','Quantos agrupamentos?':'How many groups?','Menos':'Fewer','Mais':'More',
   'Nome do agrupamento {n}':'Name of group {n}','Forma':'Shape','Repartir meus mundos entre eles':'Share my worlds among them','Cancelar':'Cancel','Criar o céu':'Create the sky',
-  'Dê nome a pelo menos um agrupamento.':'Name at least one group.','Ideias (toque para pôr na lista):':'Ideas (tap to add to the list):','Céu novo pronto: {n} agrupamentos.':'New sky ready: {n} groups.'});
+  'Dê nome a pelo menos um agrupamento.':'Name at least one group.','Ideias (toque para pôr na lista):':'Ideas (tap to add to the list):','Nota rápida':'Quick note','Novo mundo':'New world',
+  'Escreva ou toque no microfone. A nota fica neste mundo.':'Type or tap the mic. The note stays in this world.','Tô com pressa, só quero anotar':'In a hurry, just let me write','Céu novo pronto: {n} agrupamentos.':'New sky ready: {n} groups.'});
 
 /* ---------- painel do selecionado ---------- */
 function pintarDet(){
@@ -62559,7 +62607,8 @@ function _1aFicha(w){
     +princ.map(function(id){return _1aBotao(w,id,id===marc,marc!=='jeito')}).join('')
     +'<details class="d1a-mais"><summary>'+esc(raiz?t('Já sei como vou usar'):t('Outro jeito'))+'</summary>'
     +resto.map(function(id){return _1aBotao(w,id,false)}).join('')+'</details>'
-    +'<div class="dnota">'+esc(t('Dá pra trocar depois, em Configurações.'))+'</div>';
+    +'<div class="dnota">'+esc(t('Dá pra trocar depois, em Configurações.'))+'</div>'
+    +'<button type="button" class="d1a-pressa" data-pressa="1">'+esc(t('Tô com pressa, só quero anotar'))+'</button>';
 }
 /* o nome do jeito voa em arco do botão até o planeta (380 ms) */
 function _1aSeloVoa(btn,w,txt){
@@ -62591,12 +62640,18 @@ function _1aEscolher(id,pid,btn){
 }
 /* "Já usava o Vox?": sai da primeira entrada e abre a cópia no Meu espaço
    (a cópia nunca cai num mundo sugerido por engano). */
+/* "Tô com pressa": sai da primeira entrada direto pro Mural do Meu espaço,
+   com o campo de escrever pronto. Os mundos ficam pra depois. */
+function _1aPressa(){var m=_1aLer();if(m){m.etapa='mural';m.perfil='jeito';m.sug=null;m.mundo=_mundoAtivo;_1aGravar(m)}
+  fecharGalaxia(true);try{_1aChegarNoMural()}catch(e){}
+  setTimeout(function(){var x=document.getElementById('itxt');if(x)try{x.focus()}catch(e){}},700)}
 function _1aJaUsava(){
   var m=_1aLer();if(m){m.etapa='feita';_1aGravar(m);}
   fecharGalaxia();
   setTimeout(function(){try{triggerImportProject()}catch(e){}},200);
 }
 det.addEventListener('click',function(e){
+  if(e.target.closest&&e.target.closest('[data-pressa]')){_1aPressa();return}
   var b=e.target.closest&&e.target.closest('.d1a-jeito');if(!b)return;
   _1aEscolhidos[b.getAttribute('data-mundo')]=b.getAttribute('data-perfil');
   _1aEscolher(b.getAttribute('data-mundo'),b.getAttribute('data-perfil'),b);
