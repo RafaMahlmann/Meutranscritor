@@ -10024,6 +10024,31 @@ body.larg-puxando,body.larg-puxando *{cursor:ew-resize!important;user-select:non
 .gp-pe #gpSom{margin-left:auto}.gp-pe #gpSom.on{color:#7fe3c0;border-color:rgba(127,227,192,.5)}
 .gx-pers button:focus-visible{outline:2px solid #7fe3c0;outline-offset:2px}
 .gp-voo{position:fixed;z-index:30;pointer-events:none;border-radius:50%}
+.gx-grupos{position:absolute;z-index:6;left:50%;top:58px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;max-width:calc(100% - 28px);
+  padding:5px;border-radius:14px;background:rgba(12,15,24,.62);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid var(--gx-bord)}
+.gx-grupos[hidden]{display:none}
+.gg-chips{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;min-width:0}
+.gg-chips:empty{display:none}
+.gg-chips button,.gg-zoom{flex:none;font:inherit;font-size:12px;font-weight:700;color:var(--gx-txt2);background:var(--gx-sup);border:1px solid var(--gx-bord);border-radius:999px;padding:4px 10px;min-height:30px;cursor:pointer;white-space:nowrap}
+.gg-chips button small{font-size:10.5px;font-weight:600;color:var(--gx-txt3);margin-left:2px}
+.gg-chips button.on{color:#0c0f18;background:#7fe3c0;border-color:#7fe3c0}.gg-chips button.on small{color:#0c0f18}
+.gg-zoom{width:30px;padding:0;font-size:16px;line-height:1}
+.gg-busca{font:inherit;font-size:12.5px;color:var(--gx-txt);background:var(--gx-sup);border:1px solid var(--gx-bord);border-radius:999px;padding:5px 11px;min-height:30px;width:150px;flex:none}
+.gg-busca::placeholder{color:var(--gx-txt3)}
+.gx-grupos button:focus-visible,.gg-busca:focus-visible{outline:2px solid #7fe3c0;outline-offset:1px}
+.pw.fora{opacity:.2}.pw{transition:opacity .3s linear}
+.gx-solg .pl span{position:absolute;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle at 40% 38%,#fff6c8,#ffd36a 45%,#ff9b3d 80%,rgba(255,120,40,0) 100%);box-shadow:0 0 40px 14px rgba(255,190,90,.35);animation:gxSol 3.2s ease-in-out infinite}
+@keyframes gxSol{50%{box-shadow:0 0 54px 20px rgba(255,190,90,.45)}}
+.gx-gnome .pl button{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:inherit;font-size:12.5px;font-weight:700;color:#ffd89a;
+  background:rgba(14,21,48,.72);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:5px 12px;cursor:pointer}
+.gx-gnome .pl button small{color:var(--gx-txt3);font-weight:600;margin-left:3px}
+.gp-novo{display:flex;gap:6px}
+.gp-novo input{flex:1;min-width:0;font:inherit;font-size:13px;color:var(--gx-txt);background:var(--gx-sup);border:1px solid var(--gx-bord);border-radius:10px;padding:7px 10px}
+.gp-novo button{font:inherit;font-size:12.5px;font-weight:700;color:#0c0f18;background:#7fe3c0;border:none;border-radius:10px;padding:0 14px;cursor:pointer}
+.gp-grupos{flex-wrap:wrap}
+@media (max-width:640px){.gx-grupos{top:146px;left:10px;right:10px;transform:none;max-width:none}.gg-busca{width:112px}}
+@media (prefers-reduced-motion:reduce){.gx-solg .pl span{animation:none}.pw{transition:none}}
 /* com a gaveta aberta, o céu chega para o lado livre (no celular, para cima) */
 .galaxia .cena{transition:translate .45s var(--saida)}
 .gp-aviso{background:rgba(95,227,181,.1);border:1px solid rgba(95,227,181,.35);border-radius:12px;padding:9px 11px;font-size:12.5px;line-height:1.45;color:#d5f8eb;margin-top:10px}
@@ -12808,6 +12833,7 @@ body.larg-puxando,body.larg-puxando *{cursor:ew-resize!important;user-select:non
       </button>
     </div>
   </div>
+  <div class="gx-grupos" id="gxGrupos" hidden></div>
   <div class="gx-ajuda" id="gxAjuda" aria-hidden="true">
     <div class="gxa-cx" role="dialog" aria-label="O que é um mundo">
       <button type="button" class="gxa-x" onclick="fecharAjudaMundos()" title="Fechar" data-i18n-title aria-label="Fechar">
@@ -12870,7 +12896,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.06.5';
+const VOX_VERSION='2026.12.06.6';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -60354,7 +60380,7 @@ function _mundosMontar(){
             trancado:_mundoTrancado(m.id),
             notas:notas,pastas:pastas,c:_mundoPaleta(i),pos:_mundoPos(i),
             r:m.id===_mundoAtivo?84:68,folders:[],cards:[],
-            look:m.look||null};
+            look:m.look||null,grupo:m.grupo||''};
   });
   /* O "+" mora na PRÓXIMA vaga da espiral — é literalmente o lugar onde o
      próximo mundo vai nascer. Antes ele tinha um ponto fixo, e com um mundo
@@ -60601,7 +60627,9 @@ function _enquadrarConjunto(){
      encolhe o arranjo quando não cabe, e o "+" é o mesmo objeto entre uma
      abertura e outra -- sem restaurar, o encolhimento se acumulava nele até
      o botão sumir atrás da ficha. */
-  for(i=0;i<lista.length;i++)lista[i].pos=_mundoPos(lista[i].i);
+  /* com grupos (plano 42), cada grupo vira um cacho; sem grupo, a espiral de sempre */
+  var arr=null;try{arr=VoxPlanetas.arranjo(lista)}catch(e){}
+  for(i=0;i<lista.length;i++)lista[i].pos=(arr&&arr[lista[i].id])?arr[lista[i].id].slice():_mundoPos(lista[i].i);
   dollyBase=0;
   for(j=0;j<6;j++){
     var c=_caixaProjetada(lista,dollyBase);
@@ -61221,7 +61249,7 @@ function montou(){if(typeof worlds==='undefined')return;
 var raf=null,quadroN=0;
 function acordar2(){if(raf===null)raf=requestAnimationFrame(laco2)}
 function laco2(now){raf=null;if(typeof aberta==='undefined'||!aberta){return}
-  quadroN++;var algum=false;
+  quadroN++;var algum=false;orbitar(now);
   worlds.forEach(function(w){if(!w._pv)return;algum=true;pintaPlaneta(w,now)});
   if(G.aberta)pintaMinis(now);
   if((algum||G.aberta)&&!QUIET)raf=requestAnimationFrame(laco2)}
@@ -61267,7 +61295,7 @@ function selecionou(id){SEL_ID=id;SELT=performance.now();if(G.aberta){var w=alvo
 
 /* ---------- a gaveta Personalizar ---------- */
 var G={aberta:false,id:null,aba:'estilo',escopo:'um',hist:[],minis:[],ops:[],arr:false};
-var ESTILOS=[['hoje','Hoje','simples, como agora'],['gel','Gelatina','mole, balança'],['car','Carinhas','rosto e humor'],['mun','Mundinhos','rosto, chapéu e céu'],['dio','Diorama','peças em pé'],['gud','Bolinha de gude','brilha e rola'],['sol','Sistema solar','faixas que giram']];
+var ESTILOS=[['hoje','Hoje','simples, como agora'],['gel','Gelatina','mole, balança'],['car','Carinhas','rosto e humor'],['mun','Mundinhos','rosto, chapéu e céu'],['dio','Diorama','peças em pé'],['gud','Bolinha de gude','brilha e rola'],['sol','Sistema solar','gira em volta do sol']];
 var ESTILOS_ON=['hoje','gel','gud'];
 var ABAS=[['estilo','Estilo'],['cor','Cor']];
 var CORES=[[0,'Vermelho'],[24,'Laranja'],[44,'Mel'],[85,'Limão'],[145,'Verde'],[176,'Água'],[200,'Céu'],[225,'Azul'],[262,'Lilás'],[312,'Rosa']];
@@ -61275,7 +61303,7 @@ var ZERO=new Array(24).fill(0);
 var $g=function(id){return document.getElementById(id)};
 function mundosVivos(){return (typeof worlds==='undefined'?[]:worlds).filter(function(w){return real(w)&&!w.del})}
 function alvoPrincipal(){var w=G.id&&typeof W==='function'?W(G.id):null;if(real(w)&&w.id===G.id&&!w.del)return w;var v=mundosVivos();var a=v.find(function(x){return x.id===(typeof ativoId!=='undefined'?ativoId:'')});return a||v[0]||null}
-function alvos(){var w=alvoPrincipal();if(!w)return [];return G.escopo==='todos'?mundosVivos():[w]}
+function alvos(){var w=alvoPrincipal();if(!w)return [];var g=nomeGrupo(w.grupo);return G.escopo==='todos'?mundosVivos():(G.escopo==='grupo'&&g)?membros(g):[w]}
 function podeMostrar(){try{return !(typeof _1aNoCeu==='function'&&_1aNoCeu())&&mundosVivos().length>0}catch(e){return false}}
 function botao(){var b=$g('gxPersBt'),m=$g('gxPersMao');if(!b)return;var ok=podeMostrar();b.hidden=!ok;
   var visto=false;try{visto=localStorage.getItem('vox_pers_visto')==='1'}catch(e){}
@@ -61307,7 +61335,8 @@ function previa(o,e){var p={};if((e==='car'||e==='mun')&&o.humor==='nenhum')p.hu
   if(e==='dio'&&!o.itens.length)p.itens=[['casa',-2.1],['arvore',0],['pinheiro',2.1]];return p}
 function pintaGaveta(){if(!G.aberta)return;var w=alvoPrincipal();if(!w){fechar();return}G.id=w.id;var o=lookDe(w),corpo=$g('gpCorpo'),sc=corpo.scrollTop,h='';G.ops=[];
   $g('gpNome').textContent=w.nome;galaxia.classList.toggle('pers-pecas',G.aba==='pecas');
-  $g('gpEsc').innerHTML=[['um','Só este mundo'],['todos','Todos os mundos']].map(function(e){return '<button type="button" data-k="'+e[0]+'" class="'+(G.escopo===e[0]?'on':'')+'" aria-pressed="'+(G.escopo===e[0])+'">'+escHtml(t(e[1]))+'</button>'}).join('');
+  var gr=nomeGrupo(w.grupo);if(G.escopo==='grupo'&&!gr)G.escopo='um';
+  $g('gpEsc').innerHTML=[['um',t('Só este mundo')]].concat(gr?[['grupo',t('O grupo {g}').replace('{g}',gr)]]:[]).concat([['todos',t('Todos os mundos')]]).map(function(e){return '<button type="button" data-k="'+e[0]+'" class="'+(G.escopo===e[0]?'on':'')+'" aria-pressed="'+(G.escopo===e[0])+'">'+escHtml(e[1])+'</button>'}).join('');
   $g('gpAbas').innerHTML=ABAS.map(function(a){var on=G.aba===a[0];return '<button type="button" role="tab" data-a="'+a[0]+'" class="'+(on?'on':'')+'" aria-selected="'+on+'">'+escHtml(t(a[1]))+'</button>'}).join('');
   if(G.aba==='estilo')h='<p class="gp-sub">'+escHtml(t('Jeito do mundo'))+'</p>'+minis(ESTILOS.filter(function(e){return ESTILOS_ON.indexOf(e[0])>=0}).map(function(e){return {n:e[1],s:e[2],f:{estilo:e[0]},prev:previa(o,e[0]),on:o.estilo===e[0]}}),true)
     +'<p class="gp-nota">'+escHtml(t('A cor e o resto valem em qualquer jeito. Encoste no planeta para ver como ele reage.'))+'</p>';
@@ -61472,8 +61501,89 @@ function planta(id,e){if(!G.aberta||G.aba!=='pecas'||id!==G.id)return false;var 
   particulas(s,'#5fe3b5',6,'p');gravar([w]);montou();som('pop');var ct=$g('gpConta');if(ct)ct.textContent=conta(o);
   if(o.itens.length===1)pintaGaveta();guiaEvento('plantou');return true}
 var guiaEvento=function(){};
-return {montou:function(){ligar();montou();botao()},cutuca:cutuca,planta:planta,selecionou:selecionou,abrir:abrir,fechar:fechar,alternar:alternar,
-  fecharTudo:function(){fechar();if(raf){cancelAnimationFrame(raf);raf=null}},coresCss:coresCss,normal:normal,
+
+/* ---------- 7/8 · Grupos e o Sistema solar ----------
+   O grupo é um nome guardado no cadastro de cada mundo (campo "grupo").
+   Sem nenhum grupo, o céu é a espiral de sempre. Com grupo, cada grupo vira
+   um cacho; os mundos sem grupo ficam no cacho do meio. */
+ESTILOS_ON.push('sol');
+ABAS.push(['grupo','Grupo']);
+G.busca='';G.grupoVisto=null;
+function nomeGrupo(s){return String(s==null?'':s).replace(/\s+/g,' ').trim().slice(0,24)}
+function grupos(){var v=[],vistos={};mundosVivos().forEach(function(w){var g=nomeGrupo(w.grupo);if(g&&!vistos[g]){vistos[g]=1;v.push(g)}});return v}
+function membros(g){return mundosVivos().filter(function(w){return nomeGrupo(w.grupo)===g})}
+var ARR=null;   /* último arranjo: centro de cada cacho e posição original de cada mundo */
+function arranjo(lista){var gs=grupos();if(!gs.length){ARR=null;return null}
+  var chaves=[''].concat(gs),cach={},pos={};chaves.forEach(function(g){cach[g]=[]});
+  lista.forEach(function(w){var g=real(w)&&!w.del?nomeGrupo(w.grupo):'';(cach[g]||cach['']).push(w)});
+  var cen={};chaves.forEach(function(g,k){var R=k?560+k*80:0,a=k*2.399963+.6;cen[g]=[Math.round(Math.cos(a)*R),Math.round(Math.sin(a)*R*.55),Math.round(-k*180+40)];
+    /* quem é Sistema solar gira (ver orbitar); o sol fica no meio e os outros em volta dele */
+    var gira=function(w){return real(w)&&!w.del&&lookDe(w).estilo==='sol'},fixos=cach[g].filter(function(w){return !gira(w)}),j0=cach[g].some(gira)?1:0,c=cen[g];
+    cach[g].forEach(function(w){if(gira(w))pos[w.id]=c.slice()});
+    fixos.forEach(function(w,q){var j=q+j0,r=j?150+j*45:0,b=j*2.399963;pos[w.id]=[Math.round(c[0]+Math.cos(b)*r),Math.round(c[1]+Math.sin(b)*r*.55),Math.round(c[2]-j*60)]})});
+  ARR={cen:cen,cach:cach,p0:pos,chaves:chaves};return pos}
+function desvio(){if(!ARR)return [0,0,0];for(var id in ARR.p0){var w=W(id);if(w&&w.id===id&&w.pos&&!(estado(w).estilo==='sol'))return [w.pos[0]-ARR.p0[id][0],w.pos[1]-ARR.p0[id][1],w.pos[2]-ARR.p0[id][2]]}return [0,0,0]}
+function centro(g){var c=ARR&&ARR.cen[g];if(!c)return null;var d=desvio();return [c[0]+d[0],c[1]+d[1],c[2]+d[2]]}
+
+/* o sol de cada cacho que tem mundo no estilo Sistema solar, e o nome de cada grupo no céu */
+function enfeites(){if(typeof orbe==='undefined')return;orbe.querySelectorAll('.gx-solg,.gx-gnome').forEach(function(e){e.remove()});if(!ARR&&!temSol())return;
+  var h='';(ARR?ARR.chaves:['']).forEach(function(g){var c=ARR?centro(g):[0,0,0],sols=solsDe(g);if(!c)return;
+    if(sols.length)h+='<div class="pw gx-solg" aria-hidden="true" style="--x:'+(c[0]*kx).toFixed(1)+'px;--y:'+(c[1]*ky).toFixed(1)+'px;--z:'+(c[2]*kz).toFixed(1)+'px"><div class="pl"><span></span></div></div>';
+    if(g&&ARR){var n=membros(g).length;h+='<div class="pw gx-gnome" style="--x:'+(c[0]*kx).toFixed(1)+'px;--y:'+((c[1]-170)*ky).toFixed(1)+'px;--z:'+(c[2]*kz).toFixed(1)+'px"><div class="pl"><button type="button" data-g="'+escHtml(g)+'">'+escHtml(g)+' <small>'+n+'</small></button></div></div>'}});
+  orbe.insertAdjacentHTML('beforeend',h)}
+function temSol(){return mundosVivos().some(function(w){return lookDe(w).estilo==='sol'})}
+function solsDe(g){return mundosVivos().filter(function(w){return lookDe(w).estilo==='sol'&&(!ARR||nomeGrupo(w.grupo)===g)})}
+/* Sistema solar: quem está nesse estilo gira em volta do sol do seu cacho */
+function orbitar(now){if(!temSol())return;var mexeu=false;(ARR?ARR.chaves:['']).forEach(function(g){var c=ARR?centro(g):[0,0,0];if(!c)return;var base=ARR?150+(ARR.cach[g].length-solsDe(g).length+1)*45:150;
+    solsDe(g).forEach(function(w,j){if(!w._pw)return;var r=Math.max(190,base*.75)+j*95,s=estado(w);if(s.orb==null)s.orb=j*2.1+(w.i||0);if(!QUIET)s.orb+=.0025/(1+j*.35);
+      var x=c[0]+Math.cos(s.orb)*r,y=c[1]+Math.sin(s.orb)*r*.42,z=c[2]+Math.sin(s.orb)*r*.5;w.pos=[x,y,z];
+      w._pw.style.setProperty('--x',(x*kx).toFixed(1)+'px');w._pw.style.setProperty('--y',(y*ky).toFixed(1)+'px');w._pw.style.setProperty('--z',(z*kz).toFixed(1)+'px');mexeu=true})});
+  if(mexeu&&typeof camSuja!=='undefined'){camSuja=true;if(typeof acordar==='function')acordar()}}
+
+/* a barra de grupos: Todos, cada grupo, procurar e aproximar */
+function barra(){var b=$g('gxGrupos');if(!b)return;var gs=grupos(),v=mundosVivos();var mostra=podeMostrar()&&(gs.length>0||v.length>=6);b.hidden=!mostra;if(!mostra)return;
+  var foco=document.activeElement&&document.activeElement.id==='gxBusca',ini=foco?document.activeElement.selectionStart:0;
+  b.innerHTML='<div class="gg-chips">'+(gs.length?'<button type="button" data-g="" class="'+(G.grupoVisto==null?'on':'')+'" aria-pressed="'+(G.grupoVisto==null)+'">'+escHtml(t('Todos'))+' <small>'+v.length+'</small></button>'
+      +gs.map(function(g){var on=G.grupoVisto===g;return '<button type="button" data-g="'+escHtml(g)+'" class="'+(on?'on':'')+'" aria-pressed="'+on+'">'+escHtml(g)+' <small>'+membros(g).length+'</small></button>'}).join(''):'')+'</div>'
+    +'<input type="search" id="gxBusca" class="gg-busca" placeholder="'+escHtml(t('Procurar mundo'))+'" aria-label="'+escHtml(t('Procurar mundo'))+'" value="'+escHtml(G.busca)+'" autocomplete="off">'
+    +'<button type="button" class="gg-zoom" data-z="-1" aria-label="'+escHtml(t('Afastar'))+'" title="'+escHtml(t('Afastar'))+'">−</button><button type="button" class="gg-zoom" data-z="1" aria-label="'+escHtml(t('Aproximar'))+'" title="'+escHtml(t('Aproximar'))+'">+</button>';
+  if(foco){var i=$g('gxBusca');i.focus({preventScroll:true});try{i.setSelectionRange(ini,ini)}catch(e){}}}
+function sem(s){return String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase()}
+function apagar(){var q=sem(G.busca.trim()),g=G.grupoVisto;(typeof worlds==='undefined'?[]:worlds).forEach(function(w){if(!w._pw)return;
+  var fora=(q&&!(real(w)&&sem(w.nome).indexOf(q)>=0))||(g!=null&&!(real(w)&&nomeGrupo(w.grupo)===g));w._pw.classList.toggle('fora',!!fora)})}
+function verGrupo(g){G.grupoVisto=g||null;apagar();barra();som('sel');
+  if(!g){if(typeof enquadrar==='function')enquadrar();return}var c=centro(g);if(!c)return;var n=membros(g).length;
+  if(typeof enquadrarNo==='function')enquadrarNo({pos:c},(typeof mob!=='undefined'&&mob?-140:-40)-n*30,620)}
+function zoom(k){if(typeof cam==='undefined')return;cam.dolly=clamp(cam.dolly+k*150,dollyBase-420,dollyBase+430);alvo=null;camSuja=true;acordar();som('tic')}
+function ligarBarra(){var b=$g('gxGrupos');if(!b||b._ligado)return;b._ligado=true;
+  b.addEventListener('click',function(e){var x;if((x=e.target.closest('[data-g]'))){verGrupo(x.dataset.g);return}if((x=e.target.closest('[data-z]')))zoom(+x.dataset.z)});
+  b.addEventListener('input',function(e){if(e.target.id!=='gxBusca')return;G.busca=e.target.value;apagar()});
+  b.addEventListener('keydown',function(e){e.stopPropagation();if(e.target.id!=='gxBusca')return;
+    if(e.key==='Escape'){if(G.busca){G.busca='';e.target.value='';apagar()}else e.target.blur();return}
+    if(e.key==='Enter'){var q=sem(G.busca.trim());if(!q)return;var w=mundosVivos().find(function(m){return sem(m.nome).indexOf(q)>=0});
+      if(w){selecionar(w.id,false);enquadrarNo(w,(typeof mob!=='undefined'&&mob)?170:210,520)}else if(typeof toast==='function')toast(t('Nenhum mundo com esse nome'))}});
+  if(typeof orbe!=='undefined')orbe.addEventListener('click',function(e){var x=e.target.closest('.gx-gnome [data-g]');if(x){e.stopPropagation();verGrupo(x.dataset.g)}})}
+
+/* aba Grupo: em que grupo este mundo mora */
+EXTRA.grupo=function(o,w){var g=nomeGrupo(w.grupo),gs=grupos();
+  return '<p class="gp-sub">'+escHtml(t('Em que grupo este mundo mora'))+'</p><div class="gp-cats gp-grupos">'
+    +'<button type="button" data-gr="" class="'+(g?'':'on')+'" aria-pressed="'+!g+'">'+escHtml(t('Sem grupo'))+'</button>'
+    +gs.map(function(x){return '<button type="button" data-gr="'+escHtml(x)+'" class="'+(x===g?'on':'')+'" aria-pressed="'+(x===g)+'">'+escHtml(x)+'</button>'}).join('')+'</div>'
+    +'<p class="gp-sub">'+escHtml(t('Ou crie um grupo novo'))+'</p><div class="gp-novo"><input type="text" id="gpGrupoNovo" maxlength="24" placeholder="'+escHtml(t('Ex.: Trabalho, Clientes, Estudos'))+'" aria-label="'+escHtml(t('Nome do grupo novo'))+'"><button type="button" id="gpGrupoCria">'+escHtml(t('Criar'))+'</button></div>'
+    +'<p class="gp-nota">'+escHtml(t('Os mundos do mesmo grupo ficam juntos no céu. No alto da gaveta, "O grupo" muda todos eles de uma vez. No estilo Sistema solar, eles giram em volta do sol do grupo.'))+'</p>'};
+function porNoGrupo(w,g){g=nomeGrupo(g);if(nomeGrupo(w.grupo)===g)return;var antes=nomeGrupo(w.grupo);
+  try{var l=_mundosLista(),m=l.find(function(x){return x.id===w.id});if(m){if(g)m.grupo=g;else delete m.grupo;_mundosSalvar(l)}}catch(e){}
+  w.grupo=g;if(G.grupoVisto&&G.grupoVisto===antes&&!membros(antes).length)G.grupoVisto=null;
+  if(typeof _enquadrarConjunto==='function'){_enquadrarConjunto();montar();if(typeof _conferirNaTela==='function')_conferirNaTela()}
+  estado(w).pokeT=performance.now();som('pop');pintaGaveta();centrar(80)}
+var cliqueAntes=EXTRA_CLIQUE;
+EXTRA_CLIQUE=function(e){var b;
+  if((b=e.target.closest('[data-gr]'))){porNoGrupo(alvoPrincipal(),b.dataset.gr);return}
+  if(e.target.closest('#gpGrupoCria')){var i=$g('gpGrupoNovo'),g=nomeGrupo(i&&i.value);if(!g){if(i)i.focus();return}porNoGrupo(alvoPrincipal(),g);return}
+  if(cliqueAntes)cliqueAntes(e)};
+document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target&&e.target.id==='gpGrupoNovo'){e.preventDefault();var g=nomeGrupo(e.target.value);if(g)porNoGrupo(alvoPrincipal(),g)}},true);
+return {montou:function(){ligar();montou();botao();enfeites();ligarBarra();barra();apagar()},arranjo:arranjo,cutuca:cutuca,planta:planta,selecionou:selecionou,abrir:abrir,fechar:fechar,alternar:alternar,
+  fecharTudo:function(){fechar();G.busca='';G.grupoVisto=null;if(raf){cancelAnimationFrame(raf);raf=null}},coresCss:coresCss,normal:normal,
   _dev:{G:G,ESTILOS_ON:ESTILOS_ON,ABAS:ABAS,EXTRA:EXTRA}};
 })();
 /* textos novos do Personalizar (plano 42) */
@@ -61508,6 +61618,10 @@ Object.assign(I18N_EN,{'Peças':'Pieces','Ideias':'Ideas','Todas':'All','Casas':
   'Árvore':'Tree','Pinheiro':'Pine','Palmeira':'Palm tree','Cerejeira':'Cherry tree','Outono':'Autumn tree','Cacto':'Cactus','Arbusto':'Bush','Árvore bola':'Round tree',
   'Flor':'Flower','Girassol':'Sunflower','Cogumelo':'Mushroom','Pedra':'Rock','Cristal':'Crystal','Vulcão':'Volcano','Foguete':'Rocket','Bandeira':'Flag','Balão':'Balloon','Poste':'Lamp post','Fogueira':'Campfire',
   'Jardim':'Garden','Gigante de gás':'Gas giant','Lua de gelo':'Ice moon','Dorminhoco':'Sleepyhead','Vulcânico':'Volcanic','Marte':'Mars',"Gota d'água":'Water drop'});
+Object.assign(I18N_EN,{'Grupo':'Group','O grupo {g}':'The {g} group','Procurar mundo':'Find a world','Afastar':'Zoom out','Aproximar':'Zoom in','Nenhum mundo com esse nome':'No world with that name',
+  'Em que grupo este mundo mora':'Which group this world belongs to','Sem grupo':'No group','Ou crie um grupo novo':'Or create a new group','Ex.: Trabalho, Clientes, Estudos':'E.g. Work, Clients, Studies',
+  'Nome do grupo novo':'Name of the new group','gira em volta do sol':'circles the sun','Criar':'Create',
+  'Os mundos do mesmo grupo ficam juntos no céu. No alto da gaveta, "O grupo" muda todos eles de uma vez. No estilo Sistema solar, eles giram em volta do sol do grupo.':'Worlds in the same group sit together in the sky. At the top of the drawer, "The group" changes all of them at once. In the Solar system style, they circle the group\'s sun.'});
 
 /* ---------- painel do selecionado ---------- */
 function pintarDet(){
