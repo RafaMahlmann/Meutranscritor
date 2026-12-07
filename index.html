@@ -12922,7 +12922,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.06.5';
+const VOX_VERSION='2026.12.06.6';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -60730,7 +60730,7 @@ function _halo(bv){
    192,86° / Dec +27,13°): pontinhos de 1 px em 4 alfas, mais densos e mais
    largos perto do centro (Sagitário), e nuvens suaves. Gerada uma vez, com
    semente fixa: o céu é sempre o mesmo. Celular: menos pontos. */
-var VIA=null,_VIA_A=[0.05,0.08,0.11,0.15],_NUVEM=null;
+var VIA=null,_VIA_A=[0.05,0.08,0.11,0.15],_NUVEM=null,_SOL0=null;
 function _viaGerar(){
   /* Medido no app: com 2.200 pontos e 40 nuvens, a vista de repouso (Órion,
      do lado oposto ao centro da galáxia) pegava só 179 pontos — a faixa não
@@ -60888,6 +60888,17 @@ function desenharCeu(t){
       ctx.beginPath();ctx.arc(sx,sy,r,0,6.2832);ctx.fill();
     }
   }
+  /* o sol lá no fundo (pedido do Rafa, 06/12): só fora do Neutro. Mora no céu,
+     então gira junto com as estrelas e nunca cobre um planeta. */
+  try{if(VoxPlanetas.modo()!=='neutro'){
+    if(!_SOL0){var sv={x:-0.36,y:-0.05,z:-0.93},p0=-PITCH0*Math.PI/180,q0=-YAW0*Math.PI/180;
+      var a1={x:sv.x,y:sv.y*Math.cos(p0)-sv.z*Math.sin(p0),z:sv.y*Math.sin(p0)+sv.z*Math.cos(p0)};
+      _SOL0={x:a1.x*Math.cos(q0)+a1.z*Math.sin(q0),y:a1.y,z:-a1.x*Math.sin(q0)+a1.z*Math.cos(q0)}}
+    s=_SOL0;x=s.x*cyw+s.z*syw;z=-s.x*syw+s.z*cyw;y=s.y;y2=y*cpt-z*spt;z2=y*spt+z*cpt;
+    if(z2<-0.12){sx=cx+f*(x/-z2);sy=cy+f*(y2/-z2);var rs=Math.max(9,Math.min(w,h)*0.03),gs=ctx.createRadialGradient(sx,sy,0,sx,sy,rs*5);
+      gs.addColorStop(0,'rgba(255,238,196,.95)');gs.addColorStop(.18,'rgba(255,206,122,.5)');gs.addColorStop(.5,'rgba(255,172,84,.1)');gs.addColorStop(1,'rgba(255,150,60,0)');
+      ctx.globalAlpha=ch===Infinity?1:Math.max(0,Math.min(1,ch/600));ctx.fillStyle=gs;ctx.beginPath();ctx.arc(sx,sy,rs*5,0,6.2832);ctx.fill();
+      ctx.fillStyle='#fff4d6';ctx.beginPath();ctx.arc(sx,sy,rs*.55,0,6.2832);ctx.fill();ctx.globalAlpha=1}}}catch(e){}
   pintadas=np;
   _desenharCadente(ctx);
 }
@@ -61546,7 +61557,7 @@ function arranjo(lista){var gs=grupos();if(!gs.length||modo()==='neutro'){ARR=nu
   lista.forEach(function(w){var g=real(w)&&!w.del?nomeGrupo(w.grupo):'';(cach[g]||cach['']).push(w)});
   var cen={};chaves.forEach(function(g,k){/* os grupos numa roda em volta do centro (06/12, noite): girar o céu gira a roda.
        Antes ficavam longe demais e, girando, alguns passavam por trás da câmera. */
-    var G0=gs.length,Rc=G0?Math.min(1150,560+G0*130):0,a=(k-1)/Math.max(1,G0)*6.2832+.5,cc=k?_incl([Math.cos(a)*Rc,0,Math.sin(a)*Rc],.38):[0,0,0];cen[g]=[Math.round(cc[0]),Math.round(cc[1]),Math.round(cc[2])];
+    var G0=gs.length,cel=_celCeu(),Rc=G0?Math.min(1150,560+G0*130)*(cel?.7:1):0,a=(k-1)/Math.max(1,G0)*6.2832+.5,cc=k?_incl([Math.cos(a)*Rc,0,Math.sin(a)*Rc],cel?.95:.38):[0,0,0];cen[g]=[Math.round(cc[0]),Math.round(cc[1]),Math.round(cc[2])];
     /* quem é Sistema solar gira (ver orbitar); o sol fica no meio e os outros em volta dele */
     var gira=function(w){return real(w)&&!w.del&&vis(w).estilo==='sol'},fixos=cach[g].filter(function(w){return !gira(w)}),j0=cach[g].some(gira)?1:0,c=cen[g];
     cach[g].forEach(function(w){if(gira(w))pos[w.id]=c.slice()});
@@ -61694,7 +61705,7 @@ function ligarGuia(){var g=$g('gxGuia');if(!g||g._ligado)return;g._ligado=true;$
    7/8 "Começar do zero"
    8/8 chave de modo na barra, guia e textos
    ============================================================ */
-var MODOS=[['neutro','Neutro'],['standard','Standard'],['avancado','Avançado']];
+var MODOS=[['neutro','Neutro'],['standard','Standard'],['avancado','Avançado (divertido)']];
 function modo(){var m=null;try{m=localStorage.getItem('vox_mundos_modo')}catch(e){}return m==='neutro'||m==='avancado'?m:'standard'}
 function filtro(o){var m=modo();if(m==='avancado')return o;var f=normal(null);if(m==='standard'){f.h=o.h;f.s=o.s;f.l=o.l;f.atmo=o.atmo}return f}
 function vis(w){return filtro(normal(w&&w.look))}
@@ -61712,7 +61723,9 @@ var HEX=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
    mão, os planetas continuam espalhados em profundidade (antes eram uma folha
    chapada que, de lado, virava uma fila). */
 function _incl(p,g){var c=Math.cos(g),s=Math.sin(g);return [p[0],p[1]*c+p[2]*s,-p[1]*s+p[2]*c]}
-function posForma(f,n,q){var S=230,k,i,a,r,s,P;
+function _celCeu(){try{return galaxia.getBoundingClientRect().width<=640}catch(e){return false}}
+function posForma(f,n,q){var p=_posForma(f,n,q),e=_celCeu()?.72:1;return [p[0]*e,p[1]*e,p[2]*e]}
+function _posForma(f,n,q){var S=230,k,i,a,r,s,P;
   if(n<=1&&!q)return [0,0,0];
   if((f==='roda'||f==='favo'||f==='orbitas')&&!q)return [0,0,0];
   if(f==='roda'){k=1;i=q-1;while(i>=6*k){i-=6*k;k++}a=i/(6*k)*6.2832+k*.5;r=k*S;return _incl([Math.cos(a)*r,0,Math.sin(a)*r],.62)}
@@ -61744,7 +61757,7 @@ var DIZ_MODO={neutro:'Neutro: o céu simples de antes.',standard:'Standard: cor 
 function porModo(m){if(m===modo())return;try{localStorage.setItem('vox_mundos_modo',m)}catch(e){}
   if(m==='neutro')fechar();else if(G.aberta)pintaGaveta();
   (typeof worlds==='undefined'?[]:worlds).forEach(function(w){if(w._pvs)estado(w)});
-  rearranjar();botao();barra();som('sel');if(typeof toast==='function')toast(t(DIZ_MODO[m]))}
+  rearranjar();botao();barra();som('sel');try{desenharCeu(performance.now()/1000)}catch(e){}if(typeof toast==='function')toast(t(DIZ_MODO[m]))}
 
 /* Nota rápida e + Novo mundo (06/12): dois atalhos na barra, nos três modos.
    A nota rápida não é um modo (modo é como o céu aparece); ela tira você do céu
@@ -61823,7 +61836,9 @@ function criarZero(){lerZero();var nomes=[],formas={},i;for(i=0;i<Z.n;i++){var g
 +'.gp-formas{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 4px}'
 +'.gp-formas button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:inherit;font:600 11.5px var(--font);cursor:pointer}'
 +'.gp-formas button.on{border-color:#9ec5ff;background:rgba(158,197,255,.16)}'
-+'.pw.gx-oculto{display:none!important}'
++'.pw.gx-oculto{display:none!important}.gx-jausava[hidden]{display:none!important}'
++'@media(min-width:641px){.gx-pers-mao{top:118px}}'
++'@media(max-width:640px){.galaxia:has(#gxGrupos:not([hidden])) .gx-dica{display:none}#gxGrupos .gg-busca,#gxGrupos .gg-zoom{display:none}}'
 +'.gg-acoes{display:inline-flex;gap:6px;flex:none;margin-right:8px}'
 +'.gg-acoes button{display:inline-flex;align-items:center;gap:6px;border-radius:12px;padding:7px 12px;min-height:34px;font:700 12px/1 var(--font);cursor:pointer;white-space:nowrap}'
 +'.gg-nota{border:0;background:#ffd166;color:#2a1f00}.gg-nota:hover{background:#ffdb85}'
@@ -61854,7 +61869,7 @@ function criarZero(){lerZero();var nomes=[],formas={},i;for(i=0;i<Z.n;i++){var g
 document.head.appendChild(st)})();
 return {montou:function(){ligar();ligarGuia();montou();botao();enfeites();ligarBarra();barra();apagar();faixaExemplo()},guia:comecarGuia,arranjo:arranjo,cutuca:cutuca,planta:planta,selecionou:selecionou,abrir:abrir,fechar:function(){return fechar()||voltarDoExemplo()},alternar:alternar,
   fecharTudo:function(){fechar();voltarDoExemplo();exGrupos('volta');fecharZero();pararGuia();G.busca='';G.grupoVisto=null;if(raf){cancelAnimationFrame(raf);raf=null}},coresCss:coresCss,normal:normal,
-  _dev:{G:G,ESTILOS_ON:ESTILOS_ON,ABAS:ABAS,EXTRA:EXTRA}};
+  modo:modo,_dev:{G:G,ESTILOS_ON:ESTILOS_ON,ABAS:ABAS,EXTRA:EXTRA}};
 })();
 /* textos novos do Personalizar (plano 42) */
 (function(o){for(var k in o)if(!(k in I18N_EN))I18N_EN[k]=o[k]})({
@@ -61900,7 +61915,7 @@ return {montou:function(){ligar();ligarGuia();montou();botao();enfeites();ligarB
   'Abra a Cor e toque numa bolinha ou puxe a barrinha.':'Open Color and tap a dot or drag the slider.','Em Peças, escolha uma e toque no planeta para plantar.':'In Pieces, pick one and tap the planet to plant it.',
   'Pronto!':'Done!','Agora o céu é seu. Dá para fazer isso num mundo, num grupo inteiro ou em todos.':'The sky is yours now. You can do this for one world, a whole group or all of them.',
   'Passo {a} de {b}':'Step {a} of {b}','Pular':'Skip'});
-(function(o){for(var k in o)if(!(k in I18N_EN))I18N_EN[k]=o[k]})({'Neutro':'Neutral','Standard':'Standard','Avançado':'Advanced','Atmosfera':'Atmosphere','Jeito de ver o céu':'How to see the sky',
+(function(o){for(var k in o)if(!(k in I18N_EN))I18N_EN[k]=o[k]})({'Neutro':'Neutral','Standard':'Standard','Avançado':'Advanced','Avançado (divertido)':'Advanced (fun)','Atmosfera':'Atmosphere','Jeito de ver o céu':'How to see the sky',
   'Neutro: o céu simples de antes.':'Neutral: the simple sky from before.','Standard: cor e atmosfera, sóbrio para o trabalho.':'Standard: color and atmosphere, sober for work.','Avançado: tudo liberado. O rosto continua opcional.':'Advanced: everything unlocked. Faces stay optional.',
   'No Standard o céu fica sóbrio: cor e atmosfera. Rosto, peças, luas e anéis moram no Avançado.':'In Standard the sky stays sober: color and atmosphere. Faces, pieces, moons and rings live in Advanced.',
   'O rosto é à parte, na aba Rosto, e começa desligado.':'The face is separate, in the Face tab, and starts off.','Desenho':'Drawing','liso, de cartum':'flat, cartoon-like','Mundinho':'Little world','ilhas e céu':'islands and sky',
