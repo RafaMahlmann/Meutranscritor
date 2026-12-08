@@ -1509,6 +1509,35 @@ body.doc-mode.dv-digitando .card.focus-active .overtype-toolbar{opacity:.25;tran
 .pf-chip:focus-visible{outline:2px solid var(--accent,#0f766e);outline-offset:2px}
 .pf-dio{max-width:100%}
 body.dio-k-pele .content-area>#pfDiario{grid-column:1;margin:-4px 0 10px}
+/* 08/12 (🅲): botão de pastas na fila da "A cara" + alça de seis pontos */
+.pd-bt .pd-ic{transform:rotate(90deg);transition:transform .28s cubic-bezier(.34,1.56,.64,1)}
+.pd-bt.on .pd-ic{transform:rotate(90deg) scale(1.08)}
+.pd-bt.on{box-shadow:inset 0 0 0 2px currentColor}
+.pd-bt.pd-chama{transform:scale(1.12);box-shadow:0 0 0 3px var(--accent,#0f766e)}
+.pd-bt{transition:transform .2s cubic-bezier(.34,1.56,.64,1),box-shadow .2s}
+@media(max-width:640px){.pd-bt .pd-bt-tx{display:none}.bg-pilula.pd-bt{padding-left:10px;padding-right:10px}}
+.pd-alca{position:relative;flex:none;width:34px;height:34px;margin:-7px 2px -7px -8px;border:0;border-radius:9px;background:transparent;color:inherit;opacity:.6;cursor:grab;display:grid;place-items:center;padding:0;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.pd-alca::before{content:'';position:absolute;inset:-5px}
+.pd-alca:hover,.pd-alca:focus-visible{opacity:.9;background:color-mix(in srgb,currentColor 10%,transparent)}
+.pd-alca:active{cursor:grabbing}
+.pd-fantasma{position:fixed;left:0;top:0;z-index:1300;pointer-events:none;display:flex;align-items:center;gap:8px;max-width:280px;padding:9px 14px 9px 10px;border-radius:14px;background:var(--bg-card);color:var(--text);border:1px solid var(--border);box-shadow:0 14px 40px rgba(0,0,0,.28);font-family:var(--font);font-size:13px;font-weight:600;rotate:-2deg;transition:box-shadow .15s,scale .15s}
+.pd-fantasma .pd-f-tx{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pd-fantasma .pd-f-ic{opacity:.5;display:grid}
+.pd-fantasma.pd-tem-alvo{scale:.9;box-shadow:0 6px 18px rgba(0,0,0,.25),0 0 0 2px var(--accent,#0f766e)}
+.pd-fantasma.pd-entra{transition:opacity .2s,scale .2s;opacity:0;scale:.4}
+.pd-fantasma.pd-volta{transition:opacity .18s;opacity:0}
+@keyframes pd-levanta{from{scale:.9}to{scale:1}}
+.pd-fantasma.pd-levanta{animation:pd-levanta .12s cubic-bezier(.34,1.56,.64,1)}
+/* No Diário o botão de pastas mora na fila da "A cara": o de cima sai pra não ter dois */
+body.dio-k-pele #btnFolders{display:none}
+.pd-saindo{opacity:.55;transition:opacity .15s}
+body.pd-arrastando,body.pd-arrastando *{cursor:grabbing!important}
+.pf-chip.pf-alvo{outline:2px dashed var(--accent,#0f766e);outline-offset:2px;transform:scale(1.06)}
+/* Blog aberto: as pastas sobem por cima do blog (ele mora numa camada alta) */
+body.bg-aberto .folders-bar.open{position:fixed;top:64px;right:12px;bottom:12px;width:288px;z-index:960;max-height:none}
+body.bg-aberto .folders-backdrop.on{z-index:955}
+@media(max-width:640px){body.bg-aberto .folders-bar.open{top:0;right:0;bottom:0;width:min(272px,80vw)}}
+@media(prefers-reduced-motion:reduce){.pd-bt .pd-ic,.pd-bt,.pd-fantasma{transition:none}}
 .pf-bg{margin:4px 0 12px}
 .pf-bg .pf-chip{background:transparent;color:inherit;border-color:color-mix(in srgb,currentColor 25%,transparent)}
 .pf-bg .pf-chip[aria-checked="true"]{background:color-mix(in srgb,currentColor 16%,transparent);border-color:currentColor;font-weight:700}
@@ -12946,7 +12975,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.08.5';
+const VOX_VERSION='2026.12.08.6';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -21888,6 +21917,7 @@ function selectFolder(id){
   activeFolderId=id;
   saveFolders();renderFolders();applyFolderFilter();
   clearSearch();
+  try{if(_blogAberto())_bgPintar()}catch(e){}// 08/12 (🅲): o Blog segue a pasta escolhida no painel
   if(window.innerWidth<=640)closeFoldersDrawer();
   // Nome cortado (reticências)? Mostra completo — cobre touch, onde title não aparece.
   const nameEl=document.querySelector('.folder-item.active .folder-name');
@@ -32014,6 +32044,7 @@ function toggleFolders(){
   if(open&&window.innerWidth>640)_jz(bar,'pt-entra',380);
   if(open)bar.classList.remove('pt-espia');
   if(open){_ajustarAlturaPastas();_telaDica('pastas')}
+  try{_pdBotaoSinc()}catch(e){}// 08/12 (🅲): o botão de pastas do Blog e do Diário acende junto
   // A porta dos Mundos dá um cintilo quando a barra abre — no máximo 1 a
   // cada 45 s, pra nunca virar pisca-pisca.
   if(open&&Date.now()-(toggleFolders._cint||0)>45000){
@@ -32163,6 +32194,7 @@ function closeFoldersDrawer(){
   document.getElementById('foldersBackdrop').classList.remove('on');
   document.getElementById('btnFolders').classList.remove('folders-on');
   localStorage.setItem('vox_folders_open','0');
+  try{_pdBotaoSinc()}catch(e){}
 }
 
 // ── THEME ──
@@ -47013,6 +47045,7 @@ const TELA_DICA={
   pastas:{alvo:()=>{const e=document.getElementById('folderVerComo');return e&&document.getElementById('foldersBar')?.classList.contains('open')?e:null},frase:'As mesmas notas, de outros jeitos: no calendário, num mapa ou em órbita.',sem:true,fundo:true}
 };
 function _telaDica(k){
+  if(document.body.classList.contains('pd-arrastando'))return;// 08/12 (🅲): dica nenhuma no meio do arrasto da nota
   const D=TELA_DICA[k];if(!D)return;
   // O céu da primeira vez já tem o seu guia; a dica dele é pra quem volta.
   // A das Pastas fala de "as mesmas notas": sem nota nenhuma ainda, ela só
@@ -53029,7 +53062,7 @@ function _dioKCardPagina(c,D){
   const dur=parseInt(c.dataset.durAudio||'0',10)||0;
   const falado=c.dataset.type==='gravacao'&&dur>0?`<span>${escHtml(t('falado'))} · ${Math.floor(dur/60)}:${String(dur%60).padStart(2,'0')}</span>`:'';
   const pnh=document.createElement('div');pnh.className='dio-k-pnh';
-  pnh.innerHTML=`<b>${escHtml(hora)}</b>${falado}<span class="dio-k-nw">${_dioKOnda(k+'-'+i,26)}</span><button type="button" class="dio-k-ferr" aria-haspopup="menu" aria-expanded="false" aria-label="${escHtml(t('Mais ações'))}" title="${escHtml(t('Mais ações'))}" onclick="event.stopPropagation();_cmAbrir('${escJs(c.id)}',this,'diario')">${ICO.more}</button>`;
+  pnh.innerHTML=`${_pdAlcaHtml(c.id)}<b>${escHtml(hora)}</b>${falado}<span class="dio-k-nw">${_dioKOnda(k+'-'+i,26)}</span><button type="button" class="dio-k-ferr" aria-haspopup="menu" aria-expanded="false" aria-label="${escHtml(t('Mais ações'))}" title="${escHtml(t('Mais ações'))}" onclick="event.stopPropagation();_cmAbrir('${escJs(c.id)}',this,'diario')">${ICO.more}</button>`;
   const ref=c.querySelector('.dio-qc')||c.querySelector('.cb');
   if(ref&&ref.parentNode)ref.parentNode.insertBefore(pnh,ref);
 }
@@ -53246,6 +53279,7 @@ function _dioTopoPintar(){
     <div class="dio-k-tbts">
       ${tranc?`<button type="button" class="dio-k-bt dio-k-press dio-soseu dio-tranca-ja" onclick="_cofreTrancarAgora()" title="${escHtml(t('Fecha o Diário agora; pra abrir de novo, só com a senha'))}">${_dioK_ICO.cadeado}${escHtml(t('Trancar agora'))}</button>`:''}
       ${_dioKCBotaoHtml()}
+      ${_pdBotaoHtml('dio-k-bt dio-k-press')}
       <button type="button" class="dio-k-bt dio-k-press dio-soseu dio-esconder" onclick="_dioEsconder()" title="${escHtml(t('Some com o texto da tela na hora (com senha, tranca)'))}">${_dioK_ICO.olho}${escHtml(_dioEscondido?t('Mostrar'):t('Esconder'))}</button>
       ${_mundoEhDiario()?`<button type="button" class="dio-k-bt dio-k-press dio-soseu" onclick="_dioSoSeuAbrir()" title="${escHtml(t('Senha, IA, humor e exportar'))}">${_dioK_ICO.cadeado}${escHtml(t('Só seu'))}</button>`:''}
     </div></div>${_dioKTCapaExtra()}</div>
@@ -55922,7 +55956,7 @@ function _bgPostHtml(c,i,nomeMundo){
   return `<article class="bg-lp${novo?' bg-novo':''}" id="bgp-${escHtml(id)}" data-id="${escHtml(id)}" data-tipo="${tipo}" data-tags="${escHtml(tags.join('\n'))}" style="--n:${Math.min(i,8)}" tabindex="-1" aria-label="${escHtml(t(T.n)+', '+_bgHora(c.dataset.dt)+(tit?': '+tit:''))}">
     <div class="bg-lp-av bg-lado" aria-hidden="true"><span class="bg-glifo${seg?' bg-glifo-voz':''}" title="${escHtml(seg?t('falado'):t('escrito'))}">${seg?BLOG_IC.mic:BLOG_IC.pena}</span></div>
     <div class="bg-pc bg-t-${tipo}">
-      <div class="bg-pc-cab">
+      <div class="bg-pc-cab">${_pdAlcaHtml(id)}
         <span class="bg-quem"><b class="bg-nome"><time>${hora}</time></b><span class="bg-hora">${seg?escHtml(t('falado'))+' · '+_bgDur(seg):escHtml(t('escrito'))}</span></span>
         ${_seloRotHtml(tipo,porque)}${_seloMaisHtml()}
       </div>
@@ -55978,6 +56012,7 @@ function abrirBlog(){
   _sincIbarSobreMapa();
   _bgPintarCab();_bgPintar();
   _largMontar(ov);// plano 36, fase 8 (🅲): largura que se puxa
+  _pdBlogMontar(ov);// 08/12 (🅲): botão de pastas na mesma fila
   _tvxLivroMontar(ov);// plano 36, fase 7 (🅲): o livrinho com as 11 telas
   _colagemMontar(ov);// plano 36, fase 11 (🅲): a mesa de colagem (só com o modo de mexer)
   _camarimMontar(ov);// plano 36, fase 10 (🅲): o camarim no computador (só com o modo de mexer)
@@ -56973,6 +57008,158 @@ function _cmAgir(a,id,ctx,b){
 function _cmAbrirBlog(btn){const lp=btn.closest('.bg-lp');if(lp)_cmAbrir(lp.dataset.id,btn,'blog')}
 /* textos do "⋯" do card e da faixa de pastas (08/12, 🅲) */
 (function(o){for(var k in o)if(!(k in I18N_EN))I18N_EN[k]=o[k]})({'Mais ações':'More actions','Abrir a nota':'Open the note','Abrir a nota inteira':'Open the whole note','Pasta: {p}':'Folder: {p}','Mover pra pasta':'Move to folder','Trocar o nome':'Rename','Dar um nome':'Give it a name','Fixar':'Pin','Desafixar':'Unpin','Copiar o texto':'Copy the text','Levar pro mundo':'Take it to the world','Arquivar':'Archive','Desarquivar':'Unarchive','Aparece no blog como: {t}':'Shows in the blog as: {t}','Esconder a faixa do card':'Hide the card strip','Mostrar a faixa do card':'Show the card strip','Excluir':'Delete','Sem pasta':'No folder','Ainda não tem pasta neste mundo. Crie uma no botão Pastas.':'This world has no folders yet. Create one with the Folders button.','Todas':'All','Pastas':'Folders','pasta':'folder'});
+// ══ 08/12 (🅲): BOTÃO DE PASTAS NA FILA DA "A CARA" + ARRASTAR A NOTA PRA PASTA ═
+// O Rafa (08/12): no Blog e no Diário, um botão de pastas na mesma fila do
+// "Largura" e do "A cara", com o ícone do painel girado 90°. E cada nota com
+// a alça de seis pontos: segurar, levar até o botão (ou até a borda direita)
+// e as pastas abrem; soltar numa pasta move a nota. É o mesmo gesto do ⠿ do
+// Mural, com o mesmo destino (assignCardToFolder).
+const PD_ICO='<svg class="pd-ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></svg>';
+const PD_ALCA='<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
+function _pdPastasAbertas(){return !!document.getElementById('foldersBar')?.classList.contains('open')}
+function _pdBotaoSinc(){document.querySelectorAll('.pd-bt').forEach(b=>{const on=_pdPastasAbertas();b.classList.toggle('on',on);b.setAttribute('aria-expanded',String(on))})}
+function _pdBotao(b){
+  if(b&&!_voxReduzMov())_jz(b,'bg-soco',240);
+  toggleFolders();
+  try{_ajustarAlturaPastas()}catch(e){}
+  _pdBotaoSinc();
+}
+function _pdBotaoHtml(classe){
+  const r=t('Pastas');
+  return `<button type="button" class="${classe} pd-bt" onclick="_pdBotao(this)" aria-expanded="${_pdPastasAbertas()}" title="${escHtml(t('Abrir as pastas. Arraste uma nota pelos seis pontos até aqui para guardar numa pasta.'))}" aria-label="${escHtml(r)}">${PD_ICO}<span class="pd-bt-tx">${escHtml(r)}</span></button>`;
+}
+function _pdAlcaHtml(id){
+  return `<button type="button" class="pd-alca" data-id="${escHtml(id)}" aria-label="${escHtml(t('Segure e arraste até as pastas'))}" title="${escHtml(t('Segure e arraste até as pastas'))}" onpointerdown="_pdPegar(event,this)" onclick="event.stopPropagation()" onkeydown="_pdTecla(event,this)">${PD_ALCA}</button>`;
+}
+// Teclado: Enter/Espaço na alça abre o menu do card já na lista de pastas.
+function _pdTecla(e,b){
+  if(e.key!=='Enter'&&e.key!==' ')return;
+  e.preventDefault();e.stopPropagation();
+  const ctx=b.closest('#blogOverlay')?'blog':'diario';
+  _cmAbrir(b.dataset.id,b,ctx);
+  try{_cmAgir('pasta',b.dataset.id,ctx,null)}catch(err){}
+}
+let _pdArr=null;
+function _pdAlvoEm(x,y){
+  if(_pdPastasAbertas()){
+    for(const it of document.querySelectorAll('#foldersBar .folder-item[data-fid]')){
+      if(!it.offsetParent)continue;const r=it.getBoundingClientRect();
+      if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)return{el:it,fid:it.dataset.fid||''};
+    }
+  }
+  for(const it of document.querySelectorAll('.pf-faixa .pf-chip')){
+    if(!it.offsetParent)continue;const r=it.getBoundingClientRect();
+    if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)return{el:it,fid:it.dataset.pasta||''};
+  }
+  return null;
+}
+function _pdNoBotao(x,y){
+  for(const b of document.querySelectorAll('.pd-bt')){
+    if(!b.offsetParent)continue;const r=b.getBoundingClientRect();
+    if(x>=r.left-8&&x<=r.right+8&&y>=r.top-8&&y<=r.bottom+8)return b;
+  }
+  return null;
+}
+function _pdPegar(e,alca){
+  if(e.button!==undefined&&e.button!==0)return;
+  const id=alca.dataset.id,c=document.getElementById(id);if(!c)return;
+  e.preventDefault();e.stopPropagation();
+  try{alca.setPointerCapture(e.pointerId)}catch(err){}
+  _pdArr={id,alca,x0:e.clientX,y0:e.clientY,vivo:false,fant:null,alvo:null,abriu:false,pid:e.pointerId,ctx:alca.closest('#blogOverlay')?'blog':'diario'};
+  alca.addEventListener('pointermove',_pdMover);
+  alca.addEventListener('pointerup',_pdSoltar);
+  alca.addEventListener('pointercancel',_pdCancelar);
+  document.addEventListener('keydown',_pdEsc,true);
+}
+function _pdComecar(){
+  const a=_pdArr,c=document.getElementById(a.id);if(!c)return;
+  a.vivo=true;
+  const tx=String(c.dataset.sessionName||_lvTa(c)?.value||'').replace(/\s+/g,' ').trim();
+  const f=document.createElement('div');f.className='pd-fantasma';f.setAttribute('aria-hidden','true');
+  f.innerHTML=`<span class="pd-f-ic">${PD_ALCA}</span><span class="pd-f-tx">${escHtml(tx.length>46?tx.slice(0,45)+'…':(tx||t('Nota')))}</span>`;
+  document.body.appendChild(f);a.fant=f;
+  if(!_voxReduzMov())_jz(f,'pd-levanta',140);
+  document.body.classList.add('pd-arrastando');
+  (a.alca.closest('.bg-lp')||c).classList.add('pd-saindo');
+  try{navigator.vibrate&&navigator.vibrate(8)}catch(err){}
+}
+// A nota segue o dedo do lado que tem espaço (perto da borda direita, vai pra esquerda).
+function _pdFantPor(f,x,y){
+  const w=f.offsetWidth||200,lx=x>window.innerWidth/2?x-w-14:x+14;
+  f.style.transform=`translate(${Math.round(lx)}px,${Math.round(y+10)}px)`;
+}
+function _pdVoar(f,x,y,ms,depois){
+  if(_voxReduzMov()){depois();return}
+  f.style.transition=`transform ${ms}ms cubic-bezier(.5,0,.75,0),opacity ${ms}ms,scale ${ms}ms`;
+  requestAnimationFrame(()=>{f.style.transform=`translate(${Math.round(x)}px,${Math.round(y)}px)`;depois(true)});
+}
+function _pdMover(e){
+  const a=_pdArr;if(!a||e.pointerId!==a.pid)return;
+  const x=e.clientX,y=e.clientY;
+  if(!a.vivo){if(Math.hypot(x-a.x0,y-a.y0)<6)return;_pdComecar()}
+  _pdFantPor(a.fant,x,y);
+  // Encostou no botão de pastas (ou na borda direita): as pastas abrem sozinhas.
+  const bt=_pdNoBotao(x,y);
+  document.querySelectorAll('.pd-bt').forEach(b=>b.classList.toggle('pd-chama',b===bt));
+  if((bt||x>window.innerWidth-24)&&!_pdPastasAbertas()){
+    if(bt)toggleFolders();else _flAbrirPastasNaBorda(x);
+    try{_ajustarAlturaPastas()}catch(err){}
+    a.abriu=true;_pdBotaoSinc();
+    try{localStorage.setItem('vox_folders_open','0')}catch(err){}// aberto pelo arrasto: não volta aberto da próxima vez
+  }
+  const al=_pdAlvoEm(x,y);
+  if((al&&al.el)!==(a.alvo&&a.alvo.el)){
+    if(a.alvo)a.alvo.el.classList.remove('fl-drop-alvo','pf-alvo');
+    if(al)al.el.classList.add(al.el.classList.contains('pf-chip')?'pf-alvo':'fl-drop-alvo');
+    a.alvo=al;
+  }
+  a.fant.classList.toggle('pd-tem-alvo',!!al);
+}
+function _pdFim(){
+  const a=_pdArr;if(!a)return null;_pdArr=null;
+  a.alca.removeEventListener('pointermove',_pdMover);
+  a.alca.removeEventListener('pointerup',_pdSoltar);
+  a.alca.removeEventListener('pointercancel',_pdCancelar);
+  document.removeEventListener('keydown',_pdEsc,true);
+  try{a.alca.releasePointerCapture(a.pid)}catch(err){}
+  if(a.alvo)a.alvo.el.classList.remove('fl-drop-alvo','pf-alvo');
+  document.querySelectorAll('.pd-bt.pd-chama').forEach(b=>b.classList.remove('pd-chama'));
+  document.querySelectorAll('.pd-saindo').forEach(x=>x.classList.remove('pd-saindo'));
+  document.body.classList.remove('pd-arrastando');
+  return a;
+}
+function _pdSoltar(e){
+  const a=_pdFim();if(!a)return;
+  if(!a.vivo){if(a.fant)a.fant.remove();return}
+  const al=a.alvo;
+  if(al){
+    const c=document.getElementById(a.id);
+    if(c&&(c.dataset.folder||'')!==al.fid){
+      if(al.fid)assignCardToFolder(a.id,al.fid);
+      else{assignCardToFolder(a.id,'',true);saveHistory();renderFolders();applyFolderFilter();toast(t('📁 Tirada da pasta'))}// "Todas/Tudo" é filtro, não lugar
+    }
+    else if(c)toast(t('A nota já está nessa pasta'));
+    if(!_voxReduzMov())_jz(al.el,'bg-soco',260);
+    const r=al.el.getBoundingClientRect(),f=a.fant;
+    _pdVoar(f,r.left+r.width/2-f.offsetWidth/2,r.top+r.height/2-f.offsetHeight/2,240,anim=>{f.classList.add('pd-entra');setTimeout(()=>f.remove(),anim?260:0)});
+    // No celular a gaveta cobre a tela: aberta pelo arrasto, fecha ao soltar.
+    if(a.abriu&&window.innerWidth<=640)setTimeout(()=>{try{closeFoldersDrawer()}catch(err){}_pdBotaoSinc()},260);
+    if(a.ctx==='blog')setTimeout(()=>{if(_blogAberto())_bgPintar()},0);
+  }else{
+    const r=a.alca.getBoundingClientRect(),f=a.fant;
+    _pdVoar(f,r.left,r.top,200,anim=>{f.classList.add('pd-volta');setTimeout(()=>f.remove(),anim?220:0)});
+  }
+}
+function _pdCancelar(){const a=_pdFim();if(a&&a.fant)a.fant.remove()}
+function _pdEsc(e){if(e.key==='Escape'&&_pdArr){e.preventDefault();e.stopPropagation();_pdCancelar()}}
+// Blog: o botão de pastas entra na fila de cima, ao lado do "Largura".
+function _pdBlogMontar(ov){
+  if(!ov||ov.querySelector('.pd-bt'))return;
+  const ref=ov.querySelector('.larg-bt')||ov.querySelector('#bgTemaBt');if(!ref)return;
+  const tmp=document.createElement('div');tmp.innerHTML=_pdBotaoHtml('bg-pilula');
+  ref.before(tmp.firstElementChild);
+}
+(function(o){for(var k in o)if(!(k in I18N_EN))I18N_EN[k]=o[k]})({'Abrir as pastas. Arraste uma nota pelos seis pontos até aqui para guardar numa pasta.':'Open the folders. Drag a note by its six dots here to put it in a folder.','Segure e arraste até as pastas':'Hold and drag to the folders','A nota já está nessa pasta':'The note is already in that folder','Nota':'Note','📁 Tirada da pasta':'📁 Taken out of the folder'});
 
 // ══ 08/12 (🅲): FAIXA DE PASTAS NO DIÁRIO E NO BLOG ═══════════════════════════
 // No Diário a barra lateral de pastas recolhe pra não cobrir "Seus dias", e no
