@@ -12922,7 +12922,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.08.3';
+const VOX_VERSION='2026.12.08.4';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -62821,14 +62821,28 @@ document.addEventListener('keydown',function(e){
   if(e.shiftKey){ if(a===pri||!dentro){e.preventDefault();ult.focus();} }
   else{ if(a===ult||!dentro){e.preventDefault();pri.focus();} }
 },true);
-var _gxRedim=null;
+/* Bug do iPhone (08/12/2026, relato do Rafa): arrastando a mãozinha pra lá e
+   pra cá, os mundos de repente "iam lá pra trás", e depois de puxar o zoom de
+   volta, voltavam pra trás sozinhos. No Safari do iPhone a barra de endereço
+   encolhe e cresce no meio do arrasto, e cada vez isso dispara um resize; o
+   resize zerava o zoom da pessoa (cam.dolly=dollyBase). Agora:
+   - só a ALTURA mudou (barra do Safari, teclado): refaz as medidas mas guarda
+     o zoom que a pessoa escolheu, como distância do enquadramento;
+   - mudou a LARGURA (girou o aparelho, janela redimensionada): reenquadra
+     como antes;
+   - com o dedo na tela, espera soltar: nada mexe na câmera durante o gesto. */
+var _gxRedim=null,_gxLarg=window.innerWidth;
 window.addEventListener('resize',function(){
   if(!aberta)return;
   clearTimeout(_gxRedim);
-  _gxRedim=setTimeout(function(){
+  _gxRedim=setTimeout(function redim(){
     if(!aberta)return;
+    if(pts.size||arrastando){_gxRedim=setTimeout(redim,200);return}
+    var soAltura=window.innerWidth===_gxLarg;_gxLarg=window.innerWidth;
+    var offZoom=cam.dolly-dollyBase;
     medirCeu();escalar();_enquadrarConjunto();
-    cam.dolly=dollyBase;reposicionar();_conferirNaTela();camSuja=true;acordar();
+    cam.dolly=soAltura?Math.max(dollyBase-420,Math.min(dollyBase+430,dollyBase+offZoom)):dollyBase;
+    reposicionar();_conferirNaTela();camSuja=true;acordar();
   },140);
 });
 function abrirGalaxia(e,opts){
@@ -62945,6 +62959,11 @@ cena.addEventListener('pointerdown',function(e){
   if(alvoDown&&alvoDown!=='__novo__'){try{VoxPlanetas.cutuca(alvoDown,e)}catch(err){}}
   mexeuPx=0;
   alvo=null;                                  /* o dedo sempre vence a câmera automática */
+  /* isPrimary = primeiro dedo de um gesto novo. Se ainda havia ponteiro no
+     Map, é fantasma: o iPhone às vezes não manda pointerup/pointercancel, e o
+     dedo seguinte virava uma "pinça" contra um ponto parado, dando zoom
+     sozinho enquanto se arrastava. */
+  if(e.isPrimary&&pts.size){pts.clear();pinch=null;}
   try{cena.setPointerCapture(e.pointerId);}catch(err){}
   pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pts.size===1){pan=true;pX=e.clientX;pY=e.clientY;vel.yaw=0;vel.pitch=0;arrastando=true;cena.classList.add('arrastando');}
@@ -62991,13 +63010,17 @@ function soltar(e){
 }
 cena.addEventListener('pointerup',soltar);
 cena.addEventListener('pointercancel',soltar);
+cena.addEventListener('lostpointercapture',function(e){if(pts.has(e.pointerId))soltar(e);});
 cena.addEventListener('wheel',function(e){
   e.preventDefault();
   cam.dolly=Math.max(dollyBase-420,Math.min(dollyBase+430,cam.dolly-e.deltaY*0.6));
   alvo=null;camSuja=true;acordar();
 },{passive:false});
 cena.addEventListener('dblclick',function(e){
-  if(!e.target.closest('.pin'))enquadrar();
+  /* toque duplo parado enquadra; dois arrastos rápidos seguidos (a mãozinha
+     pra lá e pra cá) às vezes viravam dblclick no iPhone e jogavam o céu de
+     volta pro enquadramento inicial no meio do gesto */
+  if(!e.target.closest('.pin')&&mexeuPx<7&&!pts.size)enquadrar();
 });
 
 document.addEventListener('keydown',function(e){
