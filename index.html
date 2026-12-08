@@ -6223,7 +6223,7 @@ mark{background:rgba(255,214,0,0.35);color:inherit;border-radius:2px;padding:0 1
    render, é a mesma L.ca que o card usa naquele tema. */
 .folder-item[data-contorno]:not(.active){border-color:color-mix(in srgb,var(--fca,transparent) 30%,transparent)}
 [data-theme="dark"] .folder-item[data-contorno]:not(.active){border-color:color-mix(in srgb,var(--fca,transparent) 44%,transparent)}
-.folder-item.drag-over{border-color:var(--accent);border-style:dashed;background:var(--accent-glow)}
+.folder-item.drag-over,.folder-item.fl-drop-alvo{border-color:var(--accent);border-style:dashed;background:var(--accent-glow)}
 .folder-item.dragging{opacity:0.35}
 /* Bolinha de cor (P2+P3, 25/08 — alça devolvida pro lado esquerdo em
    25/08 depois). Nome de classe próprio (.folder-cor-dot, não .folder-dot):
@@ -12922,7 +12922,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.08.1';
+const VOX_VERSION='2026.12.08.2';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -24227,7 +24227,33 @@ function _flAlvoPastaEmPonto(x,y){
     const folderId=no.dataset.fcId??no.dataset.orbId;
     if(folderId!==undefined)return{el:no,folderId};
   }
+  // Barra de pastas (lista/Mural): a mesma de quando se arrasta um card pelo
+  // ⠿ da lista. No celular ela abre sozinha quando o dedo encosta na borda
+  // direita (ver _flAbrirPastasNaBorda). Por geometria, não elementFromPoint:
+  // o vidro da camada flutuante fica por cima de tudo enquanto se arrasta.
+  // Só itens com data-fid (pastas e "Tudo"); Arquivo e Lixeira ficam de fora.
+  const bar=document.getElementById('foldersBar');
+  if(bar&&bar.classList.contains('open')){
+    for(const it of bar.querySelectorAll('.folder-item[data-fid]')){
+      if(!it.offsetParent)continue;
+      const r=it.getBoundingClientRect();
+      if(x<r.left||x>r.right||y<r.top||y>r.bottom)continue;
+      return{el:it,folderId:it.dataset.fid||''};
+    }
+  }
   return null;
+}
+// Arrastou até a borda direita → abre as pastas (essencial no celular, onde
+// ficam fechadas). Mesma regra do ⠿ da lista (_startDrag), agora também para
+// a janela flutuante — que é como o Mural abre a nota no toque.
+function _flAbrirPastasNaBorda(x){
+  const vw=window.innerWidth;
+  if(x<=vw-24)return;
+  const bar=document.getElementById('foldersBar');
+  if(!bar||bar.classList.contains('open'))return;
+  bar.classList.add('open');
+  if(vw<=640)document.getElementById('foldersBackdrop')?.classList.add('on');
+  document.getElementById('btnFolders')?.classList.add('folders-on');
 }
 // Fase 2a — o MESMO gesto, dois significados, decididos pela tela em que a
 // pessoa está: "solte aqui e o card passa a pertencer a este lugar". No
@@ -24365,7 +24391,7 @@ function _flStartWindowDrag(el,e0,isTouch,modo){
     win.style.left=nx+'px';win.style.top=ny+'px';
     const j=_flAbertas.find(j=>j.id===id);if(j){j.x=nx;j.y=ny}
     _orbFiosDasNotas(); // o fio acompanha a nota enquanto ela é arrastada
-    if(modo!=='marcar')_telaPortaisMirar(win,x,y);
+    if(modo!=='marcar'){_telaPortaisMirar(win,x,y);_flAbrirPastasNaBorda(x)}
     const achado=_flAlvoDropEmPonto(x,y,modo);
     // Sem pasta/dia embaixo: um card da lista/Mural vira alvo de juntar —
     // mesmo contorno tracejado (.drag-over) do ⠿ da lista.
