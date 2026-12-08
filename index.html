@@ -12888,7 +12888,7 @@ body.larg-puxando,body.larg-puxando *{cursor:ew-resize!important;user-select:non
     <div class="gp-esc" id="gpEsc"></div>
     <div class="gp-abas" id="gpAbas" role="tablist"></div>
     <div class="gp-corpo" id="gpCorpo"></div>
-    <div class="gp-pe"><button type="button" id="gpSort"></button><button type="button" id="gpDesf"></button><button type="button" id="gpGuia" class="gp-guia-bt"></button><button type="button" id="gpSom" aria-pressed="false"></button></div>
+    <div class="gp-pe"><button type="button" id="gpSort"></button><button type="button" id="gpSortTudo"></button><button type="button" id="gpDesf"></button><button type="button" id="gpGuia" class="gp-guia-bt"></button><button type="button" id="gpSom" aria-pressed="false"></button></div>
   </aside>
 </div>
 
@@ -12922,7 +12922,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.08.2';
+const VOX_VERSION='2026.12.08.3';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -16004,6 +16004,12 @@ let I18N_EN={
   "A sua foto fica.":"Your photo stays.",
   "Travar":"Lock",
   "Sortear":"Shuffle",
+  "Sortear {a}":"Shuffle {a}",
+  "Sortear tudo":"Shuffle everything",
+  "Sortear uma ideia":"Shuffle an idea",
+  "Estilo":"Style",
+  "Rosto":"Face",
+  "Atmosfera":"Atmosphere",
   "O cadeado guarda o que você gostou. O Vox sempre deixa o texto legível.":"The lock keeps what you liked. Vox always keeps the text readable.",
   "Combinar com a minha foto":"Match my photo",
   "Usar as cores da minha foto":"Use my photo's colors",
@@ -61460,6 +61466,7 @@ function pintaGaveta(){if(!G.aberta)return;var w=alvoPrincipal();if(!w){fechar()
   corpo.innerHTML=h;corpo.scrollTop=sc;
   G.minis=G.ops.map(function(M,i){var cv=corpo.querySelector('[data-o="'+i+'"] canvas');return {M:M,ctx:cv?cv.getContext('2d'):null}});
   if(G.aba==='cor')ligaBarras(hh);
+  rotSorte();
   var som1=$g('gpSom');som1.setAttribute('aria-pressed',somOn);som1.classList.toggle('on',somOn);som1.textContent=t(somOn?'Som ligado':'Som desligado');
   if(QUIET)setTimeout(function(){pintaMinis(performance.now())},0);acordar2()}
 var EXTRA={};
@@ -61494,8 +61501,26 @@ function aplicar(f,cvMini,itens){var ws=alvos();if(!ws.length)return;guardar(ws)
     an.onfinish=function(){cl.remove();fim()}}else fim()}
 function desfazer(){var u=G.hist.pop();if(!u){if(typeof toast==='function')toast(t('Nada para desfazer'));return}
   var ws=[];u.forEach(function(p){var w=W(p[0]);if(w&&w.id===p[0]){w.look=JSON.parse(p[1]);estado(w).pokeT=performance.now();ws.push(w)}});gravar(ws);montou();pintaGaveta();som('boing')}
-function sortear(){var ws=alvos();if(!ws.length)return;guardar(ws);var R=Math.random;
-  ws.forEach(function(w,k){setTimeout(function(){var o=lookDe(w),av=modo()==='avancado';if(av)o.estilo=ESTILOS_ON[R()*ESTILOS_ON.length|0];o.h=(CORES[R()*10|0][0]+R()*16+352)%360;o.s=40+R()*50|0;o.l=48+R()*24|0;
+/* Sortear por aba (08/12/2026, pedido do Rafa): com uma aba aberta, "Sortear"
+   mexe SÓ no que aquela aba controla (na Cor, só a cor; no Rosto, só humor e
+   chapéu...). "Sortear tudo" é o sorteio geral de antes. Abas sem nada para
+   sortear (Grupo) ficam só com o geral; em Ideias, sorteia uma das ideias. */
+var SORTE_ABA={
+  estilo:function(o,R,w){o.estilo=ESTILOS_ON[R()*ESTILOS_ON.length|0];padroes(o,{estilo:o.estilo},w)},
+  cor:function(o,R){o.h=(CORES[R()*10|0][0]+R()*16+352)%360;o.s=40+R()*50|0;o.l=48+R()*24|0},
+  rosto:function(o,R){o.humor=HUMORES[1+(R()*8|0)][0];o.chapeu=R()<.4?'nenhum':CHAPEUS[1+(R()*7|0)][0]},
+  ceu:function(o,R){o.luas=R()<.45?R()*4|0:0;o.anel=R()<.3?1+(R()*4|0):0;o.atmo=R()<.55?ATMOS[1+(R()*8|0)][0]:'nenhum';o.clima=R()<.25?CLIMAS[1+(R()*5|0)][0]:'nenhum'},
+  atmo:function(o,R){o.atmo=ATMOS[1+(R()*8|0)][0]},
+  pecas:function(o,R){var ls=PECAS.filter(function(p){return G.cat==='todas'||p[2]===G.cat});var n=3+(R()*4|0),ks=[];for(var q=0;q<n;q++)ks.push(ls[R()*ls.length|0][0]);o.itens=roda(ks)},
+  ideias:function(o,R,w){var i=IDEIAS[R()*IDEIAS.length|0];Object.assign(o,i[1]);o.itens=roda(i[2])}};
+function sorteAba(){return SORTE_ABA[G.aba]?G.aba:null}
+function rotSorte(){var b=$g('gpSort'),bt=$g('gpSortTudo');if(!b)return;var a=sorteAba();
+  b.hidden=!a;if(a)b.textContent=a==='ideias'?t('Sortear uma ideia'):t('Sortear {a}').replace('{a}',t(NOME_ABA[a]).toLowerCase());
+  if(bt)bt.textContent=t('Sortear tudo')}
+function sortear(aba){var ws=alvos();if(!ws.length)return;guardar(ws);var R=Math.random,fa=aba&&SORTE_ABA[aba];
+  ws.forEach(function(w,k){setTimeout(function(){var o=lookDe(w),av=modo()==='avancado';
+    if(fa){var ant=JSON.stringify(compacto(lookDe(w)));for(var tn=0;tn<8;tn++){o=lookDe(w);fa(o,R,w);if(JSON.stringify(compacto(o))!==ant)break}w.look=compacto(o);var s0=estado(w);s0.vr=.3;s0.pokeT=performance.now();montou();if(pode('popi',40))som('popi',k%12);return}
+    if(av)o.estilo=ESTILOS_ON[R()*ESTILOS_ON.length|0];o.h=(CORES[R()*10|0][0]+R()*16+352)%360;o.s=40+R()*50|0;o.l=48+R()*24|0;
     if(av){SORTE.forEach(function(fn){fn(o,R)});padroes(o,{estilo:o.estilo},w)}else o.atmo=R()<.6?ATMOS[1+(R()*8|0)][0]:'nenhum';w.look=compacto(o);var s=estado(w);s.vr=.3;s.pokeT=performance.now();montou();if(pode('popi',40))som('popi',k%12)},QUIET?0:k*40)});
   som('sel');setTimeout(function(){gravar(ws);pintaGaveta()},QUIET?0:ws.length*40+60)}
 var SORTE=[];
@@ -61512,7 +61537,7 @@ var EXTRA_PECA=null;
 function textos(){var b=$g('gxPersBt');if(b){b.title=t('Personalizar os mundos');b.setAttribute('aria-label',t('Personalizar os mundos'));var sp=b.querySelector('span');if(sp)sp.textContent=t('Personalizar')}
   var m=$g('gxPersMao');if(m)m.querySelector('span').textContent=t('Mude o jeito dos seus mundos');
   $g('gpTit').textContent=t('Personalizar');var x=$g('gxPers').querySelector('.gp-x');x.title=t('Fechar');x.setAttribute('aria-label',t('Fechar'));
-  $g('gxPers').setAttribute('aria-label',t('Personalizar os mundos'));$g('gpSort').textContent=t('Sortear');$g('gpDesf').textContent=t('Desfazer');var gg=$g('gpGuia');if(gg)gg.textContent=t('Me mostre como')}
+  $g('gxPers').setAttribute('aria-label',t('Personalizar os mundos'));$g('gpSort').textContent=t('Sortear');rotSorte();$g('gpDesf').textContent=t('Desfazer');var gg=$g('gpGuia');if(gg)gg.textContent=t('Me mostre como')}
 function ligar(){var gv=$g('gxPers');if(!gv||gv._ligado)return;gv._ligado=true;textos();
   var bt=$g('gxPersBt');if(bt)bt.addEventListener('click',function(e){e.stopPropagation();alternar()});
   gv.addEventListener('click',function(e){var b;
@@ -61522,7 +61547,8 @@ function ligar(){var gv=$g('gxPers');if(!gv||gv._ligado)return;gv._ligado=true;t
     if((b=e.target.closest('.gp-cores button'))){var w=alvoPrincipal(),o=lookDe(w),hh=o.h==null?hex2hsl((w.cBase||w.c)[1]):[o.h,o.s,o.l];aplicar({h:+b.dataset.h,s:Math.max(hh[1],35),l:clamp(hh[2],40,72)});return}
     if(e.target.closest('#gpCorOrig')){var ws=alvos();guardar(ws);ws.forEach(function(w){var o=lookDe(w);o.h=null;w.look=compacto(o);estado(w).pokeT=performance.now()});gravar(ws);montou();pintaGaveta();som('pop');return}
     if(e.target.closest('#gpDesf')){desfazer();return}
-    if(e.target.closest('#gpSort')){sortear();return}
+    if(e.target.closest('#gpSort')){sortear(sorteAba());return}
+    if(e.target.closest('#gpSortTudo')){sortear(null);return}
     if(e.target.closest('#gpSom')){somOn=!somOn;try{localStorage.setItem('vox_mundos_som',somOn?'1':'0')}catch(err){}pintaGaveta();som('sel');return}
     if(e.target.closest('.gp-x')){fechar();return}
     if(EXTRA_CLIQUE)EXTRA_CLIQUE(e)});
