@@ -12922,7 +12922,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.06.6';
+const VOX_VERSION='2026.12.08.1';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -15472,7 +15472,7 @@ let I18N_EN={
 "Colocar minha chave":"Add my key",
 "Esta lente precisa da sua chave":"This lens needs your key",
 "Sua gravação fica guardada até a chave chegar.":"Your recording stays saved until the key arrives.",
-"🔗 Cards juntados. O que você arrastou foi para a lixeira.":"🔗 Cards merged. The one you dragged went to the trash.",
+"🔗 Cards juntados. O que você arrastou foi para a lixeira.":"🔗 Cards merged. The one you dragged went to the trash.","Soltar pra juntar com este card":"Drop to merge with this card",
 "↩ Cards separados de novo":"↩ Cards split apart again",
 "Este número não bate com a conversa: {x}. Confira.":"This number doesn't match the conversation: {x}. Check it.",
 "Dado de paciente: no crédito grátis, a AssemblyAI pode treinar com este áudio. Use um plano pago com contrato de saúde, ou o transcritor local.":"Patient data: on the free credit, AssemblyAI may train on this audio. Use a paid plan with a health-data agreement, or the local transcriber.",
@@ -24297,6 +24297,8 @@ function _flDicaArrasto(x,y,modo,achado){
     else txt=t('Solte num dia do calendário');
   }else if(achado&&achado.tipo==='pasta'){
     txt=t('Soltar na pasta {p}').replace('{p}',_flNomeDoNo(achado));
+  }else if(achado&&achado.tipo==='card'){
+    txt=t('Soltar pra juntar com este card');
   }else if(_calAberto()&&_calAlvoEmPonto(x,y,false)){
     txt=t('Esta alça leva para pastas. Para marcar o dia, use a alça de calendário');aviso=true;
   }
@@ -24309,6 +24311,24 @@ function _flDicaArrasto(x,y,modo,achado){
   el.style.top=Math.max(8,Math.min(y+22,innerHeight-h-8))+'px';
 }
 function _flDicaArrastoFim(){document.getElementById('flDica')?.remove()}
+// Card da lista/Mural embaixo do dedo, olhando ATRAVÉS da janela arrastada e
+// do vidro da camada flutuante (#floatLayer cobre a tela no modo ad hoc).
+// Com a camada ligada, os cards da lista ficam sem pointer-events (medido no
+// iPhone emulado, 08/12/2026), então elementFromPoint nunca os acha: o alvo
+// sai da geometria. O primeiro elemento de fora da camada só confirma que
+// nada mais (cabeçalho, Órbita, Fluxograma) está por cima da lista ali.
+function _flCardDaListaEmPonto(x,y,exceptoId){
+  const cl=document.getElementById('cardsList');
+  if(!cl||!document.elementsFromPoint)return null;
+  const topo=document.elementsFromPoint(x,y).find(el=>!el.closest('#floatLayer')&&el.id!=='flDica'&&el.id!=='dragGhost');
+  if(!topo||!(cl.contains(topo)||topo.contains(cl)))return null;
+  for(const c of cl.querySelectorAll(':scope > .card')){
+    if(c.id===exceptoId||c.classList.contains('proc-card')||c.dataset.del||!c.offsetParent)continue;
+    const r=c.getBoundingClientRect();
+    if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)return c;
+  }
+  return null;
+}
 function _flStartWindowDrag(el,e0,isTouch,modo){
   // Etapa 1 do plano de 07/09/2026: `modo` diz qual alça começou o gesto.
   // 'mover' (padrão, a alça de 6 pontos de sempre) e 'marcar' (a alça nova,
@@ -24322,7 +24342,8 @@ function _flStartWindowDrag(el,e0,isTouch,modo){
   const ox=e0.clientX,oy=e0.clientY;
   const origLeft=parseFloat(win.style.left)||0,origTop=parseFloat(win.style.top)||0;
   const winW=parseFloat(win.style.width)||FL_LARG,winH=parseFloat(win.style.height)||FL_ALT;
-  let ativo=false,alvoAtual=null;
+  let ativo=false,alvoAtual=null,cardAlvo=null;
+  const soltarCardAlvo=()=>{cardAlvo?.classList.remove('drag-over');cardAlvo=null};
   // A grade só "acorda" (brilho fraco) pela alça de marcar — a de mover nunca
   // liga esta classe, em lugar nenhum.
   const calPalcoEl=(modo==='marcar')?document.getElementById('calPalco'):null;
@@ -24346,7 +24367,11 @@ function _flStartWindowDrag(el,e0,isTouch,modo){
     _orbFiosDasNotas(); // o fio acompanha a nota enquanto ela é arrastada
     if(modo!=='marcar')_telaPortaisMirar(win,x,y);
     const achado=_flAlvoDropEmPonto(x,y,modo);
-    _flDicaArrasto(x,y,modo,achado);
+    // Sem pasta/dia embaixo: um card da lista/Mural vira alvo de juntar —
+    // mesmo contorno tracejado (.drag-over) do ⠿ da lista.
+    const novoCard=(modo==='mover'&&!achado)?_flCardDaListaEmPonto(x,y,id):null;
+    if(novoCard!==cardAlvo){soltarCardAlvo();cardAlvo=novoCard;cardAlvo?.classList.add('drag-over')}
+    _flDicaArrasto(x,y,modo,achado||(cardAlvo?{tipo:'card'}:null));
     if(achado&&achado.tipo==='cal'){
       // No calendário quem acende é a célula/vaga, com a linguagem do próprio
       // calendário (o ímã da fase 1 e a vaga tracejada da coluna) — não a
@@ -24366,6 +24391,7 @@ function _flStartWindowDrag(el,e0,isTouch,modo){
     win.classList.remove('float-window-arrastando','fl-modo-marcar');
     calPalcoEl?.classList.remove('cal-pronta-receber');
     alvoAtual?.classList.remove('fl-drop-alvo');
+    const cardSolto=cardAlvo;soltarCardAlvo();
     _flDicaArrastoFim();
     if(!ativo){_calLimparAlvo();return}
     const{x,y}=coords(e);
@@ -24448,6 +24474,17 @@ function _flStartWindowDrag(el,e0,isTouch,modo){
         if(document.getElementById('fcOverlay')?.classList.contains('on'))_fcRender();
         else if(document.getElementById('orbOverlay')?.classList.contains('on'))_orbDesenhar();
       },260);
+      return;
+    }
+    // Soltou em cima de um card da lista/Mural: junta, igual ao ⠿ da lista.
+    // A janela volta pro lugar de antes e fecha (o card de origem foi pra
+    // lixeira); o Desfazer do toast restaura os dois.
+    if(modo==='mover'&&cardSolto&&document.body.contains(cardSolto)){
+      _calLimparAlvo();
+      win.style.left=origLeft+'px';win.style.top=origTop+'px';
+      const j=_flAbertas.find(j=>j.id===id);if(j){j.x=origLeft;j.y=origTop}
+      _juntarCards(id,cardSolto.id);
+      _flFecharJanela(id);
       return;
     }
     // Etapa 1 do plano de 07/09: a alça de marcar é SÓ pra agendar, nunca pra
@@ -59684,22 +59721,7 @@ function _startDrag(el,e0,isTouch=false,isFolder=false){
     }
     if(folderEl){assignCardToFolder(_dragSrcId,folderEl.dataset.fid||'');_dragSrcId=null;_dragEl=null;return}
     const target=_cardUnderCursor(x,y,el.id);
-    if(target){
-      const srcText=el.querySelector('textarea')?.value||'';
-      const dstTa=target.querySelector('textarea');
-      // O card arrastado vai pra LIXEIRA, com Desfazer — antes era doDelete, o
-      // único caminho que apagava de vez sem passar por ela (bancada 03/11/2026):
-      // um soltar errado levava o card, as fotos e o áudio dele.
-      const srcId=_dragSrcId,dstId=target.id,antes=dstTa?dstTa.value:null;
-      if(dstTa&&srcText){dstTa.value=(dstTa.value.trimEnd()+'\n\n'+srcText).trim();autoR(dstTa);updateFooter(dstId)}
-      paraLixeira(srcId,true);
-      if(dstTa)navigator.clipboard?.writeText(dstTa.value).catch(()=>{});
-      toastDesfazer(t('🔗 Cards juntados. O que você arrastou foi para a lixeira.'),()=>{
-        const ta=document.getElementById(dstId)?.querySelector('textarea');
-        if(ta&&antes!=null){ta.value=antes;autoR(ta);updateFooter(dstId)}
-        restaurarDaLixeira(srcId,true);toast(t('↩ Cards separados de novo'));
-      });
-    }
+    if(target)_juntarCards(_dragSrcId,target.id);
     _dragSrcId=null;_dragEl=null;
   }
 
@@ -59707,6 +59729,28 @@ function _startDrag(el,e0,isTouch=false,isFolder=false){
   else{document.addEventListener('mousemove',onMove);document.addEventListener('mouseup',onUp)}
 }
 
+// Junta o card srcId no fim do dstId. Usado pelo ⠿ da lista e pelo ⠿ da
+// janela flutuante (Mural no toque abre a nota como janela — ver
+// _flStartWindowDrag; antes de 08/12/2026 soltar a janela em cima de outro
+// card no iPhone não fazia nada, porque só a lista sabia juntar).
+// O card arrastado vai pra LIXEIRA, com Desfazer — antes era doDelete, o
+// único caminho que apagava de vez sem passar por ela (bancada 03/11/2026):
+// um soltar errado levava o card, as fotos e o áudio dele.
+function _juntarCards(srcId,dstId){
+  const src=document.getElementById(srcId),dst=document.getElementById(dstId);
+  if(!src||!dst||srcId===dstId)return;
+  const srcText=src.querySelector('textarea')?.value||'';
+  const dstTa=dst.querySelector('textarea');
+  const antes=dstTa?dstTa.value:null;
+  if(dstTa&&srcText){dstTa.value=(dstTa.value.trimEnd()+'\n\n'+srcText).trim();autoR(dstTa);updateFooter(dstId)}
+  paraLixeira(srcId,true);
+  if(dstTa)navigator.clipboard?.writeText(dstTa.value).catch(()=>{});
+  toastDesfazer(t('🔗 Cards juntados. O que você arrastou foi para a lixeira.'),()=>{
+    const ta=document.getElementById(dstId)?.querySelector('textarea');
+    if(ta&&antes!=null){ta.value=antes;autoR(ta);updateFooter(dstId)}
+    restaurarDaLixeira(srcId,true);toast(t('↩ Cards separados de novo'));
+  });
+}
 function _cardUnderCursor(x,y,excludeId){
   // esconde ghost temporariamente para elementFromPoint funcionar
   if(_dragGhost)_dragGhost.style.display='none';
