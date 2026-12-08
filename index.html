@@ -10367,6 +10367,7 @@ body.larg-puxando,body.larg-puxando *{cursor:ew-resize!important;user-select:non
 .cs-faixa-b{font:inherit;font-size:11.5px;border:1px solid var(--border);background:var(--bg-card);color:var(--text);border-radius:8px;padding:3px 9px;cursor:pointer}
 .cs-faixa-b:hover{border-color:var(--accent)}
 .cs-faixa-p{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--text3)}
+.cs-faixa-p select option,.pn-guarda select option{background:var(--bg-card);color:var(--text)}
 .cs-faixa-p select{font:inherit;font-size:11.5px;max-width:150px;color:var(--text);background:var(--bg-input);border:1px solid var(--border);border-radius:7px;padding:2px 5px}
 .of-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:14px}
 .of-az{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:11px 12px;min-height:56px;border:1px solid var(--border);border-radius:12px;background:var(--bg-card);color:var(--text);font-family:var(--font);cursor:pointer;transition:border-color var(--transition),background var(--transition)}
@@ -12975,7 +12976,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.08.6';
+const VOX_VERSION='2026.12.08.7';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -32446,7 +32447,7 @@ function _csFaixaHtml(id,folder,sn,dt){
   return `<div class="cs-faixa"><span class="cs-faixa-t"><b>${escHtml(t('Consulta'))}</b><small>${escHtml(quando)}</small></span>
     <button type="button" class="cs-faixa-b cs-fechar" onclick="fecharAtendimento('${escJs(id)}')" title="${escHtml(t('Nota do seu ofício, devolutiva e combinados'))}">${escHtml(t('Fechar atendimento'))}</button>
     <button type="button" class="cs-faixa-b" onclick="swapSpeakers('${escJs(id)}')" title="${escHtml(t('A IA inverteu quem é quem? Troque num toque.'))}">⇄ ${escHtml(t('Trocar papéis'))}</button>
-    <label class="cs-faixa-p"><span>${escHtml(_mundoFalaPessoa()?t('Pessoa'):t('Guardar em'))}</span><select onchange="assignCardToFolder('${escJs(id)}',this.value)">${_csPastasOpts(folder||'',_csSemDono())}</select></label>
+    <label class="cs-faixa-p"><span>${escHtml(_mundoFalaPessoa()?t('Pessoa'):t('Guardar em'))}</span><select onchange="_csFaixaGuardar('${escJs(id)}',this)">${_csFaixaOpts(folder||'')}</select></label>
     <button type="button" class="cs-faixa-b cs-ficha" onclick="_csVerFicha('${escJs(id)}')"${fp?'':' hidden'}>${escHtml(_csFichaRotulo(fp))}</button></div>`;
 }
 // ── "De quem é esta consulta?" (camada de guia, proposta 1) ──
@@ -32530,6 +32531,22 @@ function _vozConsultaSinc(){
   const nv=document.getElementById('btnFolderNova');
   if(nv){const r=c?t('Nova pessoa'):t('Nova pasta');nv.title=r;nv.setAttribute('aria-label',r)}
 }
+// "Guardar em" da faixa: as pastas + "Nova pessoa" ali mesmo (vira pasta com o nome dela; pedido do Rafa, 08/12).
+function _csFaixaOpts(fid){
+  return _csPastasOpts(fid,_csSemDono())+`<option value="__nova__">${escHtml(t('+ Nova pessoa…'))}</option>`;
+}
+function _csFaixaGuardar(id,sel){
+  let fid=sel.value;
+  if(fid==='__nova__'){
+    const card=document.getElementById(id);
+    const nome=prompt(t('Nome da pessoa:'));
+    const nova=nome&&nome.trim()?_mapaNovaPasta(null,nome.trim()):null;
+    if(!nova){sel.value=(card&&card.dataset.folder)||'';return}
+    fid=nova.id;
+    sel.innerHTML=_csFaixaOpts(fid);
+  }
+  assignCardToFolder(id,fid);
+}
 function _csFichaRotulo(f){return f?t('Ver ficha de {n}').replace('{n}',f.name):''}
 // Guardou em outra pasta (pela faixa, pelo painel ou arrastando): a faixa mostra a pessoa certa.
 function _csFaixaSinc(card){
@@ -32537,7 +32554,7 @@ function _csFaixaSinc(card){
   const fid=card.dataset.folder||'',f=folders.find(x=>x.id===fid);
   // As opções são refeitas: o card pode ter nascido antes das pastas carregarem
   // (ou com os nomes ainda "•••" do cofre), e pastas novas precisam aparecer.
-  const sel=fx.querySelector('.cs-faixa-p select');if(sel&&document.activeElement!==sel)sel.innerHTML=_csPastasOpts(fid,_csSemDono());
+  const sel=fx.querySelector('.cs-faixa-p select');if(sel&&document.activeElement!==sel)sel.innerHTML=_csFaixaOpts(fid);
   const b=fx.querySelector('.cs-ficha');if(b){b.hidden=!f;b.textContent=_csFichaRotulo(f)}
 }
 function _csVerFicha(id){
