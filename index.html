@@ -1488,6 +1488,30 @@ body.doc-mode.dv-digitando .card.focus-active .overtype-toolbar{opacity:.25;tran
    na tela). As coordenadas vêm do JS, a partir do botão. */
 .ca-menu{position:fixed;min-width:200px;z-index:300;background:var(--bg-card);border:1px solid var(--border);border-radius:15px;box-shadow:0 8px 40px rgba(0,0,0,.18);padding:5px;transform-origin:top right;transform:scale(.95);opacity:0;pointer-events:none;transition:transform .18s cubic-bezier(.22,1,.36,1),opacity .13s linear}
 .ca-menu.on{transform:scale(1);opacity:1;pointer-events:auto}
+/* 08/12 (🅲): o "⋯" do card no Diário e no Blog, e a faixa de pastas */
+.cm-menu,.cm-menu:not(.on){z-index:1200;min-width:230px;max-width:300px;max-height:min(70vh,460px);overflow:auto;transform:none;opacity:1;pointer-events:auto}
+.cm-menu .ca-mi{color:var(--text)}
+.cm-menu .ca-mi span:not(.cm-seta){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cm-menu .ca-mi svg{flex:none;width:16px;height:16px}
+.cm-menu .cm-seta{margin-left:auto;opacity:.55;font-size:16px}
+.cm-menu .cm-seta-v{margin:0 2px 0 0}
+.cm-menu .cm-volta{font-weight:700}
+.cm-menu .ca-mi[aria-checked="true"]{background:var(--bg-hover,rgba(0,0,0,.06));font-weight:700}
+.cm-menu .cm-perigo{color:var(--danger,#c0392b)}
+.cm-menu .cm-sep{height:1px;margin:4px 6px;background:var(--border)}
+.cm-menu .cm-nada{margin:6px 10px 8px;font-size:12.5px;line-height:1.45;color:var(--text2)}
+.cm-menu.cm-folha{left:8px!important;right:8px;top:auto!important;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-width:none;min-width:0;border-radius:18px;padding:8px}
+.cm-menu.cm-folha .ca-mi{height:46px;font-size:15px}
+.pf-faixa{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 10px;margin:0 0 6px;-webkit-overflow-scrolling:touch}
+.pf-faixa::-webkit-scrollbar{display:none}
+.pf-chip{flex:none;height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--border);background:var(--bg-card);color:var(--text2);font-family:var(--font);font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.pf-chip[aria-checked="true"]{background:var(--text);color:var(--bg-card);border-color:var(--text)}
+.pf-chip:focus-visible{outline:2px solid var(--accent,#0f766e);outline-offset:2px}
+.pf-dio{max-width:100%}
+body.dio-k-pele .content-area>#pfDiario{grid-column:1;margin:-4px 0 10px}
+.pf-bg{margin:4px 0 12px}
+.pf-bg .pf-chip{background:transparent;color:inherit;border-color:color-mix(in srgb,currentColor 25%,transparent)}
+.pf-bg .pf-chip[aria-checked="true"]{background:color-mix(in srgb,currentColor 16%,transparent);border-color:currentColor;font-weight:700}
 .ca-mi{display:flex;align-items:center;gap:10px;width:100%;border:none;background:none;font-family:var(--font);font-size:13px;font-weight:500;color:var(--text2);padding:0 10px;height:38px;border-radius:11px;cursor:pointer;text-align:left;transition:background .12s linear,color .12s linear}
 .ca-mi svg{width:15px;height:15px;flex-shrink:0}
 .ca-mi:hover{background:var(--bg-input);color:var(--text)}
@@ -12922,7 +12946,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.08.4';
+const VOX_VERSION='2026.12.08.5';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -21674,6 +21698,7 @@ function getFolderCounts(){
   return counts;
 }
 function renderFolders(){
+  try{_pfSinc()}catch(e){}// 08/12 (🅲): faixa de pastas do Diário e do Blog
   setTimeout(_telaVaziaSinc,0);
   if(_voxLote)return;   // lote em curso: quem abriu redesenha uma vez só, no fim
   document.querySelectorAll('.card .cs-faixa').forEach(fx=>_csFaixaSinc(fx.closest('.card')));
@@ -52959,6 +52984,7 @@ function _dioVistaSinc(){
   }
   _dioVistaEra=on;
   document.body.classList.toggle('dio-vista',on);
+  try{_pfSinc()}catch(e){}// 08/12 (🅲): faixa de pastas no alto do caderno
   _dioVistaCards(on);
   if(!on)document.body.classList.remove('dio-oculto');
   if(on)document.querySelectorAll('#cardsList > .card:not(.proc-card)').forEach(c=>{try{const o=_dioLer(c),q=c.querySelector('.dio-qc');if(q){q.hidden=!o.perg;q.textContent=o.perg?'“'+o.perg+'”':''}_dioSeloPintar(c);_dioVoltaPintar(c)}catch(e){}});
@@ -53003,7 +53029,7 @@ function _dioKCardPagina(c,D){
   const dur=parseInt(c.dataset.durAudio||'0',10)||0;
   const falado=c.dataset.type==='gravacao'&&dur>0?`<span>${escHtml(t('falado'))} · ${Math.floor(dur/60)}:${String(dur%60).padStart(2,'0')}</span>`:'';
   const pnh=document.createElement('div');pnh.className='dio-k-pnh';
-  pnh.innerHTML=`<b>${escHtml(hora)}</b>${falado}<span class="dio-k-nw">${_dioKOnda(k+'-'+i,26)}</span><button type="button" class="dio-k-ferr" aria-expanded="${c.classList.contains('dio-k-ferron')}" aria-label="${escHtml(t('Ferramentas da nota'))}" title="${escHtml(t('Ferramentas da nota'))}" onclick="event.stopPropagation();_dioKFerr('${escJs(c.id)}')">${ICO.more}</button>`;
+  pnh.innerHTML=`<b>${escHtml(hora)}</b>${falado}<span class="dio-k-nw">${_dioKOnda(k+'-'+i,26)}</span><button type="button" class="dio-k-ferr" aria-haspopup="menu" aria-expanded="false" aria-label="${escHtml(t('Mais ações'))}" title="${escHtml(t('Mais ações'))}" onclick="event.stopPropagation();_cmAbrir('${escJs(c.id)}',this,'diario')">${ICO.more}</button>`;
   const ref=c.querySelector('.dio-qc')||c.querySelector('.cb');
   if(ref&&ref.parentNode)ref.parentNode.insertBefore(pnh,ref);
 }
@@ -55801,7 +55827,9 @@ function _bgAplicarCara(){
 function _bgIni(nome){const m=String(nome||'').trim().match(/[\p{L}\d]/u);return m?m[0].toUpperCase():'V'}
 function _bgCorNome(n){let h=0;const s=String(n).toLowerCase();for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return [5,0,3,6,7,4,1,2][h%8]}
 function _bgNotas(){
-  return _flCardsVivos().filter(c=>c.closest('#cardsList')&&(String(_lvTa(c)?.value||'').trim()||_imagesGet(c).length))
+  // 08/12 (🅲): pasta escolhida (na faixa do Blog ou na lateral) vale aqui também, como no Mural.
+  const pa=(activeFolderId&&activeFolderId!==VISTA_ARQ&&activeFolderId!==VISTA_LIX)?activeFolderId:null;
+  return _flCardsVivos().filter(c=>c.closest('#cardsList')&&(!pa||(c.dataset.folder||'')===pa)&&(String(_lvTa(c)?.value||'').trim()||_imagesGet(c).length))
     .sort((a,b)=>(Date.parse(b.dataset.dt)||0)-(Date.parse(a.dataset.dt)||0));
 }
 // O tipo sai do que a nota TEM, com o porquê (o selo do post explica).
@@ -55992,6 +56020,7 @@ function _bgPintarCab(){
 }
 function _bgPintar(){
   const ov=document.getElementById('blogOverlay');if(!ov)return;
+  try{_pfSinc()}catch(e){}// 08/12 (🅲)
   const feed=ov.querySelector('#bgFeed');
   const nome=_bgTitulo();
   const notas=_bgNotas();
@@ -56789,7 +56818,7 @@ function _seloRotHtml(tipo,porque){
 }
 function _seloMaisHtml(){
   const r=escHtml(t('Mais ações'));
-  return `<button type="button" class="selo-mais" onclick="_seloMenu(this)" aria-haspopup="menu" aria-expanded="false" title="${r}" aria-label="${r}"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></button>`;
+  return `<button type="button" class="selo-mais" onclick="_cmAbrirBlog(this)" aria-haspopup="menu" aria-expanded="false" title="${r}" aria-label="${r}"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></button>`;
 }
 function _seloMarcaHtml(id){
   if(!Object.prototype.hasOwnProperty.call(_seloMao,id))return '';
@@ -56811,6 +56840,179 @@ function _seloFechar(volta){
   _seloAberto=null;m.el.remove();
   if(m.btn){m.btn.setAttribute('aria-expanded','false');if(volta&&m.btn.isConnected)m.btn.focus({preventScroll:true})}
   return true;
+}
+// ══ 08/12 (🅲): UM "⋯" SÓ PARA O CARD, IGUAL NO DIÁRIO E NO BLOG ══════════════
+// O Rafa (08/12): no Diário o "⋯" só mostrava a faixa de cima do card, e no Blog
+// abria "Por que é Voz?". Agora os dois abrem o mesmo menu, com as ações de
+// sempre do card (mover pra pasta, nome, fixar, copiar, levar, arquivar,
+// excluir) e, no fim, o que é só daquele modo. Cada item chama a MESMA função
+// que o card usa no Mural: nada de lógica nova por trás.
+let _cmAberto=null;
+function _cmPastasLista(){
+  // Árvore na ordem da lateral, sem arquivadas nem lixeira; filha com recuo.
+  const ok=f=>!_pastaArquivada(f.id)&&!_pastaNaLixeira(f.id);
+  const out=[],visto=new Set();
+  const desce=(pai,nivel)=>{folders.filter(f=>(f.parentId||null)===pai&&ok(f)).forEach(f=>{if(visto.has(f.id))return;visto.add(f.id);out.push({f,nivel});if(nivel<6)desce(f.id,nivel+1)})};
+  desce(null,0);
+  return out;
+}
+function _cmFechar(devolverFoco){
+  if(!_cmAberto)return;
+  const {el,btn}=_cmAberto;_cmAberto=null;
+  el.remove();
+  if(btn){btn.setAttribute('aria-expanded','false');if(devolverFoco)try{btn.focus({preventScroll:true})}catch(e){}}
+  document.removeEventListener('pointerdown',_cmFora,true);
+  document.removeEventListener('keydown',_cmTecla,true);
+  window.removeEventListener('resize',_cmFecharSemFoco);
+}
+function _cmFecharSemFoco(){_cmFechar(false)}
+function _cmFora(e){if(_cmAberto&&!_cmAberto.el.contains(e.target)&&e.target!==_cmAberto.btn&&!_cmAberto.btn.contains(e.target))_cmFechar(false)}
+function _cmTecla(e){
+  if(!_cmAberto)return;
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();_cmFechar(true);return}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    const bs=[..._cmAberto.el.querySelectorAll('button:not([disabled])')];if(!bs.length)return;
+    e.preventDefault();const i=bs.indexOf(document.activeElement);
+    bs[(i+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length].focus();
+  }
+}
+function _cmItem(acao,ic,rotulo,extra){
+  return `<button type="button" class="ca-mi${extra&&extra.cls?' '+extra.cls:''}" role="menuitem" data-a="${acao}">${ic||''}<span>${escHtml(rotulo)}</span>${extra&&extra.seta?'<span class="cm-seta" aria-hidden="true">›</span>':''}</button>`;
+}
+// Os itens de cada modo. ctx: 'diario' | 'blog'.
+function _cmItensHtml(id,ctx){
+  const c=document.getElementById(id);if(!c)return '';
+  const arq=_cardArquivado(c),fix=c.dataset.pinned==='true';
+  const pasta=folders.find(f=>f.id===(c.dataset.folder||''));
+  const h=[];
+  h.push(_cmItem('abrir',ICO.expand,ctx==='blog'?t('Abrir a nota'):t('Abrir a nota inteira')));
+  h.push(_cmItem('pasta',ICO.folder,pasta?t('Pasta: {p}').replace('{p}',pasta.name):t('Mover pra pasta'),{seta:1}));
+  if(ctx==='diario'){
+    h.push(_cmItem('nome',ICO.pen,c.dataset.sessionName?t('Trocar o nome'):t('Dar um nome')));
+    h.push(_cmItem('fixar',fix?ICO.pinFilled:ICO.pinOutline,fix?t('Desafixar'):t('Fixar')));
+  }
+  h.push(_cmItem('copiar',ICO.copy,t('Copiar o texto')));
+  if(ctx==='diario')h.push(_cmItem('levar',ICO.levar,t('Levar pro mundo')));
+  h.push(_cmItem('arquivar',ICO.archive,arq?t('Desarquivar'):t('Arquivar')));
+  if(ctx==='blog'){
+    const lp=document.getElementById('bgp-'+id),tp=lp&&BLOG_TIPOS[lp.dataset.tipo]?t(BLOG_TIPOS[lp.dataset.tipo].n):'';
+    if(tp)h.push(_cmItem('tipo',BLOG_IC[lp.dataset.tipo]||'',t('Aparece no blog como: {t}').replace('{t}',tp),{seta:1}));
+  }
+  if(ctx==='diario')h.push(_cmItem('ferr',ICO.gear,c.classList.contains('dio-k-ferron')?t('Esconder a faixa do card'):t('Mostrar a faixa do card')));
+  h.push('<div class="cm-sep" role="separator"></div>');
+  h.push(_cmItem('excluir',ICO.trash,t('Excluir'),{cls:'cm-perigo'}));
+  return h.join('');
+}
+function _cmPastasHtml(id){
+  const c=document.getElementById(id),atual=c?(c.dataset.folder||''):'';
+  const ps=_cmPastasLista();
+  let h=`<button type="button" class="ca-mi cm-volta" role="menuitem" data-a="voltar"><span class="cm-seta cm-seta-v" aria-hidden="true">‹</span><span>${escHtml(t('Mover pra pasta'))}</span></button>`;
+  h+=`<button type="button" class="ca-mi" role="menuitemradio" aria-checked="${!atual}" data-pasta="">${ICO.inbox}<span>${escHtml(t('Sem pasta'))}</span></button>`;
+  ps.forEach(({f,nivel})=>{h+=`<button type="button" class="ca-mi" role="menuitemradio" aria-checked="${f.id===atual}" data-pasta="${escHtml(f.id)}" style="padding-left:${10+nivel*16}px">${ICO.folder}<span>${escHtml(f.name||t('pasta'))}</span></button>`});
+  if(!ps.length)h+=`<p class="cm-nada">${escHtml(t('Ainda não tem pasta neste mundo. Crie uma no botão Pastas.'))}</p>`;
+  return h;
+}
+function _cmPosicionar(el,btn){
+  if(window.innerWidth<=640){el.classList.add('cm-folha');el.style.left='';el.style.top='';return}
+  el.classList.remove('cm-folha');
+  const r=btn.getBoundingClientRect(),w=el.offsetWidth,hh=el.offsetHeight;
+  let x=r.right-w,y=r.bottom+6;
+  if(x<8)x=8;if(x+w>innerWidth-8)x=innerWidth-8-w;
+  if(y+hh>innerHeight-8)y=Math.max(8,r.top-6-hh);
+  el.style.left=x+'px';el.style.top=y+'px';
+}
+function _cmAbrir(id,btn,ctx){
+  const mesmo=_cmAberto&&_cmAberto.btn===btn;
+  _cmFechar(false);try{_seloFechar(false)}catch(e){}
+  if(mesmo)return;
+  const c=document.getElementById(id);if(!c)return;
+  const el=document.createElement('div');
+  el.className='ca-menu cm-menu on';el.setAttribute('role','menu');el.setAttribute('aria-label',t('Mais ações'));
+  el.innerHTML=_cmItensHtml(id,ctx);
+  document.body.appendChild(el);
+  _cmAberto={el,btn,id,ctx};btn.setAttribute('aria-expanded','true');
+  _cmPosicionar(el,btn);
+  el.addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b)return;e.stopPropagation();
+    if(b.dataset.pasta!==undefined){
+      const fid=b.dataset.pasta;_cmFechar(true);
+      if((c.dataset.folder||'')!==fid)assignCardToFolder(id,fid);
+      if(ctx==='blog')setTimeout(()=>{if(_blogAberto())_bgPintar()},0);
+      return;
+    }
+    _cmAgir(b.dataset.a,id,ctx,b);
+  });
+  document.addEventListener('pointerdown',_cmFora,true);
+  document.addEventListener('keydown',_cmTecla,true);
+  window.addEventListener('resize',_cmFecharSemFoco);
+  if(!_voxReduzMov())_jz(el,'selo-brota',240);
+  el.querySelector('button').focus({preventScroll:true});
+}
+function _cmAgir(a,id,ctx,b){
+  const c=document.getElementById(id);if(!c)return;
+  const m=_cmAberto;
+  if(a==='pasta'){m.el.innerHTML=_cmPastasHtml(id);_cmPosicionar(m.el,m.btn);(m.el.querySelector('[aria-checked="true"]')||m.el.querySelector('button')).focus({preventScroll:true});return}
+  if(a==='voltar'){m.el.innerHTML=_cmItensHtml(id,ctx);_cmPosicionar(m.el,m.btn);m.el.querySelector('[data-a="pasta"]')?.focus({preventScroll:true});return}
+  const btn=m.btn;
+  _cmFechar(a!=='abrir'&&a!=='tipo');
+  const repinta=()=>{if(ctx==='blog')setTimeout(()=>{if(_blogAberto())_bgPintar()},0)};
+  if(a==='abrir'){if(ctx==='blog')_bgAbrirNota(id);else toggleFocusCard(id);return}
+  if(a==='nome'){renameSname(id);return}
+  if(a==='fixar'){togglePin(id);return}
+  if(a==='copiar'){copyCard(id);return}
+  if(a==='levar'){levarProBlog(id);return}
+  if(a==='arquivar'){toggleArquivarCard(id);repinta();return}
+  if(a==='ferr'){_dioKFerr(id);return}
+  if(a==='excluir'){askDel(id);repinta();return}
+  if(a==='tipo'){
+    // O mesmo "É outro tipo?" de antes (plano 36), aberto direto na lista dos tipos.
+    try{_seloMenu(btn);const s=_seloAberto,lp=document.getElementById('bgp-'+id);if(s&&lp)_seloTipos(s.el,c,lp)}catch(e){}
+  }
+}
+// Blog: o "⋯" do post abre o menu do card.
+function _cmAbrirBlog(btn){const lp=btn.closest('.bg-lp');if(lp)_cmAbrir(lp.dataset.id,btn,'blog')}
+/* textos do "⋯" do card e da faixa de pastas (08/12, 🅲) */
+(function(o){for(var k in o)if(!(k in I18N_EN))I18N_EN[k]=o[k]})({'Mais ações':'More actions','Abrir a nota':'Open the note','Abrir a nota inteira':'Open the whole note','Pasta: {p}':'Folder: {p}','Mover pra pasta':'Move to folder','Trocar o nome':'Rename','Dar um nome':'Give it a name','Fixar':'Pin','Desafixar':'Unpin','Copiar o texto':'Copy the text','Levar pro mundo':'Take it to the world','Arquivar':'Archive','Desarquivar':'Unarchive','Aparece no blog como: {t}':'Shows in the blog as: {t}','Esconder a faixa do card':'Hide the card strip','Mostrar a faixa do card':'Show the card strip','Excluir':'Delete','Sem pasta':'No folder','Ainda não tem pasta neste mundo. Crie uma no botão Pastas.':'This world has no folders yet. Create one with the Folders button.','Todas':'All','Pastas':'Folders','pasta':'folder'});
+
+// ══ 08/12 (🅲): FAIXA DE PASTAS NO DIÁRIO E NO BLOG ═══════════════════════════
+// No Diário a barra lateral de pastas recolhe pra não cobrir "Seus dias", e no
+// Blog ela nem existia. A faixa é a mesma escolha da lateral (selectFolder):
+// trocar aqui troca lá, e vice-versa. Só aparece se o mundo tem pasta.
+function _pfHtml(){
+  const ps=_cmPastasLista().filter(x=>x.nivel===0);
+  if(!ps.length)return '';
+  const at=activeFolderId,esp=at===VISTA_ARQ||at===VISTA_LIX;
+  const chip=(id,nome,on)=>`<button type="button" class="pf-chip" role="radio" aria-checked="${on}" data-pasta="${escHtml(id)}">${escHtml(nome)}</button>`;
+  let h=chip('',t('Todas'),at===null);
+  ps.forEach(({f})=>{h+=chip(f.id,f.name||t('pasta'),f.id===at)});
+  // Pasta de dentro escolhida na lateral: aparece também, pra não sumir a marcação.
+  if(at&&!esp&&!ps.some(x=>x.f.id===at)){const f=folders.find(x=>x.id===at);if(f)h+=chip(f.id,f.name||t('pasta'),true)}
+  return h;
+}
+function _pfEscolher(id){
+  selectFolder(id||null);
+  if(_blogAberto())_bgPintar();
+  _pfSinc();
+}
+function _pfMontar(alvo,ondeAntes,classe){
+  let f=document.getElementById(alvo);
+  const h=_pfHtml();
+  if(!h){if(f)f.remove();return}
+  if(!f){
+    if(!ondeAntes||!ondeAntes.parentNode)return;
+    f=document.createElement('div');f.id=alvo;f.className='pf-faixa '+classe;
+    f.setAttribute('role','radiogroup');f.setAttribute('aria-label',t('Pastas'));
+    f.addEventListener('click',e=>{const b=e.target.closest('.pf-chip');if(b)_pfEscolher(b.dataset.pasta)});
+    ondeAntes.parentNode.insertBefore(f,ondeAntes);
+  }
+  if(f.dataset.h!==h){f.innerHTML=h;f.dataset.h=h}
+}
+function _pfSinc(){
+  try{
+    if(_dioCara())_pfMontar('pfDiario',document.getElementById('cardsList'),'pf-dio');
+    else document.getElementById('pfDiario')?.remove();
+    if(_blogAberto())_pfMontar('pfBlog',document.getElementById('bgFeed'),'pf-bg');
+  }catch(e){}
 }
 function _seloMenu(btn){
   const lp=btn.closest('.bg-lp'),pc=btn.closest('.bg-pc');if(!lp||!pc)return;
