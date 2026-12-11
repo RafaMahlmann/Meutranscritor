@@ -13077,7 +13077,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.11.5';
+const VOX_VERSION='2026.12.11.6';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -42389,12 +42389,37 @@ async function _restoreProject(data){
   if(data.stats&&typeof updateStats==='function')updateStats();
   try{if(data.blog)await _copiaBlogRestaurar(data.blog)}catch(e){}// plano 36, Fase 12 (🅲)
   try{if(data.diarioCara)await _copiaDiarioCaraRestaurar(data.diarioCara)}catch(e){}// plano 38, G1 (🅲)
-  let added=0,skipped=0,voltaram=0;
-  for(const it of (data.history||[])){
+  const {added,skipped,voltaram}=await _restaurarCards(data.history||[]);
+  saveHistory();
+  if(typeof loadFolders==='function')loadFolders();
+  applyFolderFilter&&applyFolderFilter();
+  document.getElementById('expDrop')?.classList.remove('on');
+  if(typeof closeTxOverlay==='function')closeTxOverlay();
+  if(voltaram&&!added)toast(voltaram===1?t('Cópia restaurada: a nota saiu da Lixeira'):t('Cópia restaurada: {n} notas saíram da Lixeira').replace('{n}',voltaram));
+  else if(added)toast(t('Cópia restaurada: {n} {itemword}{skipmsg}').replace('{n}',added).replace('{itemword}',t(added===1?'nota adicionada':'notas adicionadas')).replace('{skipmsg}',skipped?t(' ({n} já existiam)').replace('{n}',skipped):''));
+  else toast(t('ℹ️ Tudo dessa cópia já estava aqui — nada novo a adicionar'));
+  // O arquivo das notas nao leva as chaves de API (elas tem arquivo proprio). Quem restaura num
+  // endereco novo fica sem chave e sem saber por que; avisa depois do resultado principal.
+  if(added&&!_keysHasAny())setTimeout(()=>toast(t('As chaves não vêm na cópia das notas. Restaure a cópia das chaves em Configurações › Geral › Proteger e levar.')),3600);
+}
+// O miolo da restauração, sem tela nem aviso: monta os cards que faltam e
+// devolve os ids novos. Serve à cópia de segurança e à pasta que chegou de
+// outro aparelho (plano 24), que precisa dos ids pra acender e pro Desfazer.
+// Assinatura = data + começo do texto. Card na Lixeira com a mesma assinatura
+// sai da Lixeira em vez de virar outro (11/11/2026, achado do Kimi no WebKit).
+async function _restaurarCards(history){
+  const _cardDaSig=new Map();
+  const existing=new Set([...document.querySelectorAll('.card:not(.proc-card)')].map(c=>{
+    const txt=c.querySelector('textarea')?.value||'';const sig=(c.dataset.dt||'')+'|'+txt.slice(0,60);
+    if(!_cardDaSig.has(sig)||!c.dataset.del)_cardDaSig.set(sig,c);
+    return sig;
+  }));
+  let added=0,skipped=0,voltaram=0;const ids=[],idsVoltaram=[];
+  for(const it of (history||[])){
     const sig=(it.dt||'')+'|'+(it.text||'').slice(0,60);
     if(existing.has(sig)){
       const c=_cardDaSig.get(sig);
-      if(c&&c.dataset.del){restaurarDaLixeira(c.id,true);voltaram++}else skipped++;
+      if(c&&c.dataset.del){restaurarDaLixeira(c.id,true);voltaram++;idsVoltaram.push(c.id)}else skipped++;
       continue;
     }
     existing.add(sig);
@@ -42420,19 +42445,10 @@ async function _restoreProject(data){
       _novoId=addCard(it.text,null,it.cost,it.type,it.prov,false,it.ci,it.dt,it.tags||[],it.sessionName||'',it.mode||'livre',it.pinned||false,it.folder||'',it.chatHistory||'[]',imgsRestauradas,it.links||[],it.textosImagem||{});
     }
     _restaurarEtiqueta(_novoId,it);
+    if(_novoId)ids.push(_novoId);
     added++;
   }
-  saveHistory();
-  if(typeof loadFolders==='function')loadFolders();
-  applyFolderFilter&&applyFolderFilter();
-  document.getElementById('expDrop')?.classList.remove('on');
-  if(typeof closeTxOverlay==='function')closeTxOverlay();
-  if(voltaram&&!added)toast(voltaram===1?t('Cópia restaurada: a nota saiu da Lixeira'):t('Cópia restaurada: {n} notas saíram da Lixeira').replace('{n}',voltaram));
-  else if(added)toast(t('Cópia restaurada: {n} {itemword}{skipmsg}').replace('{n}',added).replace('{itemword}',t(added===1?'nota adicionada':'notas adicionadas')).replace('{skipmsg}',skipped?t(' ({n} já existiam)').replace('{n}',skipped):''));
-  else toast(t('ℹ️ Tudo dessa cópia já estava aqui — nada novo a adicionar'));
-  // O arquivo das notas nao leva as chaves de API (elas tem arquivo proprio). Quem restaura num
-  // endereco novo fica sem chave e sem saber por que; avisa depois do resultado principal.
-  if(added&&!_keysHasAny())setTimeout(()=>toast(t('As chaves não vêm na cópia das notas. Restaure a cópia das chaves em Configurações › Geral › Proteger e levar.')),3600);
+  return {added,skipped,voltaram,ids,idsVoltaram};
 }
 
 // ── BIBLIOTECA DE TAGS: a base (plano 30, lote 16, fase 0 · 30/10/2026) ──
@@ -52213,7 +52229,14 @@ async function txpDestrancar(){
     return;
   }
   _txpRx.pronto={nome,recs,itens,falhas,total:ent.nr,prontas:prontas.length};
-  const p=_txpRx.pronto;
+  _txpTelaPronto();
+}
+// A tela "Pasta recebida" (ou "Cards recebidos"), com o que chegou e, embaixo,
+// ONDE vai morar (plano 24, 11/12/2026). Serve ao link, ao Wi-Fi e ao arquivo,
+// e o Desfazer da chegada volta pra ela.
+function _txpTelaPronto(){
+  const p=_txpRx&&_txpRx.pronto;if(!p)return;
+  const pasta=_ogTipo(p)==='pasta';
   // Pasta repetida: mesma assinatura que o _restoreProject usa pra não
   // duplicar (data + começo do texto). Dizer ANTES quantas são novas evita o
   // "adicionei e nada mudou?".
@@ -52223,35 +52246,27 @@ async function txpDestrancar(){
     ?_txcCarteiro(t('Você já tem todas estas notas. Nada novo pra pôr.'),'erro')
     :novas<p.itens.length
       ?_txcCarteiro(t('Você já tem parte desta pasta. Chegaram {n} notas novas; as repetidas não entram de novo.').replace('{n}',novas))
-      :_txcCarteiro(t('Chegou “{pasta}”. Confira e toque em Adicionar à minha lista.').replace('{pasta}',escHtml(p.nome||t('Pasta'))),'ok');
+      :_txcCarteiro(pasta?t('Chegou “{pasta}”. Escolha onde ela vai morar.').replace('{pasta}',escHtml(p.nome||t('Pasta')))
+        :(p.itens.length===1?t('Chegou 1 card. Escolha onde ele vai ficar.'):t('Chegaram {n} cards. Escolha onde eles vão ficar.').replace('{n}',p.itens.length)),'ok');
+  if(novas){_ogIniciar(p);_og.novas=novas}else _og=null;
   const ov=_txOverlay();
-  ov.innerHTML=`<div class="tx-modal"><button class="tx-close" onclick="closeTxOverlay()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
-    <div class="tx-title"><span class="svgi">${ICO.receber}</span> ${t('Pasta recebida')}</div>
+  ov.innerHTML=`<div class="tx-modal og-modal"><button class="tx-close" onclick="closeTxOverlay()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    <div class="tx-title"><span class="svgi">${ICO.receber}</span> ${pasta?t('Pasta recebida'):t('Cards recebidos')}</div>
     ${falaConf}
-    <div class="tx-sub"><strong>${escHtml(p.nome||t('Pasta'))}</strong> · ${p.itens.length} ${t(p.itens.length===1?'card':'cards')}${p.total>1?' · '+t('{r} de {t} envelopes').replace('{r}',p.prontas).replace('{t}',p.total):''}</div>
+    <div class="og-rx">${pasta?ICO.folder:ICO.layers}<b>${escHtml(p.nome||t('Pasta'))}</b><span>· ${p.itens.length} ${t(p.itens.length===1?'card':'cards')}${p.total>1?' · '+t('{r} de {t} envelopes').replace('{r}',p.prontas).replace('{t}',p.total):''}</span></div>
     ${p.falhas?`<div class="tx-warn">⚠️ ${(p.falhas===1?t('1 envelope não abriu (senha diferente ou link cortado) e ficou de fora.'):t('{n} envelopes não abriram (senha diferente ou link cortado) e ficaram de fora.').replace('{n}',p.falhas))}<br><br>${_txpDicaCortado()}</div>`:''}
     ${p.prontas<p.total?`<div class="tx-warn">${t('Ainda faltam envelopes. Você pode adicionar estes cards agora e receber o resto depois — o Vox não vai duplicar o que já entrou.')}</div>`:''}
     <div class="tx-preview">${p.itens.slice(0,6).map(i=>'• '+escHtml((i.sessionName||i.text||'').slice(0,70))).join('\n')}${p.itens.length>6?'\n'+t('…e mais {n}').replace('{n}',p.itens.length-6):''}</div>
-    <div class="tx-row"><button class="tx-btn primary" onclick="txpAceitar()"${novas?'':' disabled'}>✓ ${t('Adicionar à minha lista')}</button><button class="tx-btn ghost" onclick="${novas?'closeTxOverlay()':'txpCancelarRecebimento(\''+_txpRx.fid+'\')'}">${novas?t('Cancelar'):t('Fechar')}</button></div></div>`;
+    ${novas?'<div class="og-box" id="ogBox"></div>':`<div class="tx-row"><button class="tx-btn ghost" onclick="txpCancelarRecebimento('${escJs(_txpRx.fid||'')}')">${t('Fechar')}</button></div>`}</div>`;
   ov.classList.add('on');
+  if(novas)_ogPintar();
 }
+// Guarda no lugar que a tela está mostrando (o palpite, se ninguém trocou).
+// Os testes antigos chamam direto: sem tela nenhuma, vale o palpite.
 function txpAceitar(){
   const p=_txpRx&&_txpRx.pronto;if(!p)return;
-  // Reaproveita o restaurador do backup: ele já mescla pastas sem duplicar id,
-  // devolve cada card na pasta certa e ignora card repetido (data + começo do
-  // texto). Receber pasta e restaurar backup são o mesmo problema.
-  _restoreProject({app:'vox',version:1,history:p.itens,folders:p.recs});
-  // Só limpa as viagens que já foram aproveitadas; o resto continua esperando.
-  try{
-    const store=JSON.parse(localStorage.getItem('vox_txrx_pasta')||'{}');
-    const ent=store[_txpRx.fid];
-    if(ent){
-      _txpProntas(ent).forEach(r=>delete ent.rem[r]);
-      if(!Object.keys(ent.rem).length)delete store[_txpRx.fid];
-      localStorage.setItem('vox_txrx_pasta',JSON.stringify(store));
-    }
-  }catch(e){}
-  closeTxOverlay();_txpRx=null;
+  if(!_og||_og.p!==p)_ogIniciar(p);
+  return ogGuardar();
 }
 // ── Recebimento da pasta por ARQUIVO ───────────────────────────────────────
 // Mesma casca do backup de chaves ({app,v,enc,data}) e mesmo destino: a tela de
@@ -52280,15 +52295,8 @@ async function txpArquivoDestrancar(){
     const itens=proj.history.filter(i=>i&&typeof i.text==='string').map(_txpLimparItem);
     if(!itens.length)throw new Error('vazio');
     _txpRx.pronto={nome:(recs.find(f=>!f.parentId)||{}).name||t('Pasta'),recs,itens,falhas:0,total:1,prontas:1};
-    const p=_txpRx.pronto;
-    const ov=_txOverlay();
-    ov.innerHTML=`<div class="tx-modal"><button class="tx-close" onclick="closeTxOverlay()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
-      <div class="tx-title"><span class="svgi">${ICO.receber}</span> ${t('Pasta recebida')}</div>
-      <div class="tx-sub"><strong>${escHtml(p.nome)}</strong> · ${p.itens.length} ${t(p.itens.length===1?'card':'cards')}</div>
-      <div class="tx-preview">${p.itens.slice(0,6).map(i=>'• '+escHtml(String(i.sessionName||i.text||'').slice(0,70))).join('\n')}${p.itens.length>6?'\n'+t('…e mais {n}').replace('{n}',p.itens.length-6):''}</div>
-      <div class="tx-row"><button class="tx-btn primary" onclick="txpAceitar()">✓ ${t('Adicionar à minha lista')}</button><button class="tx-btn ghost" onclick="closeTxOverlay()">${t('Cancelar')}</button></div></div>`;
-    ov.classList.add('on');
-  }catch(e){_txpFalhou(t('Senha incorreta ou arquivo corrompido.'))}
+  }catch(e){_txpFalhou(t('Senha incorreta ou arquivo corrompido.'));return}
+  _txpTelaPronto();
 }
 // ── LENTES (transformações de IA) ──
 // Cada lente tem: persona (sys), temperatura própria, e opcionalmente pass1
