@@ -12975,7 +12975,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.08.6';
+const VOX_VERSION='2026.12.11.1';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -16439,6 +16439,7 @@ let I18N_EN={
 "Voltou ao padrão. A foto de hoje continua na página.":"Back to default. Today's photo stays on the page.",
 "Colar uma foto na página de hoje":"Stick a photo on today's page",
 "A sua foto na capa":"Your photo on the cover",
+"🔗 {n} links lidos de uma vez":"🔗 {n} links read at once",
 // [EQUIPE C] traduções novas entram ACIMA desta linha
 "Temas":"Themes",
 "Tema {n}":"Theme {n}",
@@ -36337,7 +36338,7 @@ function abrirReceberTransferencia(){
     <div class="tx-title"><span class="svgi">${ICO.receber}</span> ${t('Receber de outro aparelho')}</div>
     <div class="tx-sub">${t('Já gerou o QR, o link ou o arquivo em outro aparelho? Cole aqui, aponte a câmera, ou abra o arquivo.')}</div>
     <label class="tx-lock-row" style="margin:0 0 6px;cursor:default" for="txpRxColar">${t('Cole o link da transferência')}</label>
-    <input type="text" class="tx-pass-input" id="txpRxColar" autocomplete="off" placeholder="https://…#vox=…" onkeydown="if(event.key==='Enter')txpReceberColado()">
+    <input type="text" class="tx-pass-input" id="txpRxColar" autocomplete="off" placeholder="https://…#vox=…" onpaste="_txpRxAoColar(event)" onkeydown="if(event.key==='Enter')txpReceberColado()">
     <div class="tx-row">
       <button class="tx-btn primary" onclick="txpReceberColado()">${t('Receber')}</button>
     </div>
@@ -36355,13 +36356,48 @@ function _txpRxExtrairHash(texto){
   if(frag.startsWith('#'+TX_PREFIX)||frag.startsWith('#'+TXK_PREFIX))return frag;
   return '';
 }
-function txpReceberColado(){
+// Acha TODOS os links do Vox num texto colado. O "Copiar os N links de uma
+// vez" do envio gera um bloco com vários (um por linha); antes daqui só o
+// primeiro era lido e, pior, o campo de uma linha só juntava as linhas e o
+// link virava lixo ("link inválido"). Corta cada link no primeiro espaço ou
+// quebra de linha — o conteúdo do link nunca tem espaço.
+function _txpRxExtrairTodos(texto){
+  const s=String(texto||'');
+  const out=[];const re=/#(voxk?=)[^\s]+/g;let m;
+  while((m=re.exec(s)))out.push(m[0]);
+  if(!out.length){const um=_txpRxExtrairHash(s);if(um)out.push(um)}
+  return out;
+}
+function _txpRxProcessarColado(val){
+  const frags=_txpRxExtrairTodos(val);
+  let ok=0;
+  for(const f of frags){if(handleTransferHash(f)||handleKeysTransferHash(f))ok++}
+  if(!ok){toast(t('❌ Este link não é de uma transferência do Vox'),true);return false}
+  if(ok>1)toast(t('🔗 {n} links lidos de uma vez').replace('{n}',ok));
+  return true;
+}
+// Colar no campo: lê o texto CRU da área de transferência (com as quebras de
+// linha), em vez de deixar o campo de uma linha só grudar tudo.
+function _txpRxAoColar(ev){
+  const txt=(ev.clipboardData||window.clipboardData)?.getData('text')||'';
+  if(!/#voxk?=/.test(txt))return;
+  ev.preventDefault();
+  _txpRxProcessarColado(txt);
+}
+// Botão "Colar" com o campo vazio: busca direto da área de transferência —
+// o nome do botão promete isso, e o Rafa tocou nele esperando isso.
+async function _txpRxLerAreaTransf(){
+  try{
+    const txt=await navigator.clipboard.readText();
+    if(txt&&/#voxk?=/.test(txt)){_txpRxProcessarColado(txt);return true}
+  }catch(e){}
+  return false;
+}
+async function txpReceberColado(){
   const inp=document.getElementById('txpRxColar');
   const val=(inp?.value||'').trim();
-  if(!val){toast(t('ℹ️ Cole o link antes de continuar'),true);return}
-  const frag=_txpRxExtrairHash(val);
-  if(frag&&(handleTransferHash(frag)||handleKeysTransferHash(frag)))return;
-  toast(t('❌ Este link não é de uma transferência do Vox'),true);
+  if(!val){if(!(await _txpRxLerAreaTransf()))toast(t('ℹ️ Cole o link antes de continuar'),true);return}
+  _txpRxProcessarColado(val);
 }
 // Campo de colar reaproveitado nas telas de "faltam partes" (card, pasta e
 // chaves) — sem ele, colar a 2a viagem obrigava sair da tela, voltar no
@@ -36370,16 +36406,14 @@ function txpReceberColado(){
 // não queria".
 function _txpColarHtml(){
   return `<div class="tx-sub" style="margin-top:10px;margin-bottom:0">${t('Ou cole aqui a próxima parte:')}</div>
-    <input type="text" class="tx-pass-input" id="txpColarParte" autocomplete="off" placeholder="https://…#vox=…" onkeydown="if(event.key==='Enter')txpColarParte()">
+    <input type="text" class="tx-pass-input" id="txpColarParte" autocomplete="off" placeholder="https://…#vox=…" onpaste="_txpRxAoColar(event)" onkeydown="if(event.key==='Enter')txpColarParte()">
     <div class="tx-row"><button class="tx-btn ghost" onclick="txpColarParte()">${t('Colar')}</button></div>`;
 }
-function txpColarParte(){
+async function txpColarParte(){
   const inp=document.getElementById('txpColarParte');
   const val=(inp?.value||'').trim();
-  if(!val){toast(t('ℹ️ Cole o link antes de continuar'),true);return}
-  const frag=_txpRxExtrairHash(val);
-  if(frag&&(handleTransferHash(frag)||handleKeysTransferHash(frag)))return;
-  toast(t('❌ Este link não é de uma transferência do Vox'),true);
+  if(!val){if(!(await _txpRxLerAreaTransf()))toast(t('ℹ️ Cole o link antes de continuar'),true);return}
+  _txpRxProcessarColado(val);
 }
 function _txpRxCameraPrompt(){
   const ov=_txOverlay();
@@ -50969,7 +51003,12 @@ async function txpMontar(){
     // de montar o plano de QR inteiro só pra descobrir que são 125.
     const porLink=await _txpPlano('link');
     const totalB64=porLink.reduce((a,r)=>a+r.b64.length,0);
-    if(s.destino==='auto')s.destino=Math.ceil(totalB64/TXP_QR_MAX)<=TXP_QR_SUGERIDO?'qr':'link';
+    // Achado pelo Rafa em 11/12/2026: uma pasta pequena que cabia inteira num
+    // link era picotada em 8 QRs (a regra antiga só olhava "até 8 QRs = QR").
+    // Ele copiou o link da viagem 1, abriu no micro, chegou "1 de 8" e a tela
+    // pareceu travada — faltavam 7 idas e voltas ao celular. Se cabe num link
+    // só, vai num link só: uma ida, uma chegada, nenhum número na tela.
+    if(s.destino==='auto')s.destino=porLink.length===1?'link':(Math.ceil(totalB64/TXP_QR_MAX)<=TXP_QR_SUGERIDO?'qr':'link');
     if(s.destino!=='link')await _txpPlano(s.destino);
     s.fase='enviar';
     if(!s.atual||s.atual>=_txpViagens().length)s.atual=_txpPrimeiraPendente();
@@ -51076,7 +51115,7 @@ function _txpRenderEnviar(){
     <div class="txp-alt">
       <div class="txp-alt-t">${t('Prefere de outro jeito?')}</div>
       <button class="txp-alt-b" onclick="txpArquivo()"><span class="svgi">${ICO.file}</span> ${t('Mandar como arquivo')} <span>${t('~{n} KB, de uma vez só').replace('{n}',kb)}</span></button>
-      <button class="txp-alt-b" onclick="txpCopiarTodos()"><span class="svgi">${ICO.copy}</span> ${t('Copiar os {n} links de uma vez')}.replace('{n}',n)} <span>${t('cola tudo numa mensagem só')}</span></button>
+      <button class="txp-alt-b" onclick="txpCopiarTodos()"><span class="svgi">${ICO.copy}</span> ${t('Copiar os {n} links de uma vez').replace('{n}',n)} <span>${t('cola tudo numa mensagem só')}</span></button>
     </div>
     <div class="txp-nota">${t('Por SMS não dá: cabem 160 caracteres por mensagem (70 com acento) e o link chegaria picotado.')}</div></div>`;
   ov.classList.add('on');
