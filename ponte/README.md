@@ -132,6 +132,7 @@ Depois, o endereço publicado (`https://vox-ponte.<conta>.workers.dev`) entra em
 - `POST /v1/landing/evento` `{tipo:"visita",origem}` ou `{tipo:"clique",alvo:"gratis"|"assinar"}` → medição da landing (só aceita a origem voxcharmai.com).
 - `POST /v1/uso/eventos` `{id, eventos:[{e, dia}]}` (até 50 por pedido, 400 por código por dia) → medição opcional do app.
 - `POST /v1/uso/apagar` `{id}` → apaga tudo deste código (a pessoa desligou a medição).
+- `POST /v1/sinal` → apresentação pelo Wi-Fi (passar pasta entre aparelhos, 11/12/2026). Só os endereços pra um aparelho achar o outro, nunca o conteúdo, que vai direto entre os dois (WebRTC). `{acao:"abrir"}` → `{sala, chave}` (quem recebe); `{acao:"oferta", sala, sdp}` → `{chave}` (quem manda); `{acao:"ler", sala, chave}` → `{oferta}` pro dono ou `{resposta}` pra quem mandou (lida a resposta, a sala some); `{acao:"resposta", sala, chave, sdp}` (só o dono); `{acao:"fechar", sala, chave}`. A sala vale 10 minutos. Recusa: `sala` (404, código que não existe ou venceu), `ocupada` (409), `chave` (403), `limite_ip` (429: 300 salas ou 40 erros por endereço por dia). Tabelas `sinais` e `sinais_ips`, criadas sozinhas.
 - `GET /painel` → painel (com senha).
 
 Só aceita pedidos com `Origin` do app (`ORIGENS` no `wrangler.toml`) ou de

@@ -91,6 +91,7 @@ export default {
         if (url.pathname === '/v1/cortesia/lente') return await lente(request, env, origem);
         if (url.pathname === '/v1/uso/eventos') return await usoEventos(request, env, origem);
         if (url.pathname === '/v1/uso/apagar') return await usoApagar(request, env, origem);
+        if (url.pathname === '/v1/sinal') return await sinal(request, env, origem);
         // (A licença do Freemius NÃO passa por aqui: o app fala direto com a API deles.)
         return json({ ok: false, motivo: 'pedido_invalido' }, 404, origem);
       }
@@ -449,6 +450,125 @@ async function usoApagar(request, env, origem) {
     env.DB.prepare('DELETE FROM uso_marcos WHERE id = ?').bind(id),
   ]);
   return json({ ok: true }, 200, origem);
+}
+
+// ── Apresentação pelo Wi-Fi (11/12/2026) ───────────────────────────────────
+//
+// Passar uma pasta de um aparelho pro outro direto pelo Wi-Fi (WebRTC). Um
+// site não consegue procurar sozinho outro aparelho na rede, então os dois são
+// apresentados uma vez por aqui: o que RECEBE abre uma "sala" e mostra o
+// código num QR; o que MANDA deixa o convite dele (a "oferta"); quem recebe
+// devolve a "resposta". Oferta e resposta são só os endereços pra um achar o
+// outro e a impressão digital da conexão cifrada — NUNCA o conteúdo da pasta,
+// que vai direto de um aparelho pro outro, cifrado, sem passar por aqui.
+// A sala some quando quem mandou lê a resposta, quando quem recebe fecha a
+// tela, ou em 10 minutos — o que vier primeiro. Nada disso vai pra log.
+//
+// Quem pode o quê: só quem abriu a sala lê a oferta e escreve a resposta
+// (chave do dono); só quem deixou a oferta lê a resposta (chave de quem manda).
+// Assim, mesmo que alguém adivinhe um código, não lê nem responde no lugar de
+// ninguém. E errar código demais no mesmo dia fecha a porta pra aquele endereço.
+const SINAL_VIDA_MS = 10 * 60 * 1000;
+const SINAL_MAX_SDP = 16000;
+const SINAL_LETRAS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sem I, L, O, 0 e 1: não confunde ao digitar
+const RE_SALA = /^[A-HJKMNP-Z2-9]{6}$/;
+const RE_CHAVE = /^[A-Za-z0-9]{24}$/;
+const SINAL_ABRIR_IP_DIA = 300;
+const SINAL_ERROS_IP_DIA = 40;
+let _tabelasSinalOk = false;
+async function garantirTabelasSinal(env) {
+  if (_tabelasSinalOk) return;
+  await env.DB.batch([
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS sinais (sala TEXT PRIMARY KEY, criado INTEGER NOT NULL, dono TEXT NOT NULL,
+      manda TEXT, oferta TEXT, resposta TEXT)`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS sinais_ips (dia TEXT NOT NULL, hash TEXT NOT NULL, abertas INTEGER NOT NULL DEFAULT 0,
+      erros INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (dia, hash))`),
+  ]);
+  _tabelasSinalOk = true;
+}
+function sortear(letras, n) {
+  const b = crypto.getRandomValues(new Uint8Array(n));
+  return [...b].map((x) => letras[x % letras.length]).join('');
+}
+const CHAVE_LETRAS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+
+async function sinal(request, env, origem) {
+  const corpo = await request.json().catch(() => null);
+  const acao = String(corpo?.acao || '');
+  const sala = String(corpo?.sala || '').toUpperCase();
+  const chave = String(corpo?.chave || '');
+  await garantirTabelasSinal(env);
+  const agora = Date.now();
+  const dia = hoje();
+  const ip = request.headers.get('CF-Connecting-IP') || 'sem-ip';
+  const hashIp = await sha256hex(`${ip}|${dia}|${env.SAL_IP || 'vox'}|sinal`);
+  const contarIp = (campo) => env.DB.prepare(`INSERT INTO sinais_ips (dia, hash, ${campo}) VALUES (?, ?, 1)
+    ON CONFLICT(dia, hash) DO UPDATE SET ${campo} = ${campo} + 1`).bind(dia, hashIp).run();
+  const ipRow = await env.DB.prepare('SELECT abertas, erros FROM sinais_ips WHERE dia = ? AND hash = ?').bind(dia, hashIp).first();
+  if ((ipRow?.erros || 0) >= SINAL_ERROS_IP_DIA) return json({ ok: false, motivo: 'limite_ip' }, 429, origem);
+  const viva = agora - SINAL_VIDA_MS;
+
+  if (acao === 'abrir') {
+    if ((ipRow?.abertas || 0) >= SINAL_ABRIR_IP_DIA) return json({ ok: false, motivo: 'limite_ip' }, 429, origem);
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM sinais WHERE criado < ?').bind(viva),
+      env.DB.prepare('DELETE FROM sinais_ips WHERE dia < ?').bind(diaMenos(dia, 2)),
+    ]);
+    const dono = sortear(CHAVE_LETRAS, 24);
+    for (let i = 0; i < 5; i++) {
+      const nova = sortear(SINAL_LETRAS, 6);
+      const r = await env.DB.prepare('INSERT OR IGNORE INTO sinais (sala, criado, dono) VALUES (?, ?, ?)')
+        .bind(nova, agora, await sha256hex(dono)).run();
+      if (r.meta?.changes) {
+        await contarIp('abertas');
+        return json({ ok: true, sala: nova, chave: dono, vida: SINAL_VIDA_MS }, 200, origem);
+      }
+    }
+    return json({ ok: false, motivo: 'falha' }, 503, origem);
+  }
+
+  if (!RE_SALA.test(sala)) return json({ ok: false, motivo: 'pedido_invalido' }, 400, origem);
+  const row = await env.DB.prepare('SELECT criado, dono, manda, oferta, resposta FROM sinais WHERE sala = ? AND criado >= ?').bind(sala, viva).first();
+
+  if (acao === 'oferta') {
+    const sdp = String(corpo?.sdp || '');
+    if (!sdp || sdp.length > SINAL_MAX_SDP) return json({ ok: false, motivo: 'pedido_invalido' }, 400, origem);
+    if (!row) { await contarIp('erros'); return json({ ok: false, motivo: 'sala' }, 404, origem); }
+    if (row.oferta) return json({ ok: false, motivo: 'ocupada' }, 409, origem);
+    const manda = sortear(CHAVE_LETRAS, 24);
+    const r = await env.DB.prepare('UPDATE sinais SET oferta = ?, manda = ? WHERE sala = ? AND oferta IS NULL')
+      .bind(sdp, await sha256hex(manda), sala).run();
+    if (!r.meta?.changes) return json({ ok: false, motivo: 'ocupada' }, 409, origem);
+    return json({ ok: true, chave: manda }, 200, origem);
+  }
+
+  if (!RE_CHAVE.test(chave)) return json({ ok: false, motivo: 'pedido_invalido' }, 400, origem);
+  if (!row) return json({ ok: false, motivo: 'sala' }, 404, origem);
+  const hChave = await sha256hex(chave);
+  const ehDono = hChave === row.dono;
+  const ehManda = !!row.manda && hChave === row.manda;
+  if (!ehDono && !ehManda) { await contarIp('erros'); return json({ ok: false, motivo: 'chave' }, 403, origem); }
+
+  if (acao === 'ler') {
+    if (ehDono) return json({ ok: true, oferta: row.oferta || null, resposta_enviada: !!row.resposta }, 200, origem);
+    if (row.resposta) {
+      // Quem mandou já tem tudo o que precisa: a sala não serve mais pra nada.
+      await env.DB.prepare('DELETE FROM sinais WHERE sala = ?').bind(sala).run();
+      return json({ ok: true, resposta: row.resposta }, 200, origem);
+    }
+    return json({ ok: true, resposta: null }, 200, origem);
+  }
+  if (acao === 'resposta') {
+    const sdp = String(corpo?.sdp || '');
+    if (!ehDono || !row.oferta || !sdp || sdp.length > SINAL_MAX_SDP) return json({ ok: false, motivo: 'pedido_invalido' }, 400, origem);
+    await env.DB.prepare('UPDATE sinais SET resposta = ? WHERE sala = ?').bind(sdp, sala).run();
+    return json({ ok: true }, 200, origem);
+  }
+  if (acao === 'fechar') {
+    if (ehDono) await env.DB.prepare('DELETE FROM sinais WHERE sala = ?').bind(sala).run();
+    return json({ ok: true }, 200, origem);
+  }
+  return json({ ok: false, motivo: 'pedido_invalido' }, 400, origem);
 }
 
 // O que o painel mostra da medição.
