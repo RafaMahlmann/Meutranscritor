@@ -9064,6 +9064,13 @@ body.larg-puxando,body.larg-puxando *{cursor:ew-resize!important;user-select:non
 @keyframes txwVai{0%{transform:translateX(-30px);opacity:0}25%,75%{opacity:1}100%{transform:translateX(30px);opacity:0}}
 .txw-volta{animation:txwVolta .32s cubic-bezier(.22,1,.36,1) both}
 @keyframes txwVolta{from{transform:translateX(36px);opacity:0}to{transform:none;opacity:1}}
+/* Pasta que ficou pela metade: aviso pequeno, não toma a caixa de correio. */
+.txc-pendente{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:0 0 10px;padding:8px 12px;border:1px dashed var(--border2,var(--border));border-radius:12px;font-size:12.5px;line-height:1.45;color:var(--text2)}
+.txc-pendente>.svgi{width:16px;height:16px;flex:none;color:var(--text3)}
+.txc-pendente-t{flex:1 1 170px}
+.txc-pendente-b{display:flex;gap:14px;margin-left:auto}
+.txc-pendente-b button{background:none;border:none;padding:4px 0;font:700 12px var(--font);color:var(--accent);cursor:pointer}
+.txc-pendente-b button.fora{color:var(--text3)}
 .txw-motivos{margin:6px 0 4px;padding-left:18px}
 .txw-motivos li{margin:3px 0}
 @media(prefers-reduced-motion:reduce){.txw-qr-vazio,.txw-voo-env,.txw-voo.indo .txw-voo-env,.txw-volta{animation:none}}
@@ -13070,7 +13077,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.11.4';
+const VOX_VERSION='2026.12.11.5';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -16666,6 +16673,14 @@ let I18N_EN={
 "Sem problema: no outro aparelho, toque em Mandar pelo link.":"No problem: on the other device, tap Send as a link.",
 "Este QR se lê de dentro do Vox":"This QR is scanned from inside Vox",
 "Transferir (Wi-Fi / link)":"Transfer (Wi-Fi / link)",
+"Ficou uma transferência pela metade aqui: parte {i} de {n}.":"A transfer was left halfway here: part {i} of {n}.",
+"Chegou uma pasta que você ainda não adicionou.":"A folder arrived that you haven't added yet.",
+"Ficou uma pasta pela metade aqui: {r} de {n} envelopes.":"A folder was left halfway here: {r} of {n} envelopes.",
+"Ver a pasta":"See the folder",
+"Continuar essa":"Continue that one",
+"Jogar fora":"Throw away",
+"Envelopes jogados fora. Nenhum card foi criado.":"Envelopes thrown away. No cards were created.",
+"Jogar fora estes envelopes":"Throw away these envelopes",
 "Ele junta dois aparelhos pelo Wi-Fi. No aparelho que vai mandar, abra o ⋯ da pasta, toque em Transferir, escolha pra onde vai e toque em Ler o QR. O código é {c}, e já fica preenchido.":"It connects two devices over Wi-Fi. On the device that will send, open the folder's ⋯, tap Transfer, choose where it's going and tap Scan the QR. The code is {c}, and it's already filled in.",
 // [EQUIPE C] traduções novas entram ACIMA desta linha
 "Temas":"Themes",
@@ -36559,10 +36574,12 @@ function abrirReceberTransferencia(){
   _txpRxCameraStop();
   _txpRxViaCamera=false;
   // "Terminar depois" não tinha depois: as partes ficavam guardadas e a pessoa
-  // nunca mais era avisada de que existiam. Se há transferência pela metade,
-  // a tela dela vem primeiro — com o campo de colar ali, que é o que falta.
-  if(_txVoltarProProgresso())return;
-  if(_txpRetomarGuardado())return;
+  // nunca mais era avisada de que existiam. Antes, a transferência pela metade
+  // tomava a tela inteira — e escondia o QR do Wi-Fi: o Rafa (11/12) abriu o
+  // Receber pra testar o Wi-Fi e caiu num "1 de 8" da manhã, sem saída. Agora
+  // ela vira um aviso pequeno DENTRO da caixa de correio, com "Continuar essa"
+  // e "Jogar fora", e a caixa segue pronta pra uma pasta nova.
+  const pend=_txcPendente();
   const ov=_txOverlay();
   ov.innerHTML=`<div class="tx-modal" data-txc-caixa><button class="tx-close" onclick="closeTxOverlay()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     <div class="tx-title"><span class="svgi">${ICO.receber}</span> ${t('Receber de outro aparelho')}</div>
@@ -36570,6 +36587,7 @@ function abrirReceberTransferencia(){
     ${_txwTem()
       ?_txcCarteiro(t('Pode mandar. No outro aparelho, toque em Transferir na pasta e leia este QR. Se vier por link, toque nele ou cole aqui (Ctrl+V).'))
       :_txcCarteiro(t('Pode mandar. Toque no link quando ele chegar, ou cole aqui (Ctrl+V).'))}
+    ${pend?_txcPendenteHtml(pend):''}
     ${_txwTem()
       ?_txcMeMostra([t('No celular, abra o ⋯ da pasta e toque em Transferir.'),t('Escolha pra onde vai e toque em Ler o QR.'),t('Aponte pra este QR. A pasta chega sozinha, pelo Wi-Fi.')])
       :_txcMeMostra([t('No celular, abra o ⋯ da pasta e toque em Transferir.'),t('Cole o link numa conversa sua no WhatsApp ou num e-mail.'),t('Aqui, toque no link ou cole ele nesta tela.')])}
@@ -51943,6 +51961,57 @@ function _txpRetomarGuardado(){
   _txpTelaRecepcao(true);
   return true;
 }
+// O que ficou nesta caixa de correio: uma pasta pela metade, uma pasta que
+// chegou e não foi adicionada, ou um card único pela metade. Só a mais recente.
+function _txcPendente(){
+  let store={};
+  try{store=JSON.parse(localStorage.getItem('vox_txrx_pasta')||'{}')}catch(e){}
+  const fids=Object.keys(store).filter(k=>store[k]&&store[k].rem&&Object.keys(store[k].rem).length);
+  if(fids.length){
+    const fid=fids.sort((a,b)=>(store[b].ts||0)-(store[a].ts||0))[0];
+    return {tipo:'pasta',fid,ent:store[fid],r:_txpProntas(store[fid]).length,n:store[fid].nr||0};
+  }
+  let um={};
+  try{um=JSON.parse(localStorage.getItem('vox_txrx')||'{}')}catch(e){}
+  const sid=Object.keys(um).sort((a,b)=>(um[b].ts||0)-(um[a].ts||0))[0];
+  const e=sid&&um[sid];
+  const tem=e?Object.keys(e.parts||{}).length:0;
+  if(e&&e.n&&tem>=1&&tem<e.n)return {tipo:'card',r:tem,n:e.n};
+  return null;
+}
+function _txcPendenteHtml(p){
+  const completa=p.tipo==='pasta'&&p.n>0&&p.r>=p.n;
+  const txt=p.tipo==='card'
+    ?t('Ficou uma transferência pela metade aqui: parte {i} de {n}.').replace('{i}',p.r).replace('{n}',p.n)
+    :completa?t('Chegou uma pasta que você ainda não adicionou.')
+    :t('Ficou uma pasta pela metade aqui: {r} de {n} envelopes.').replace('{r}',p.r).replace('{n}',p.n);
+  return `<div class="txc-pendente" id="txcPendente"><span class="svgi">${ICO.mail}</span><span class="txc-pendente-t">${txt}</span><span class="txc-pendente-b"><button onclick="txcPendenteContinuar()">${completa?t('Ver a pasta'):t('Continuar essa')}</button><button class="fora" onclick="txcPendenteJogarFora()">${t('Jogar fora')}</button></span></div>`;
+}
+function txcPendenteContinuar(){
+  const p=_txcPendente();
+  if(!p){document.getElementById('txcPendente')?.remove();return}
+  if(p.tipo==='card'){_txShowProgress(p.r,p.n);return}
+  const mesma=_txpRx&&_txpRx.fid===p.fid;
+  _txpRx={fid:p.fid,ent:(mesma&&_txpRx.ent)||p.ent,guardado:!mesma,vistos:mesma?_txpRx.vistos:null};
+  // Pela metade: a tela dos envelopes. Chegou tudo: direto pra conferir.
+  _txpTelaRecepcao();
+}
+function txcPendenteJogarFora(){
+  const p=_txcPendente();
+  if(p&&p.tipo==='card'){try{localStorage.removeItem('vox_txrx')}catch(e){}}
+  else if(p){
+    let store={};try{store=JSON.parse(localStorage.getItem('vox_txrx_pasta')||'{}')}catch(e){}
+    delete store[p.fid];
+    try{localStorage.setItem('vox_txrx_pasta',JSON.stringify(store))}catch(e){}
+    if(_txpRx&&_txpRx.fid===p.fid)_txpRx=null;
+  }
+  toast(t('Envelopes jogados fora. Nenhum card foi criado.'));
+  // Tinha mais de uma guardada? Mostra a próxima; senão o aviso some.
+  const prox=_txcPendente(),box=document.getElementById('txcPendente');
+  if(!box)return;
+  if(prox){const d=document.createElement('div');d.innerHTML=_txcPendenteHtml(prox);box.replaceWith(d.firstElementChild)}
+  else box.remove();
+}
 // Chegou na OUTRA aba: quem toca no link no computador muitas vezes abre uma
 // aba nova do Vox. As duas abas dividem a mesma gaveta, então esta aqui fica
 // sabendo na hora e se atualiza sozinha.
@@ -52090,8 +52159,9 @@ function _txpTelaRecepcao(semAuto){
     ${faltam?_txpColarHtml():''}
     <div class="tx-row">
       <button class="tx-btn primary" onclick="txpAbrirRecebido()"${prontas.length?'':' disabled'}>${faltam?t('Ver o que já chegou'):t('Conferir e adicionar')}</button>
-      <button class="tx-btn ghost" onclick="${prontas.length?'closeTxOverlay()':'txpCancelarRecebimento(\''+fid+'\')'}">${prontas.length?t('Depois'):t('Cancelar recebimento')}</button>
-    </div></div>`;
+      <button class="tx-btn ghost" onclick="${prontas.length?'closeTxOverlay()':'txpCancelarRecebimento(\''+escJs(fid)+'\')'}">${prontas.length?t('Depois'):t('Cancelar recebimento')}</button>
+    </div>
+    ${prontas.length&&faltam?`<button class="tx-tut-hide" onclick="txpCancelarRecebimento('${escJs(fid)}');toast(t('Envelopes jogados fora. Nenhum card foi criado.'))">${t('Jogar fora estes envelopes')}</button>`:''}</div>`;
   ov.classList.add('on');
 }
 function txpCancelarRecebimento(fid){
@@ -52099,6 +52169,7 @@ function txpCancelarRecebimento(fid){
   try{store=JSON.parse(localStorage.getItem('vox_txrx_pasta')||'{}')}catch(e){}
   if(fid)delete store[fid];
   try{localStorage.setItem('vox_txrx_pasta',JSON.stringify(store))}catch(e){}
+  if(_txpRx&&_txpRx.fid===fid)_txpRx=null; // senão a pasta jogada fora voltava da memória
   closeTxOverlay();
 }
 function txpAbrirRecebido(){
