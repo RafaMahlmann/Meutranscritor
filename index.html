@@ -13157,7 +13157,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.12.1';
+const VOX_VERSION='2026.12.12.2';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -14114,6 +14114,18 @@ let I18N_EN={
 "{n} cards escolhidos":"{n} cards chosen",
 "Juntar num card só":"Merge into one card",
 "Copiar tudo":"Copy all",
+"Perguntar à IA sobre estes…":"Ask AI about these…",
+"Perguntar sobre 1 card":"Ask about 1 card",
+"Perguntar sobre {n} cards":"Ask about {n} cards",
+"Perguntar à IA sobre os cards escolhidos é do Vox Pro: ela lê só esses cards e responde com o que está neles.":"Asking AI about the chosen cards is part of Vox Pro: it reads only those cards and answers with what is in them.",
+"Resuma em poucas linhas":"Summarise in a few lines",
+"Transforme numa lista de tarefas":"Turn into a to-do list",
+"O que se repete entre eles?":"What repeats across them?",
+"Organize por assunto":"Organise by topic",
+"Ou escreva o que quer saber ou fazer com eles":"Or write what you want to know or do with them",
+"A IA lê só estes cards, na ordem dos números, e não completa com nada de fora.":"The AI reads only these cards, in number order, and adds nothing from outside.",
+"ℹ️ Os cards escolhidos estão vazios — não há o que perguntar":"ℹ️ The chosen cards are empty — there is nothing to ask about",
+"Lendo {n} cards…":"Reading {n} cards…",
 "ℹ️ Os cards escolhidos estão vazios — não há o que copiar":"ℹ️ The chosen cards are empty — there is nothing to copy",
 "📋 1 card copiado":"📋 1 card copied",
 "📋 {n} cards copiados, na ordem dos números":"📋 {n} cards copied, in number order",
@@ -34770,7 +34782,7 @@ function _cofreImpedeSaida(){
 //    (_cchatCiteOk, o mesmo do Panorama) — trecho que não confere é descartado.
 // Notas longas: bloco a bloco (map) e unificação (reduce), como nas lentes.
 const PENS_BLOCO=18000,PENS_MAX_NOTA=4000,PENS_MAX_NOTAS=400;
-let _pensModo='revisao',_pensDias=7,_pensResultado='',_pensPergunta='';
+let _pensModo='revisao',_pensDias=7,_pensResultado='',_pensPergunta='',_pensSelIds=[];
 function _pensColeta(dias){
   const limite=dias?Date.now()-dias*864e5:0,sel=[];
   for(const c of document.querySelectorAll('#cardsList .card:not(.proc-card)')){
@@ -34816,7 +34828,8 @@ function openPergunte(){
 }
 function _pensAbrir(){
   document.getElementById('pensarOverlay').classList.add('on');
-  document.getElementById('pensarTitulo').textContent=_pensModo==='revisao'?t('Revisão'):t('Pergunte às suas notas');
+  document.getElementById('pensarTitulo').textContent=_pensModo==='revisao'?t('Revisão'):_pensModo==='selecao'
+    ?(_pensSelIds.length===1?t('Perguntar sobre 1 card'):t('Perguntar sobre {n} cards').replace('{n}',_pensSelIds.length)):t('Pergunte às suas notas');
 }
 function closePensar(){document.getElementById('pensarOverlay').classList.remove('on')}
 function _pensChips(lista,fn){
@@ -34940,12 +34953,80 @@ FONTE: n7 | outro trecho copiado exatamente da nota n7`;
     alvo.innerHTML=`<p style="color:var(--danger);font-size:13px">${escHtml(t('Erro:')+' '+e.message)}</p>`;
   }
 }
+// ── Perguntar à IA sobre os cards escolhidos (12/12/2026, pedido do Rafa) ──
+// Mesma janela do "Pergunte às suas notas", mas o assunto é a SELEÇÃO, não um
+// período: os cards vão na ordem dos números das caixinhas e a IA os chama
+// pelo mesmo número ("card 3"), pra pessoa achar na tela. Aqui a pergunta é
+// livre (resumir, virar lista de tarefas…), então não é o modo de citação
+// conferida do Pergunte — mas a regra de não inventar continua.
+function openPergunteSelecao(ids){
+  if(!_pensPodeUsar(t('Perguntar à IA sobre os cards escolhidos é do Vox Pro: ela lê só esses cards e responde com o que está neles.')))return;
+  _pensSelIds=(ids||[]).filter(i=>document.getElementById(i));
+  if(!_pensSelIds.length)return;
+  _pensModo='selecao';
+  _pensAbrir();_pensSelecaoTela();
+}
+function _pensSelColeta(){
+  return _pensSelIds.map(id=>({id,txt:(document.getElementById(id)?.querySelector('textarea')?.value||'').trim().slice(0,PENS_BLOCO-500),
+    data:_costData(id),nome:_costTitulo(id)})).filter(n=>n.txt);
+}
+function _pensSelecaoTela(){
+  const body=document.getElementById('pensarBody');
+  _pensResultado='';_pensAcoes(false);
+  if(!aiKey()){body.innerHTML=_pensSemChave();return}
+  const atalhos=[t('Resuma em poucas linhas'),t('Transforme numa lista de tarefas'),t('O que se repete entre eles?'),t('Organize por assunto')];
+  body.innerHTML=`<div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">${atalhos.map((a,i)=>`<button class="gbtn" data-pa="${i}">${escHtml(a)}</button>`).join('')}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <input type="text" id="pensPerguntaInput" class="ob-key" style="flex:1;min-width:200px;margin:0" maxlength="400" placeholder="${escHtml(t('Ou escreva o que quer saber ou fazer com eles'))}" onkeydown="if(event.key==='Enter')_pensSelPerguntar()">
+      <button class="gbtn on-accent" onclick="_pensSelPerguntar()">${escHtml(t('Perguntar'))}</button>
+    </div>
+    <p class="ach-empty" style="margin-top:10px">${escHtml(t('A IA lê só estes cards, na ordem dos números, e não completa com nada de fora.'))}</p>
+    <div id="pensResposta"></div>`;
+  body.querySelectorAll('[data-pa]').forEach(b=>b.onclick=()=>{
+    const inp=document.getElementById('pensPerguntaInput');if(inp)inp.value=atalhos[+b.dataset.pa];_pensSelPerguntar();
+  });
+  setTimeout(()=>document.getElementById('pensPerguntaInput')?.focus(),60);
+}
+async function _pensSelPerguntar(){
+  const inp=document.getElementById('pensPerguntaInput'),alvo=document.getElementById('pensResposta');
+  const q=(inp?.value||'').trim();if(!q||!alvo)return;
+  _pensPergunta=q;_pensResultado='';_pensAcoes(false);
+  const key=aiKey();if(!key)return;
+  const notas=_pensSelColeta();
+  if(!notas.length){alvo.innerHTML=`<p class="ach-empty">${escHtml(t('ℹ️ Os cards escolhidos estão vazios — não há o que perguntar'))}</p>`;return}
+  // Numeração = a das caixinhas da seleção (n1 é o card 1 marcado).
+  const regras=`Você trabalha com anotações faladas de UMA pessoa, que ela escolheu e numerou (card 1, card 2…). Faça o pedido dela usando SOMENTE o que está escrito nesses cards, sem completar com conhecimento seu. Quando ajudar, diga de qual card veio (ex.: "card 3"). Se os cards não respondem, diga isso claramente. Frases curtas, sem emoji. ${_promptLang()}`;
+  const blocos=_pensBlocos(notas).map(b=>b.replace(/^--- n(\d+) \(/gm,'--- card $1 ('));
+  try{
+    let res;
+    if(blocos.length===1){
+      alvo.innerHTML=_pensCarregando(t('Lendo {n} cards…').replace('{n}',notas.length));
+      res=await callAI(`${regras}\n\nPedido da pessoa: "${q}"\n\nCards:\n${blocos[0]}`,key,'auto',2000,{temperature:0.3});
+    }else{
+      const parciais=[];
+      for(let i=0;i<blocos.length;i++){
+        alvo.innerHTML=_pensCarregando(t('Lendo {n} cards…').replace('{n}',notas.length)+` (${i+1}/${blocos.length})`);
+        parciais.push((await callAI(`${regras}\n\nPedido da pessoa: "${q}"\n\n[Parte ${i+1} de ${blocos.length} dos cards, em ordem — trabalhe só com esta parte.]\n\nCards:\n${blocos[i]}`,key,'auto',1500,{temperature:0.3})).trim());
+      }
+      alvo.innerHTML=_pensCarregando(t('Juntando as partes…'));
+      res=await callAI(`Abaixo estão ${parciais.length} respostas parciais e sequenciais ao MESMO pedido, cada uma sobre uma parte dos cards. Junte numa resposta final só, sem repetir e sem inventar, mantendo as referências "card N". Sem emoji. ${_promptLang()}\n\nPedido da pessoa: "${q}"\n\n`+parciais.map((p,i)=>`--- Parte ${i+1} ---\n${p}`).join('\n\n'),key,'auto',2000,{temperature:0.3});
+    }
+    _pensResultado=(res||'').trim();
+    alvo.innerHTML=`<div class="summary-content" style="margin-top:12px">${_pensMd(_pensResultado)}</div>`;
+    _pensAcoes(true);
+  }catch(e){
+    if(e&&e.cortesia){alvo.innerHTML=_pensSemChave();return}
+    alvo.innerHTML=`<p style="color:var(--danger);font-size:13px">${escHtml(t('Erro:')+' '+e.message)}</p>`;
+  }
+}
 function _pensAcoes(on){document.getElementById('pensarAcoes').style.display=on?'flex':'none'}
 function _pensCopiar(){if(_pensResultado)navigator.clipboard.writeText(_pensResultado).then(()=>toast(t('Copiado para a área de transferência!')))}
 function _pensSalvar(){
   if(!_pensResultado)return;
   const titulo=_pensModo==='revisao'?t('Revisão — {n} dias').replace('{n}',_pensDias):t('Pergunta: {q}').replace('{q}',_pensPergunta.slice(0,60));
-  addCard(_pensResultado,null,0,'texto',cfg.provider,true,null,null,[_pensModo==='revisao'?'revisao':'pergunta'],titulo,'livre',false);
+  // Resultado de cards escolhidos mora junto deles: na pasta do card nº 1.
+  const pasta=_pensModo==='selecao'?(document.getElementById(_pensSelIds[0])?.dataset.folder||''):undefined;
+  addCard(_pensResultado,null,0,'texto',cfg.provider,true,null,null,[_pensModo==='revisao'?'revisao':'pergunta'],titulo,'livre',false,pasta);
   saveHistory();closePensar();toast(t('Salvo como nota.'));
 }
 
@@ -56211,6 +56292,7 @@ function _selMenu(){
   // Juntar só existe a partir de dois: "juntar 1 card" não quer dizer nada.
   if(n>1)itens.push({ic:ICO.juntar,rot:t('Juntar num card só'),fn:()=>_selJuntar(ids)});
   itens.push({ic:ICO.copy,rot:t('Copiar tudo'),fn:()=>_selCopiar(ids)});
+  itens.push({ic:ICO.brain,rot:t('Perguntar à IA sobre estes…'),fn:()=>openPergunteSelecao(ids)});
   itens.push({ic:ICO.folder,rot:t('Mover para uma pasta…'),fn:()=>_selSeletorDePasta(px,py)});
   itens.push({ic:ICO.palette,rot:t('Etiquetar com uma cor…'),fn:()=>_selSeletorDeCor(px,py)});
   itens.push({ic:_tbIcoLivro(),rot:t('Pôr tag…'),fn:()=>tagBibAbrir(null,null,ids)});
