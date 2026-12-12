@@ -13180,7 +13180,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.12.5';
+const VOX_VERSION='2026.12.12.6';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -65278,18 +65278,36 @@ document.addEventListener('keydown',function(e){
    - mudou a LARGURA (girou o aparelho, janela redimensionada): reenquadra
      como antes;
    - com o dedo na tela, espera soltar: nada mexe na câmera durante o gesto. */
-var _gxRedim=null,_gxLarg=window.innerWidth;
+var _gxRedim=null,_gxLarg=window.innerWidth,_gxBase=null;
 window.addEventListener('resize',function(){
   if(!aberta)return;
   clearTimeout(_gxRedim);
   _gxRedim=setTimeout(function redim(){
     if(!aberta)return;
     if(pts.size||arrastando){_gxRedim=setTimeout(redim,200);return}
+    /* Só a barra do Safari (some/aparece, ~50-90px): refaz só o fundo. O
+       arranjo e a câmera ficam como a pessoa deixou — reenquadrar aqui
+       mudava o dollyBase e o zoom "voltava sozinho" (12/12/2026, 🅽). A
+       comparação usa offsetWidth/offsetHeight (sem a escala da animação de
+       abrir, que fazia o céu parecer 376px num celular de 390). */
+    var gw=galaxia.offsetWidth,gh=galaxia.offsetHeight;
+    if(_gxBase&&Math.abs(gw-_gxBase.w)<4&&Math.abs(gh-_gxBase.h)<150){medirCeu();camSuja=true;acordar();return}
+    _gxBase={w:gw,h:gh};
     var soAltura=window.innerWidth===_gxLarg;_gxLarg=window.innerWidth;
     var offZoom=cam.dolly-dollyBase;
     medirCeu();escalar();_enquadrarConjunto();
-    cam.dolly=soAltura?Math.max(dollyBase-420,Math.min(dollyBase+430,dollyBase+offZoom)):dollyBase;
-    reposicionar();_conferirNaTela();camSuja=true;acordar();
+    /* Pinça que voltava sozinha no iPhone (12/12/2026, 🅽): o _conferirNaTela
+       mede os planetas na tela; medido com a câmera APROXIMADA, achava que
+       não cabiam e encolhia o arranjo, desfazendo o zoom (71px → 19px no
+       teste). Mesmo cuidado do abrirGalaxia: mede com a câmera em repouso e
+       devolve a câmera da pessoa depois. */
+    var camAntes={yaw:cam.yaw,pitch:cam.pitch};
+    reposicionar();
+    cam.yaw=0;cam.pitch=0;var dPessoa=soAltura?Math.max(dollyBase-420,Math.min(dollyBase+430,dollyBase+offZoom)):dollyBase;
+    cam.dolly=dollyBase;aplicarCam();
+    _conferirNaTela();
+    if(soAltura){cam.yaw=camAntes.yaw;cam.pitch=camAntes.pitch}
+    cam.dolly=dPessoa;aplicarCam();camSuja=true;acordar();
   },140);
 });
 function abrirGalaxia(e,opts){
@@ -65337,6 +65355,7 @@ function abrirGalaxia(e,opts){
   cam.yaw=0;cam.pitch=0;cam.dolly=dollyBase;aplicarCam();
   _conferirNaTela();
   _mundosContar();
+  _gxLarg=window.innerWidth;_gxBase={w:galaxia.offsetWidth,h:galaxia.offsetHeight};
   cam.yaw=0;cam.pitch=0;cam.dolly=dollyBase;vel.yaw=0;vel.pitch=0;alvo=null;camSuja=true;
   galaxia.setAttribute('aria-hidden','false');
   galaxia.classList.add('abrindo');
@@ -65460,6 +65479,11 @@ function soltar(e){
   }
 }
 cena.addEventListener('pointerup',soltar);
+/* Safari do iPhone: a pinça que começa no título, na ficha ou nos botões
+   (fora da cena, que já tem touch-action:none) dava zoom na PÁGINA inteira,
+   e esse zoom muda a largura que o Safari informa — o céu reenquadrava do
+   zero. gesturestart/gesturechange só existem no Safari. */
+['gesturestart','gesturechange'].forEach(function(n){galaxia.addEventListener(n,function(e){if(aberta)e.preventDefault();},{passive:false});});
 cena.addEventListener('pointercancel',soltar);
 cena.addEventListener('lostpointercapture',function(e){if(pts.has(e.pointerId))soltar(e);});
 cena.addEventListener('wheel',function(e){
