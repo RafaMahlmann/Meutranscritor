@@ -13277,7 +13277,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.12.13';
+const VOX_VERSION='2026.12.12.14';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -65975,5 +65975,162 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)_checkUpda
 
 
 
+<style>
+/* ── ESPELHO (plano espelho, T0): tudo que é do Espelho leva .esp-so e só
+   aparece com a chave ligada (html.esp-on). Chave desligada = app igual. ── */
+html:not(.esp-on) .esp-so{display:none!important}
+</style>
+<script>
+/* ── ESPELHO · T0: chave liga/desliga + motor de mentira ─────────────────────
+   Plano: vox-docs-privados/PLANO_DIRETOR/espelho/plano.md ("O contrato").
+   - A chave vale para o APARELHO (VOX_LS cru, não muda de mundo):
+     ?espelho=1 liga e grava, ?espelho=0 desliga e apaga. Começa desligada.
+   - window.VoxEsp segue o contrato. Cada método usa o _espReal (a Frente
+     Motor pendura as funções de verdade lá, com o mesmo nome do contrato);
+     o que ainda não existir cai no _espFalso, com dados de exemplo.
+   - ?espelho=falso liga a chave e força o motor de mentira nesta aba.
+   - Eventos: window 'vox-esp', CustomEvent com {detail:{tipo,...}}.
+   Nada aqui toca em cards, mundos ou na transferência de hoje. */
+(function(){
+  var CHAVE='vox_esp_chave', FORCA='vox_esp_falso';
+  function _ls(){return (typeof VOX_LS!=='undefined'&&VOX_LS)||{get:function(k){try{return localStorage.getItem(k)}catch(e){return null}},set:function(k,v){try{localStorage.setItem(k,v)}catch(e){}},rem:function(k){try{localStorage.removeItem(k)}catch(e){}}}}
+  function _espLigado(){try{return _ls().get(CHAVE)==='1'}catch(e){return false}}
+  function _espLigar(on){
+    try{if(on)_ls().set(CHAVE,'1');else{_ls().rem(CHAVE);try{sessionStorage.removeItem(FORCA)}catch(_){}}}catch(e){}
+    document.documentElement.classList.toggle('esp-on',!!on);
+    return !!on;
+  }
+  function _espForcaFalso(){try{return sessionStorage.getItem(FORCA)==='1'}catch(e){return false}}
+  /* lê o ?espelho= uma vez e tira da barra de endereço (não fica no histórico
+     nem vai junto se a pessoa copiar o link) */
+  (function(){
+    try{
+      var u=new URL(location.href), v=u.searchParams.get('espelho');
+      if(v===null)return;
+      if(v==='0'||v==='nao'||v==='off')_espLigar(false);
+      else{_espLigar(true);if(v==='falso'){try{sessionStorage.setItem(FORCA,'1')}catch(_){}}}
+      u.searchParams.delete('espelho');
+      history.replaceState(history.state,'',u.pathname+(u.search||'')+u.hash);
+    }catch(e){}
+  })();
+  document.documentElement.classList.toggle('esp-on',_espLigado());
+
+  function _espEmitir(detail){try{window.dispatchEvent(new CustomEvent('vox-esp',{detail:detail}))}catch(e){}}
+  function _espId(p){return (p||'esp')+'_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+  function _espCopia(o){return JSON.parse(JSON.stringify(o))}
+
+  /* ── motor de mentira ── */
+  var F={
+    ritmo:280, /* ms entre passos do clone simulado (os testes baixam) */
+    familia:[
+      {id:'esp_mac',nome:'Mac do escritório',tipo:'computador',papel:'base',jeito:'tudo',vistoEm:Date.now()},
+      {id:'esp_iphone',nome:'iPhone',tipo:'celular',papel:'membro',jeito:'mini',vistoEm:Date.now()-36e5},
+      {id:'esp_ipad',nome:'iPad da sala',tipo:'tablet',papel:'membro',jeito:'texto',vistoEm:Date.now()-864e5*3}
+    ],
+    plano:'pago', maximo:5,
+    aqui:{voxGB:0.42,cotaGB:6.1,usadoGB:0.47,mundos:4,cards:512,fotos:310,navegador:'Chrome',aproximado:true},
+    outro:{id:'esp_iphone',nome:'iPhone'},
+    medidaOutro:{voxGB:0.03,cotaGB:1.9,usadoGB:0.05,mundos:1,cards:14,fotos:2,navegador:'Safari',aproximado:true},
+    recibos:[], _clone:null
+  };
+  function _acha(id){for(var i=0;i<F.familia.length;i++)if(F.familia[i].id===id)return F.familia[i];return null}
+  var _espFalso={
+    familia:function(){return _espCopia(F.familia)},
+    renomear:function(id,nome){var a=_acha(id);nome=String(nome||'').trim().slice(0,60);if(!a||!nome)return false;a.nome=nome;return true},
+    tornarBase:function(id){var a=_acha(id);if(!a)return false;F.familia.forEach(function(x){x.papel=x.id===id?'base':'membro'});a.jeito='tudo';return true},
+    limite:function(){return {usados:F.familia.length,maximo:F.maximo,plano:F.plano}},
+    medirAqui:function(){return Promise.resolve(_espCopia(F.aqui))},
+    planejar:function(a,b,baseId){
+      a=a||F.aqui;b=b||F.medidaOutro;
+      /* a Base sugerida é a de mais memória; a pessoa pode escolher outra */
+      /* baseId: 'aqui' = este aparelho; qualquer outro valor = o outro */
+      var aEhBase=baseId?(baseId==='aqui'):(a.cotaGB>=b.cotaGB);
+      var base=aEhBase?a:b, dest=aEhBase?b:a;
+      var livre=Math.max(0,dest.cotaGB-dest.usadoGB);
+      var fotosGB=+(base.voxGB*0.86).toFixed(3), textosGB=+(base.voxGB-fotosGB).toFixed(3);
+      var precisa=base.voxGB;
+      var cabe=precisa<=livre*0.6?'folga':(precisa<=livre?'apertado':'nao');
+      return {
+        baseId:aEhBase?'aqui':F.outro.id, destinoId:aEhBase?F.outro.id:'aqui', cabe:cabe,
+        linhas:[
+          {texto:base.mundos+' mundos, '+base.cards+' cards',gb:textosGB,deGB:livre},
+          {texto:base.fotos+' fotos',gb:fotosGB,deGB:livre}
+        ],
+        antesDaBase:{cards:dest.cards,mundos:dest.mundos}
+      };
+    },
+    clonar:function(conexao,plano){
+      if(F._clone)return Promise.reject(new Error('já tem um clone andando'));
+      plano=plano||_espFalso.planejar();
+      if(plano.cabe==='nao'){_espEmitir({tipo:'falhou',motivo:'espaco',podeRetomar:false});return Promise.resolve({ok:false,motivo:'espaco'})}
+      if(F.familia.length>F.maximo){_espEmitir({tipo:'falhou',motivo:'limite',podeRetomar:false});return Promise.resolve({ok:false,motivo:'limite'})}
+      var base=plano.baseId==='aqui'?F.aqui:F.medidaOutro;
+      var mT=base.mundos, fT=Math.min(base.fotos,40), passos=[];
+      passos.push({etapa:'copia',mundoId:null,mundosProntos:0,fotosProntas:0});
+      for(var m=1;m<=mT;m++)passos.push({etapa:'textos',mundoId:'m'+m,mundosProntos:m,fotosProntas:0});
+      passos.push({etapa:'miniaturas',mundoId:null,mundosProntos:mT,fotosProntas:0});
+      for(var f=4;f<=fT;f+=4)passos.push({etapa:'fotos',mundoId:'m'+(1+f%mT),mundosProntos:mT,fotosProntas:f});
+      passos.push({etapa:'conferindo',mundoId:null,mundosProntos:mT,fotosProntas:fT});
+      var falhaEm=plano.simularFalha?Math.floor(passos.length/2):-1;
+      var c=F._clone={i:0,cancelado:false,timer:null};
+      return new Promise(function(res){
+        function fim(r){F._clone=null;res(r)}
+        function passo(){
+          if(c.cancelado){_espEmitir({tipo:'falhou',motivo:'cancelado',podeRetomar:true});return fim({ok:false,motivo:'cancelado'})}
+          if(c.i===falhaEm){_espEmitir({tipo:'falhou',motivo:plano.simularFalha,podeRetomar:plano.simularFalha==='rede'});return fim({ok:false,motivo:plano.simularFalha})}
+          if(c.i>=passos.length){
+            var r={id:_espId('rec'),quando:Date.now(),de:plano.baseId==='aqui'?'aqui':F.outro.nome,para:plano.destinoId==='aqui'?'aqui':F.outro.nome,mundos:mT,cards:base.cards,fotos:base.fotos,conferido:true};
+            F.recibos.unshift(r);_espEmitir({tipo:'pronto',reciboId:r.id});return fim({ok:true,reciboId:r.id});
+          }
+          var p=passos[c.i++];
+          _espEmitir({tipo:'progresso',etapa:p.etapa,mundoId:p.mundoId,mundosProntos:p.mundosProntos,mundosTotal:mT,fotosProntas:p.fotosProntas,fotosTotal:fT});
+          c.timer=setTimeout(passo,F.ritmo);
+        }
+        c.timer=setTimeout(passo,F.ritmo);
+      });
+    },
+    cancelar:function(){if(F._clone){F._clone.cancelado=true;return true}return false},
+    desfazer:function(reciboId){
+      for(var i=0;i<F.recibos.length;i++)if(F.recibos[i].id===reciboId){F.recibos[i].desfeito=Date.now();return Promise.resolve({ok:true})}
+      return Promise.resolve({ok:false})
+    },
+    recibos:function(){return _espCopia(F.recibos)},
+    /* só no motor de mentira: dispara o que o outro aparelho faria */
+    simular:function(tipo){
+      if(tipo==='encontro'){
+        _espEmitir({tipo:'conectado',outro:_espCopia(F.outro)});
+        setTimeout(function(){_espEmitir({tipo:'medida',aqui:_espCopia(F.aqui),outro:_espCopia(F.medidaOutro)})},F.ritmo);
+        return true;
+      }
+      if(tipo==='queda'){if(F._clone){clearTimeout(F._clone.timer);F._clone=null;_espEmitir({tipo:'falhou',motivo:'rede',podeRetomar:true})}return true}
+      return false;
+    },
+    _dados:F
+  };
+
+  /* ── a Frente Motor pendura as funções de verdade aqui ── */
+  var _espReal={};
+  var NOMES=['familia','renomear','tornarBase','limite','medirAqui','planejar','clonar','cancelar','desfazer','recibos'];
+  function _espM(n){return (!_espForcaFalso()&&typeof _espReal[n]==='function')?_espReal:_espFalso}
+  var VoxEsp={
+    ligado:_espLigado,
+    ligar:function(on){return _espLigar(on!==false)},
+    simular:function(tipo){return VoxEsp.falso?_espFalso.simular(tipo):false}
+  };
+  NOMES.forEach(function(n){VoxEsp[n]=function(){var m=_espM(n);return m[n].apply(m,arguments)}});
+  /* falso = alguma parte ainda vem do motor de mentira */
+  Object.defineProperty(VoxEsp,'falso',{enumerable:true,get:function(){
+    if(_espForcaFalso())return true;
+    for(var i=0;i<NOMES.length;i++)if(typeof _espReal[NOMES[i]]!=='function')return true;
+    return false;
+  }});
+  window.VoxEsp=VoxEsp;
+  window._espReal=_espReal;
+  window._espFalso=_espFalso;
+  window._espLigado=_espLigado;
+  window._espLigar=_espLigar;
+  window._espEmitir=_espEmitir;
+})();
+</script>
 </body>
 </html>
