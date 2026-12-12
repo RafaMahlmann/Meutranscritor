@@ -975,6 +975,29 @@ main{flex:1;padding:20px 0 110px;display:flex;flex-direction:column}
 .cards.masonry.masonry-preview .card:not(.proc-card) .conversa-bar,
 .cards.masonry.masonry-preview .card:not(.proc-card) .cpanel-wrap-tags,
 .cards.masonry.masonry-preview .card:not(.proc-card) .cf{display:none}
+/* [EQUIPE N 12/12] miniaturas por tipo + texto que rola dentro (só toque) */
+.mur-tit,.mur-link,.mur-role{display:none}
+.cards.masonry.masonry-preview .card .mur-tit{display:block;padding:12px 14px 0;font-weight:800;font-size:calc(var(--cf-sz,15px) + 1px);line-height:1.25;color:var(--text);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.cards.masonry.masonry-preview .card.mur-foto .tira{display:block;position:relative;padding:0;overflow:hidden}
+.cards.masonry.masonry-preview .card.mur-foto .tira>:not(:first-child){display:none}
+.cards.masonry.masonry-preview .card.mur-foto .tira>.thumb-wrap:first-child{width:100%;height:auto;aspect-ratio:4/3}
+.cards.masonry.masonry-preview .card.mur-foto .tira>.thumb-wrap:first-child .thumb{width:100%;height:100%;border-radius:0}
+.cards.masonry.masonry-preview .card.mur-foto .tira[data-mur-mais]::after{content:attr(data-mur-mais);position:absolute;right:8px;bottom:8px;z-index:3;font:800 12px/1 var(--font);color:#fff;background:rgba(0,0,0,.55);border-radius:999px;padding:5px 9px;pointer-events:none}
+.cards.masonry.masonry-preview .card.mur-foto .mur-tit{padding-top:10px}
+.cards.masonry.masonry-preview .card .mur-link{display:flex;gap:8px;align-items:center;margin:10px 12px 0;padding:7px 9px;border-radius:11px;background:var(--bg-input);font-size:12.5px;line-height:1.25;color:var(--text2)}
+.cards.masonry.masonry-preview .card .mur-link i{flex:none;width:24px;height:24px;border-radius:7px;background:var(--accent2);color:#fff;font-style:normal;font-weight:800;font-size:12px;display:grid;place-items:center}
+.cards.masonry.masonry-preview .card .mur-link span{min-width:0;overflow:hidden}
+.cards.masonry.masonry-preview .card .mur-link b,.cards.masonry.masonry-preview .card .mur-link small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cards.masonry.masonry-preview .card .mur-link small{color:var(--text3)}
+.cards.masonry.masonry-preview .card.mur-cit .cb textarea{font-family:'Newsreader','Fraunces',Georgia,serif;font-style:italic;color:var(--text)}
+.cards.masonry.masonry-preview .card.mur-cit .cb::before{content:"\201C";display:block;font:600 44px/.6 Georgia,serif;color:var(--accent2);padding:10px 0 0 14px;height:22px}
+.cards.masonry.masonry-preview .card.mur-rola .cb{overflow-y:auto;overscroll-behavior-y:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(#000 calc(100% - 34px),transparent);mask-image:linear-gradient(#000 calc(100% - 34px),transparent)}
+.cards.masonry.masonry-preview .card.mur-rola .cb::-webkit-scrollbar{display:none}
+.cards.masonry.masonry-preview .card.mur-rola .cb::after{display:none}
+.cards.masonry.masonry-preview .card.mur-rola .cb.mur-fim{-webkit-mask-image:none;mask-image:none}
+.cards.masonry.masonry-preview .card .mur-role{display:block;position:absolute;right:8px;bottom:8px;z-index:4;font:800 11px/1 var(--font);color:var(--accent2);background:var(--accent-glow);border-radius:999px;padding:4px 9px;pointer-events:none;animation:murRole 1.6s ease-in-out 2}
+@keyframes murRole{50%{transform:translateY(-3px)}}
+@media (prefers-reduced-motion:reduce){.cards.masonry.masonry-preview .card .mur-role{animation:none}}
 .cards.focus-mode .card{display:none!important}
 .cards.focus-mode .card.focus-active{display:flex!important;flex-direction:column;min-height:calc(100vh - 175px);min-height:calc(100dvh - 175px)}
 /* ">" (filho direto), não descendente qualquer — o seletor genérico pegava
@@ -13248,7 +13271,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.12.11';
+const VOX_VERSION='2026.12.12.12';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -17013,6 +17036,7 @@ let I18N_EN={
 'Fechar a busca':'Close search','Mundos encontrados':'Worlds found','Mundo com senha':'Password-protected world',
 'Este é o último card':'This is the last card',
 'Pôr na nota: colar, anexar ou link':'Add to note: paste, attach or link',
+'role ↕':'scroll ↕',
 // [EQUIPE N] traduções novas entram ACIMA desta linha
 "Guias amigáveis nas funções avançadas (diarização, provedores, primeiros usos). Recomendado.":"Friendly guides on advanced features (diarization, providers, first uses). Recommended.",
 "Zerar o app":"Reset the app",
@@ -21087,6 +21111,7 @@ function _masonryLayout(){
   // degrau de uma escala geométrica ×1.618 — poucas "classes" de tamanho,
   // igual ao Keep, em vez de uma altura diferente pra cada nota.
   const fiboSteps=[0.76,1.23,1.99,3.22,5.21].map(f=>Math.round(trackW*f));
+  if(preview)cards.forEach(c=>{try{_murDecorar(c)}catch(e){}});
   cards.forEach(card=>{
     const full=card.classList.contains('proc-card')||card.classList.contains('pinned-card');
     if(full){
@@ -21126,8 +21151,11 @@ function _masonryLayout(){
         // Só recorta em miniatura de toque — no mouse o card ainda é editável
         // ali mesmo (Rafa pediu Windows/Mac intocados), recortar quebraria a edição.
         const step=fiboSteps.find(s=>s>=h)||fiboSteps[fiboSteps.length-1];
-        card.style.maxHeight=step+'px';
         card.style.overflow='hidden';
+        // Texto que rola por dentro (proposta 3): o .cb já tem teto de 8
+        // linhas e rola; cortar o card de novo esconderia o fim da rolagem.
+        if(!card.classList.contains('mur-rola'))card.style.maxHeight=step+'px';
+        else h=card.getBoundingClientRect().height||h;
         // O degrau é TETO DE CORTE, não altura forçada: max-height limita um
         // card longo mas não estica um curto. Reservar o degrau no
         // empacotamento (h=step, como estava) abria um buraco do tamanho da
@@ -21141,6 +21169,57 @@ function _masonryLayout(){
   });
   cl.style.height=Math.max(...colH,0)+'px';
 }
+/* [EQUIPE N 12/12] Mural no toque, propostas 1 + 3 escolhidas pelo Rafa:
+   cada miniatura se mostra do jeito do conteúdo (nome em negrito, primeira
+   foto grande, caixinha do link, citação com aspas) e o texto longo rola
+   dentro dela (o toque parado continua abrindo). Tudo só vale dentro de
+   .masonry-preview (toque); no mouse o Mural segue editável como sempre. */
+const _MUR_URL=/https?:\/\/[^\s<>"')\]]+/i;
+function _murDecorar(card){
+  if(card.classList.contains('proc-card'))return;
+  const col=card.querySelector('.diar-main-col')||card,cb=card.querySelector('.cb'),ta=cb&&cb.querySelector('textarea');
+  if(!cb||!ta)return;
+  const v=ta.value||'';
+  // nome do card
+  const nome=_gravNomeCard(card.id);
+  let tit=col.querySelector(':scope > .mur-tit');
+  const tira=col.querySelector(':scope > .tira');
+  const comFoto0=!!(tira&&tira.firstElementChild&&tira.firstElementChild.classList.contains('thumb-wrap'));
+  if(nome){if(!tit){tit=document.createElement('div');tit.className='mur-tit';tit.setAttribute('aria-hidden','true')}
+    // com foto, o nome vem embaixo dela; sem foto, no alto
+    const ref=comFoto0?tira.nextSibling:(tira||cb);if(tit.nextSibling!==ref||tit.parentNode!==col)col.insertBefore(tit,ref);
+    if(tit.textContent!==nome)tit.textContent=nome}
+  else if(tit)tit.remove();
+  // foto: a primeira grande, o resto vira "+N"
+  const fotos=tira?tira.querySelectorAll(':scope > .thumb-wrap').length:0;
+  const comFoto=!!(tira&&tira.firstElementChild&&tira.firstElementChild.classList.contains('thumb-wrap'));
+  card.classList.toggle('mur-foto',comFoto);
+  if(tira){if(comFoto&&fotos>1)tira.dataset.murMais='+'+(fotos-1);else delete tira.dataset.murMais}
+  // citação: começa com aspas ou com "> "
+  card.classList.toggle('mur-cit',/^\s*(["\u201C\u00AB\u2018']|>\s)/.test(v));
+  // link no texto: caixinha com a letra do site e o endereço
+  const m=v.match(_MUR_URL);let lk=col.querySelector(':scope > .mur-link');
+  if(m){let host='',cam='';try{const u=new URL(m[0]);host=u.hostname.replace(/^www\./,'');cam=(u.pathname+u.search).replace(/\/$/,'')}catch(e){}
+    if(host){if(!lk){lk=document.createElement('div');lk.className='mur-link';lk.setAttribute('aria-hidden','true')}
+      if(lk.nextSibling!==cb)col.insertBefore(lk,cb);
+      const ini=host.charAt(0).toUpperCase();
+      if(lk.dataset.u!==m[0]){lk.dataset.u=m[0];lk.innerHTML='<i>'+escHtml(ini)+'</i><span><b>'+escHtml(host)+'</b><small>'+escHtml(cam.length>1?decodeURIComponent(cam).slice(0,60):'')+'</small></span>'}}
+    else if(lk)lk.remove()}
+  else if(lk)lk.remove();
+  // texto longo rola dentro
+  const rola=cb.scrollHeight>cb.clientHeight+6;
+  card.classList.toggle('mur-rola',rola);
+  if(rola&&!cb._murLigado){cb._murLigado=true;
+    cb.addEventListener('scroll',()=>{
+      cb.classList.toggle('mur-fim',cb.scrollTop+cb.clientHeight>=cb.scrollHeight-3);
+      if(!_murRolouJa){_murRolouJa=true;try{localStorage.setItem('vox_mur_rolou','1')}catch(e){}document.querySelectorAll('.mur-role').forEach(x=>x.remove())}
+    },{passive:true})}
+  let selo=card.querySelector(':scope > .mur-role');
+  const querSelo=rola&&!_murRolouJa&&!document.querySelector('#cardsList .mur-role:not([data-c="'+card.id+'"])');
+  if(querSelo&&!selo){selo=document.createElement('span');selo.className='mur-role';selo.dataset.c=card.id;selo.setAttribute('aria-hidden','true');selo.textContent=t('role ↕');card.appendChild(selo)}
+  else if(!querSelo&&selo)selo.remove();
+}
+let _murRolouJa=false;try{_murRolouJa=localStorage.getItem('vox_mur_rolou')==='1'}catch(e){}
 function _masonryAtivar(){
   const cl=document.getElementById('cardsList');
   if(!cl)return;
