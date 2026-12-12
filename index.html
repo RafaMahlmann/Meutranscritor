@@ -10373,7 +10373,7 @@ html.og-capa-boot body::after{content:'';position:fixed;inset:0;z-index:2002;bac
 .gg-busca{font:inherit;font-size:12.5px;color:var(--gx-txt);background:var(--gx-sup);border:1px solid var(--gx-bord);border-radius:999px;padding:5px 11px;min-height:30px;width:150px;flex:none}
 .gg-busca::placeholder{color:var(--gx-txt3)}
 .gx-grupos button:focus-visible,.gg-busca:focus-visible{outline:2px solid #7fe3c0;outline-offset:1px}
-.pw.fora{opacity:.2}.pw{transition:opacity .3s linear}
+.pw.fora{opacity:calc(.2*var(--perto,1))}.pw{opacity:var(--perto,1);transition:opacity .3s linear}.pw.gx-passou{pointer-events:none}.pw.gx-passou *{pointer-events:none}
 .gg-lupa,.gg-fecha{display:none;flex:none;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border-radius:999px;border:1px solid var(--gx-bord);background:var(--gx-sup);color:var(--gx-txt);cursor:pointer;font:inherit;font-size:19px;line-height:1}
 .gg-lupa:active,.gg-fecha:active{transform:scale(.92)}
 .gx-sug{position:absolute;z-index:8;display:flex;flex-direction:column;gap:2px;padding:5px;border-radius:14px;background:rgba(12,15,24,.9);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--gx-bord);box-shadow:0 14px 34px rgba(0,0,0,.45);transform-origin:top center;animation:gxSugEntra .2s cubic-bezier(.34,1.56,.64,1)}
@@ -13277,7 +13277,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.12.13';
+const VOX_VERSION='2026.12.12.14';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -63366,6 +63366,9 @@ function iluminar(){
        na frente do plano da tela; o rotulo desfaz so essa parte. */
     var k=PERSP/Math.max(60,PERSP-zc);
     el.style.setProperty('--nesc',(k>1?1/k:1).toFixed(3));
+    /* zoom bem perto (celular): quem chega na câmera desvanece e deixa de pegar toque */
+    if(w._pw){var pe=Math.max(0,Math.min(1,(PERSP-zc-140)/220)),pt=pe.toFixed(2);
+      if(w._pw._perto!==pt){w._pw._perto=pt;w._pw.style.setProperty('--perto',pt);w._pw.classList.toggle('gx-passou',pe<.35)}}
   }
 }
 
@@ -63378,6 +63381,14 @@ function iluminar(){
    o CENTRO do conjunto, que é o que a mão espera. Roda ao abrir e ao
    redimensionar, nunca por quadro. */
 var dollyBase=0;
+/* Limites do zoom (12/12, Rafa): no computador continua igual (±430 da base).
+   No celular a base recua muito pra caber tudo, e o "perto" mal chegava nos
+   planetas; lá o perto vai até 80% da perspectiva (o centro do arranjo fica
+   ~5x maior). O planeta que passa da câmera some com suavidade (iluminar). */
+function _gxCel(){try{return galaxia.getBoundingClientRect().width<=640}catch(e){return false}}
+function _dollyMin(){return dollyBase-420}
+function _dollyMax(){return _gxCel()?Math.max(dollyBase+430,PERSP*0.8):dollyBase+430}
+function _dollyPrende(v){return Math.max(_dollyMin(),Math.min(_dollyMax(),v))}
 /* A faixa livre é o que sobra depois de tirar o que já tem dono: o título e
    os botões no topo, e a ficha do selecionado. Tira-se a ALTURA da ficha, e
    não a coluna dela: reservar a coluna inteira sobrava 414px de largura num
@@ -64471,7 +64482,7 @@ function escolherMundo(w){if(!w)return;buscaFecha();selecionar(w.id,false);
   try{if(navigator.vibrate)navigator.vibrate(8)}catch(_){}}
 function pulsarMundo(w){var el=w&&w._pw&&w._pw.querySelector('.pl');if(!el)return;var p=document.createElement('span');p.className='gx-pulso';p.setAttribute('aria-hidden','true');el.appendChild(p);setTimeout(function(){p.remove()},1300)}
 function verGrupo(g){G.grupoVisto=g||null;barra();som('sel');rearranjar()}
-function zoom(k){if(typeof cam==='undefined')return;cam.dolly=clamp(cam.dolly+k*150,dollyBase-420,dollyBase+430);alvo=null;camSuja=true;acordar();som('tic')}
+function zoom(k){if(typeof cam==='undefined')return;cam.dolly=_dollyPrende(cam.dolly+k*150);alvo=null;camSuja=true;acordar();som('tic')}
 function ligarBarra(){var b=$g('gxGrupos');if(!b||b._ligado)return;b._ligado=true;
   b.addEventListener('click',function(e){var x;if(e.target.closest('[data-nota]')){notaRapida();return}if(e.target.closest('[data-novo]')){novoMundo();return}if((x=e.target.closest('[data-modo]'))){porModo(x.dataset.modo);return}if(e.target.closest('[data-zero]')){abrirZero();return}if((x=e.target.closest('[data-exg]'))){exGrupos(x.dataset.exg);return}if((x=e.target.closest('[data-g]'))){verGrupo(x.dataset.g);return}if(e.target.closest('[data-lupa]')){b.classList.add('busca-on');var bi=$g('gxBusca');if(bi)bi.focus();sugPinta();return}if(e.target.closest('[data-lupafecha]')){buscaFecha();return}if((x=e.target.closest('[data-z]')))zoom(+x.dataset.z)});
   b.addEventListener('input',function(e){if(e.target.id!=='gxBusca')return;G.busca=e.target.value;G.sugI=0;apagar();sugPinta()});
@@ -65634,7 +65645,7 @@ window.addEventListener('resize',function(){
        devolve a câmera da pessoa depois. */
     var camAntes={yaw:cam.yaw,pitch:cam.pitch};
     reposicionar();
-    cam.yaw=0;cam.pitch=0;var dPessoa=soAltura?Math.max(dollyBase-420,Math.min(dollyBase+430,dollyBase+offZoom)):dollyBase;
+    cam.yaw=0;cam.pitch=0;var dPessoa=soAltura?_dollyPrende(dollyBase+offZoom):dollyBase;
     cam.dolly=dollyBase;aplicarCam();
     _conferirNaTela();
     if(soAltura){cam.yaw=camAntes.yaw;cam.pitch=camAntes.pitch}
@@ -65851,7 +65862,7 @@ cena.addEventListener('pointermove',function(e){
   if(pts.size>=2&&pinch){
     var a=Array.from(pts.values());
     var d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);
-    cam.dolly=Math.max(dollyBase-420,Math.min(dollyBase+430,pinchD+(d-pinch)*1.5));
+    cam.dolly=_dollyPrende(pinchD+(d-pinch)*(_gxCel()?2.2:1.5));
     mexeuPx=99;camSuja=true;acordar();return;
   }
   if(pan){
@@ -65888,7 +65899,7 @@ cena.addEventListener('pointercancel',soltar);
 cena.addEventListener('lostpointercapture',function(e){if(pts.has(e.pointerId))soltar(e);});
 cena.addEventListener('wheel',function(e){
   e.preventDefault();
-  cam.dolly=Math.max(dollyBase-420,Math.min(dollyBase+430,cam.dolly-e.deltaY*0.6));
+  cam.dolly=_dollyPrende(cam.dolly-e.deltaY*0.6);
   alvo=null;camSuja=true;acordar();
 },{passive:false});
 cena.addEventListener('dblclick',function(e){
@@ -65916,8 +65927,8 @@ document.addEventListener('keydown',function(e){
   else if(k==='ArrowRight'){cam.yaw+=pas;}
   else if(k==='ArrowUp'){cam.pitch=Math.max(-34,cam.pitch-pas*0.7);}
   else if(k==='ArrowDown'){cam.pitch=Math.min(34,cam.pitch+pas*0.7);}
-  else if(k==='+'||k==='='){cam.dolly=Math.min(dollyBase+430,cam.dolly+46);}
-  else if(k==='-'||k==='_'){cam.dolly=Math.max(dollyBase-420,cam.dolly-46);}
+  else if(k==='+'||k==='='){cam.dolly=Math.min(_dollyMax(),cam.dolly+46);}
+  else if(k==='-'||k==='_'){cam.dolly=Math.max(_dollyMin(),cam.dolly-46);}
   else return;
   e.preventDefault();alvo=null;camSuja=true;acordar();
 });
