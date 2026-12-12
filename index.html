@@ -1798,6 +1798,22 @@ body.bg-aberto .folders-backdrop.on{z-index:955}
 .nb-x:hover{background:var(--bg-input);color:var(--text)}
 @media (prefers-reduced-motion:reduce){.nb-barra{transition:opacity .12s linear}.nb-b,.nb-ok{transition:none}}
 .nb-rod{display:flex;padding:2px 14px 8px}
+/* [EQUIPE N 12/12] o + do teclado (proposta A) e a barra fora durante a gravação (B) */
+.nb-mais{display:none!important}
+.nb-barra.nb-rec{opacity:0!important;pointer-events:none!important}
+.nb-barra.nb-toque .nb-b[data-a="gravar"]{display:none}
+.nb-barra.nb-ao-lado{pointer-events:none!important}
+.nb-barra.nb-ao-lado .nb-botoes{flex-direction:column-reverse;align-items:flex-end;background:transparent;border:0;box-shadow:none;padding:0;gap:8px}
+.nb-barra.nb-ao-lado.on .nb-mais,.nb-barra.nb-ao-lado.on.nb-leque .nb-b{pointer-events:auto}
+.nb-barra.nb-ao-lado .nb-mais{display:flex!important;order:-1;flex:none;width:44px;background:var(--bg-card);border:1px solid var(--border2);box-shadow:0 6px 18px rgba(0,0,0,.16)}
+.nb-barra.nb-ao-lado .nb-mais svg{transition:transform .28s cubic-bezier(.34,1.56,.64,1)}
+.nb-barra.nb-ao-lado.nb-leque .nb-mais svg{transform:rotate(45deg)}
+.nb-barra.nb-ao-lado .nb-b:not(.nb-mais){flex:none;width:44px;background:var(--bg-card);border:1px solid var(--border2);box-shadow:0 6px 18px rgba(0,0,0,.16);
+  opacity:0;transform:translateY(30px) scale(.4);pointer-events:none;transition:transform .32s cubic-bezier(.34,1.56,.64,1),opacity .18s ease}
+.nb-barra.nb-ao-lado.nb-leque .nb-b:not(.nb-mais){opacity:1;transform:none;pointer-events:auto}
+.nb-barra.nb-ao-lado.nb-leque .nb-b[data-a="anexar"]{transition-delay:.04s}
+.nb-barra.nb-ao-lado.nb-leque .nb-b[data-a="colar"]{transition-delay:.08s}
+@media (prefers-reduced-motion:reduce){.nb-barra.nb-ao-lado .nb-b,.nb-barra.nb-ao-lado .nb-mais svg{transition:none}}
 .nb-rod-b{display:inline-flex;align-items:center;gap:5px;border:1px dashed color-mix(in srgb,var(--accent) 55%,transparent);
   background:none;color:var(--accent2);border-radius:999px;padding:4px 11px;font-family:var(--font);font-size:11.5px;
   font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent;
@@ -13232,7 +13248,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.12.10';
+const VOX_VERSION='2026.12.12.11';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -16996,6 +17012,7 @@ let I18N_EN={
 "Recolher o mundo":"Hide the world",
 'Fechar a busca':'Close search','Mundos encontrados':'Worlds found','Mundo com senha':'Password-protected world',
 'Este é o último card':'This is the last card',
+'Pôr na nota: colar, anexar ou link':'Add to note: paste, attach or link',
 // [EQUIPE N] traduções novas entram ACIMA desta linha
 "Guias amigáveis nas funções avançadas (diarização, provedores, primeiros usos). Recomendado.":"Friendly guides on advanced features (diarization, providers, first uses). Recommended.",
 "Zerar o app":"Reset the app",
@@ -45721,6 +45738,7 @@ function _nbCriar(){
   el.id='notaBarra';el.className='nb-barra';el.hidden=true;
   el.setAttribute('role','toolbar');el.setAttribute('aria-label',t('Pôr na nota'));
   el.innerHTML=`<div class="nb-botoes">
+      <button type="button" class="nb-b nb-mais" data-a="mais" aria-expanded="false" aria-label="${escHtml(t('Pôr na nota: colar, anexar ou link'))}" title="${escHtml(t('Pôr na nota'))}"><span class="svgi"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></button>
       <button type="button" class="nb-b" data-a="colar" title="${escHtml(t('Colar o que você copiou'))}"><span class="svgi">${ICO.clipboard}</span><span>${escHtml(t('Colar'))}</span></button>
       <button type="button" class="nb-b" data-a="anexar" title="${escHtml(t('Anexar foto, arquivo ou áudio aqui'))}"><span class="svgi">${ICO.attach}</span><span>${escHtml(t('Anexar'))}</span></button>
       <button type="button" class="nb-b nb-b-link" data-a="link" title="${escHtml(t('Pôr um link'))}"><span class="svgi">${ICO.link}</span><span class="nb-lk">${escHtml(t('Link'))}</span></button>
@@ -45757,6 +45775,7 @@ function _nbEsconder(){
   if(!_nbEl||!_nbEl.classList.contains('on'))return;
   _nbLinkFechar(false);
   _nbEl.classList.remove('on');
+  _nbLeque(false);
   _nbCid=null;
   clearTimeout(_nbEsconderT);
   _nbEsconderT=setTimeout(()=>{if(_nbEl&&!_nbEl.classList.contains('on'))_nbEl.hidden=true},280);
@@ -45783,6 +45802,9 @@ function _nbPosicionar(){
   const aoLado=ibVisivel&&document.body.classList.contains('kb-escrevendo')&&!ib.classList.contains('rec-on')
     &&(r.left-vLeft)>=146;
   _nbEl.classList.toggle('nb-ao-lado',aoLado);
+  _nbEl.classList.toggle('nb-toque',_ehTelaDeToque());
+  _nbEl.classList.toggle('nb-rec',!!(isRec||isProc));
+  if(!aoLado)_nbLeque(false);
   if(aoLado){
     _nbEl.style.left=(vLeft+8)+'px';
     _nbEl.style.width=(r.left-vLeft-16)+'px';
@@ -45841,8 +45863,15 @@ if(window.visualViewport){
 }
 window.addEventListener('resize',_nbPosAgendar);
 window.addEventListener('scroll',_nbPosAgendar,{passive:true});
+/* [EQUIPE N 12/12] Teclado, propostas A+B: com o teclado aberto, Colar,
+   Anexar e Link moram num + ao lado do vermelho (abre em leque); o Gravar
+   repetido sai nas telas de toque; gravando ou transcrevendo, a barra some. */
+function _nbLeque(on){if(!_nbEl)return;_nbEl.classList.toggle('nb-leque',!!on);const m=_nbEl.querySelector('.nb-mais');if(m)m.setAttribute('aria-expanded',on?'true':'false')}
+(function(){const ib=document.querySelector('.ibar');if(!ib||!window.MutationObserver)return;new MutationObserver(()=>{if(_nbEl)_nbPosicionar()}).observe(ib,{attributes:true,attributeFilter:['class']})})();
 function _nbAcao(a,cidForcado){
   const cid=cidForcado||_nbCid;if(!cid&&a!=='cancelar')return;
+  if(a==='mais'){_nbLeque(!_nbEl.classList.contains('nb-leque'));return}
+  _nbLeque(false);
   if(a==='colar')_nbColar(cid);
   else if(a==='anexar'){if(!_nbOcupado())attachHere(cid)}
   else if(a==='link')_nbLinkAbrir(cid);
