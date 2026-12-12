@@ -13277,7 +13277,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.12.14';
+const VOX_VERSION='2026.12.12.15';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -13878,8 +13878,10 @@ async function _mundoImportarPacote(pacote){
     const txt=c.querySelector('textarea')?.value||'';
     _jaAqui.set((c.dataset.dt||'')+'|'+txt,true);
   });
+  const _eidsAqui=_espIdsNaTela(); // Espelho M1
   pacote.itens.forEach(it=>{
     if(!it.diarized&&_jaAqui.has((it.dt||'')+'|'+(it.text||'')))return;
+    it=_espIdDeFora(it,_eidsAqui);
     const folder=(it.folder&&remap[it.folder])?remap[it.folder]:(it.folder||'');
     const images=(it.images||[]).map(img=>({...img,k:kMap[img.k]||img.k}));
     // Plano 30: a transferência entre mundos perdia cor, dia do calendário,
@@ -31082,6 +31084,7 @@ function _restaurarEtiqueta(id,it){
   if(!id||it==null)return;
   const el=document.getElementById(id);
   if(el&&it.consent){el.dataset.consent=String(it.consent);_consRender(el)}
+  if(el&&_espIdValido(it.eid))el.dataset.eid=it.eid; // Espelho M1
   if(it.tc!==undefined&&it.tc!==null){
     const n=parseInt(it.tc);
     if(!isNaN(n)&&n>=0&&n<TAG_CORES.length)el?.setAttribute('data-tc',String(n));
@@ -38512,6 +38515,77 @@ function _fichFcTornarDocado(inst){
 
 // ── HISTORY ──
 let _historyCache=[];
+// ── ID PRÓPRIO DO CARD (Espelho M1, 12/12/2026) ──
+// Até aqui o único campo estável de um card era o `dt` (a data de nascimento),
+// e o `id` do DOM nasce de novo em todo addCard(). Para comparar o mesmo card
+// em dois aparelhos (fase 3 do Espelho) cada card precisa de um nome fixo:
+// `eid`. Nasce uma vez, viaja junto no backup, na transferência entre mundos e
+// no clone, e nunca muda. Regra: único dentro do mundo. Se dois cards do mesmo
+// mundo chegarem com o mesmo eid (backup importado por cima, cópia), o que já
+// estava fica com ele e o que chegou ganha um novo.
+function _espNovoIdCard(){
+  const a=new Uint8Array(16);crypto.getRandomValues(a);
+  let s='c';for(let i=0;i<16;i++)s+='0123456789abcdefghijklmnopqrstuv'[a[i]&31];
+  return s;
+}
+function _espIdValido(e){return typeof e==='string'&&/^[0-9a-z_-]{6,40}$/i.test(e)}
+// Garante eid em cada item de uma lista do histórico (a guardada, não o DOM).
+// Devolve true se mexeu em algum, para quem chama saber se precisa gravar.
+function _espGarantirIds(items){
+  if(!Array.isArray(items))return false;
+  const vistos=new Set();let mexeu=false;
+  items.forEach(it=>{
+    if(!it||typeof it!=='object')return;
+    if(!_espIdValido(it.eid)||vistos.has(it.eid)){it.eid=_espNovoIdCard();mexeu=true}
+    vistos.add(it.eid);
+  });
+  return mexeu;
+}
+// Os eid que já moram nos cards da tela, para a importação não repetir um.
+function _espIdsNaTela(){
+  const s=new Set();
+  document.querySelectorAll('.card:not(.proc-card)').forEach(c=>{if(c.dataset.eid)s.add(c.dataset.eid)});
+  return s;
+}
+// Item que chega de fora (backup, outro mundo): se o eid dele já existe aqui,
+// chega sem eid e o saveHistory dá um novo. Sem repetir, o eid viaja intacto.
+function _espIdDeFora(it,naTela){
+  if(!it||!_espIdValido(it.eid))return it;
+  if(naTela.has(it.eid)){const c={...it};delete c.eid;return c}
+  naTela.add(it.eid);return it;
+}
+// Os mundos que não estão abertos agora também ganham eid, uma vez só por
+// mundo e depois que o app já abriu. Ler e gravar acontecem na MESMA transação
+// do IndexedDB: outra aba gravando aquele mundo no meio não é atropelada.
+// Mundo trancado fica de fora (a lista vem cifrada); ele ganha eid quando for
+// aberto com a chave, pelo loadHistory.
+function _espIdsNosOutrosMundos(){
+  let feitos=[];try{feitos=JSON.parse(VOX_LS.get('vox_esp_ids_mundos')||'[]')}catch(e){}
+  if(!Array.isArray(feitos))feitos=[];
+  const falta=_mundosLista().map(m=>m.id).filter(id=>id!==_mundoAtivo&&!feitos.includes(id));
+  if(!falta.length)return Promise.resolve(0);
+  return _openIDB().then(db=>Promise.all(falta.map(id=>new Promise(res=>{
+    const chave='vox_history'+(id===VOX_MUNDO_RAIZ?'':'__'+id);
+    let fim='erro';
+    try{
+      const tx=db.transaction(IDB_STORE,'readwrite'),st=tx.objectStore(IDB_STORE);
+      const rq=st.get(chave);
+      rq.onsuccess=()=>{
+        const v=rq.result;
+        if(v===undefined){fim='vazio';return}
+        if(!Array.isArray(v)){fim='trancado';return}
+        if(_espGarantirIds(v))st.put(v,chave);
+        fim='ok';
+      };
+      tx.oncomplete=()=>res([id,fim]);
+      tx.onerror=tx.onabort=()=>res([id,'erro']);
+    }catch(e){res([id,'erro'])}
+  })))).then(r=>{
+    r.forEach(([id,fim])=>{if(fim==='ok')feitos.push(id)});
+    try{VOX_LS.set('vox_esp_ids_mundos',JSON.stringify(feitos))}catch(e){}
+    return r.length;
+  }).catch(()=>0);
+}
 async function loadHistory(){
   let items=await idbGet('vox_history').catch(()=>undefined);
   if(items===undefined){
@@ -38526,6 +38600,10 @@ async function loadHistory(){
      seria mentira, e convidaria o app a gravar vazio por cima. */
   if(items&&items.__cofre){_historyCache=[];_cofrePedirNoBoot();return;}
   _historyCache=items||[];
+  // Espelho M1: card guardado sem eid ganha um agora e já é gravado, para o
+  // id não mudar a cada abertura. Mundo trancado só chega aqui com a chave.
+  if(_espGarantirIds(_historyCache))idbSet('vox_history',_historyCache).catch(()=>{});
+  setTimeout(()=>{_espIdsNosOutrosMundos()},4000);
   if(_historyCache.length){
     // sort: pinned first
     const sorted=[..._historyCache].sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0));
@@ -38575,6 +38653,7 @@ function saveHistory(){
      Esta linha vale mais que o resto do cofre inteiro. */
   if(_mundoTrancado(_mundoAtivo)&&!_cofreChave)return;
   const items=[];
+  const _eidsVistos=new Set(); // Espelho M1: eid único dentro do mundo
   const dio=_mundoEhDiario();
   if(_dioCara()){clearTimeout(_dioTopoT);_dioTopoT=setTimeout(()=>{try{_dioTopoPintar()}catch(e){}},400)}
   document.querySelectorAll('.card:not(.proc-card)').forEach(c=>{
@@ -38585,7 +38664,11 @@ function saveHistory(){
     // histórico — e recarregar antes de fechar a conversa a perdia de vez.
     const ta=c.querySelector('textarea')||(c._cchatEditor&&c._cchatEditor.querySelector('textarea'));
     if(!ta)return;
+    // Espelho M1: card novo (ou repetido) ganha o seu eid aqui, e fica com ele.
+    if(!_espIdValido(c.dataset.eid)||_eidsVistos.has(c.dataset.eid))c.dataset.eid=_espNovoIdCard();
+    _eidsVistos.add(c.dataset.eid);
     const base={
+      eid:c.dataset.eid,
       type:c.dataset.type||'texto',prov:c.dataset.prov||'whisper',
       cost:parseFloat(c.dataset.cost)||0,ci:parseInt(c.dataset.ci)||0,
       // tc = etiqueta de cor escolhida pela pessoa (só existe se ela escolheu).
@@ -42952,7 +43035,8 @@ async function _restaurarCards(history){
     return sig;
   }));
   let added=0,skipped=0,voltaram=0;const ids=[],idsVoltaram=[];
-  for(const it of (history||[])){
+  const _eidsAqui=_espIdsNaTela(); // Espelho M1
+  for(let it of (history||[])){
     const sig=(it.dt||'')+'|'+(it.text||'').slice(0,60);
     if(existing.has(sig)){
       const c=_cardDaSig.get(sig);
@@ -42960,6 +43044,7 @@ async function _restaurarCards(history){
       continue;
     }
     existing.add(sig);
+    it=_espIdDeFora(it,_eidsAqui);
     // Fotos do backup (Etapa 5): o Blob veio embutido em base64 — grava de
     // volta no IndexedDB DESTE aparelho, com a MESMA chave, antes de montar
     // o card. Sem isso o card nasceria apontando pra um Blob que só existe
