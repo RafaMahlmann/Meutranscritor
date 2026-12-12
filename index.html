@@ -13180,7 +13180,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.12.4';
+const VOX_VERSION='2026.12.12.5';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -16934,6 +16934,9 @@ let I18N_EN={
 "Papel de arroz":"Rice paper",
 "Aguada de índigo, sol de carimbo e terraços na névoa":"Indigo wash, stamped sun and terraces in the mist",
 // [EQUIPE P] traduções novas entram ACIMA desta linha
+// ── [EQUIPE N] (12/12/2026) ──
+"Gravar no texto aberto":"Record into the open text",
+// [EQUIPE N] traduções novas entram ACIMA desta linha
 "Guias amigáveis nas funções avançadas (diarização, provedores, primeiros usos). Recomendado.":"Friendly guides on advanced features (diarization, providers, first uses). Recommended.",
 "Zerar o app":"Reset the app",
 "Zera todas as preferências, chaves e ajustes — como no primeiro dia.":"Resets all preferences, keys and settings — like day one.",
@@ -33473,6 +33476,16 @@ function _recBtnTouchCancel(){
 // (Rafa, 09/11: "gravar dentro do card que eu abri tem que funcionar em
 // qualquer dispositivo"); no computador o card aberto como janela também.
 let _gravAlvo=null; // {cid, s, e}: s/e = seleção guardada (null = fim do texto)
+// Caixa de texto fora de card que aceita "Gravar aqui" (12/12/2026, 🅽): hoje
+// o Estúdio do Blog (bgEdTx, marcada com data-grav-alvo). Antes o vermelho
+// gravava num card novo com o post aberto, e a fala não entrava no texto.
+// Esquecida quando a pessoa toca fora da área dela (data-grav-zona) ou ela some.
+let _gravEditor=null;
+function _gravEditorTA(){
+  const ta=_gravEditor;
+  if(!ta||!document.contains(ta)||!ta.offsetParent){_gravEditor=null;return null}
+  return ta;
+}
 function _gravAlvoCid(){
   if(!_gravAlvo)return null;
   const el=document.getElementById(_gravAlvo.cid);
@@ -33504,15 +33517,16 @@ function _gravNomeCard(cid){
 function _recRotuloSync(){
   const b=document.getElementById('btnRec');if(!b)return;
   const cid=_gravAlvoCid();
+  const ed=cid?null:_gravEditorTA();
   const nome=cid?_gravNomeCard(cid):'';
-  const rot=cid?(nome?t('Gravar no card {0}').replace('{0}',nome):t('Gravar neste card')):t('Gravar em card novo');
+  const rot=cid?(nome?t('Gravar no card {0}').replace('{0}',nome):t('Gravar neste card')):ed?t('Gravar no texto aberto'):t('Gravar em card novo');
   b.setAttribute('aria-label',rot);b.title=rot;
   const bar=document.querySelector('.ibar');if(!bar)return;
   // Duas vezes: a janela do Mural abre animando (escala), e a medida tirada
   // no meio da animação punha a gota na borda do card.
   setTimeout(_gotaSync,0);setTimeout(_gotaSync,480);
   const era=bar.classList.contains('alvo-card');
-  bar.classList.toggle('alvo-card',!!cid);
+  bar.classList.toggle('alvo-card',!!(cid||ed));
   const r=document.getElementById('recRot');if(r)r.textContent=t('Gravar aqui');
   const kf=document.getElementById('btnKbFechar');if(kf&&!kf.firstChild){kf.innerHTML=ICO.kbDismiss;kf.title=kf.ariaLabel=t('Fechar teclado');kf.setAttribute('aria-label',t('Fechar teclado'))}
   const nv=document.getElementById('btnRecNovo');
@@ -33526,7 +33540,7 @@ function _recRotuloSync(){
     if(!cid){clearTimeout(nv._miniT);nv.classList.remove('mini')}
     nv._cid=cid||null;
   }
-  if(era!==!!cid&&!_voxReduzMov()&&b.offsetParent){b.classList.remove('rec-aceno');void b.offsetWidth;b.classList.add('rec-aceno');clearTimeout(b._aceno);b._aceno=setTimeout(()=>b.classList.remove('rec-aceno'),360)}
+  if(era!==!!(cid||ed)&&!_voxReduzMov()&&b.offsetParent){b.classList.remove('rec-aceno');void b.offsetWidth;b.classList.add('rec-aceno');clearTimeout(b._aceno);b._aceno=setTimeout(()=>b.classList.remove('rec-aceno'),360)}
 }
 // Onde fica o ponto `pos` dentro do textarea, em px a partir do canto do
 // próprio textarea: espelho invisível com a mesma letra, largura e
@@ -33602,7 +33616,7 @@ let _kbAltBase=window.innerHeight,_kbAprendeT=null;
 function _ehTelaDeToque(){return navigator.maxTouchPoints>0||_voxToque()}
 // Previsão (antes de focar): este aparelho abre teclado na tela?
 function _tecladoNaTela(){return _ehTelaDeToque()&&!_kbFisico}
-function _editandoCard(){const a=document.activeElement;return !!(a&&a.tagName==='TEXTAREA'&&a.closest('.card'))}
+function _editandoCard(){const a=document.activeElement;return !!(a&&a.tagName==='TEXTAREA'&&(a.closest('.card')||(a.dataset&&a.dataset.gravAlvo!==undefined)))}
 function _tecladoAbertoAgora(){
   const vk=navigator.virtualKeyboard;
   if(vk&&vk.boundingRect&&vk.boundingRect.height>80)return true;
@@ -33669,6 +33683,13 @@ function _gravEmCardNovo(e){
 // pra escolher fonte, parar), o aviso e a própria janela do card não contam
 // como "fora".
 document.addEventListener('pointerdown',e=>{
+  if(_gravEditor){
+    const tg=e.target;
+    if(tg instanceof Element&&!tg.closest('.ibar,#toastWrap')){
+      const zona=_gravEditor.closest('[data-grav-zona]')||_gravEditor;
+      if(!zona.contains(tg)){_gravEditor=null;_recRotuloSync()}
+    }
+  }
   if(!_gravAlvo)return;
   const tg=e.target;if(!(tg instanceof Element))return;
   if(tg.closest('.ibar,#toastWrap'))return;
@@ -44458,7 +44479,21 @@ function togglePin(id){
 // ── FILE HANDLING ──
 function handleFile(e){
   if(!e.target.files.length)return;
-  const f=e.target.files[0];e.target.value='';
+  const todos=[...e.target.files];
+  const f=todos[0];e.target.value='';
+  // Foto pelo clipe da barra (12/12/2026, 🅽): antes ela ia pro mesmo caminho
+  // do áudio (stageFile), ficava "pronta pra transcrever", travava o vermelho
+  // e nem entrava no card. Agora vai pro card ativo (o da pílula "Gravar
+  // aqui"), ou pra um card novo, e o vermelho continua pronto.
+  if(f.type&&f.type.startsWith('image/')){
+    const fotos=todos.filter(x=>x.type&&x.type.startsWith('image/'));
+    let cid=_gravAlvoCid()||((activeTACard&&document.getElementById(activeTACard))?activeTACard:null);
+    if(!cid)cid=newEmptyCard();
+    if(!cid)return;
+    _gravAlvoMarcar(cid);
+    attachImages(cid,fotos);
+    return;
+  }
   recTargetTA=null;recTargetCard=null; // anexo global: nunca mira card existente
   stageFile(f);
 }
@@ -46328,7 +46363,11 @@ function stopVU(){
 
 // ── FOCUS ──
 document.addEventListener('focusin',e=>{
+  if(e.target.tagName==='TEXTAREA'&&e.target.dataset&&e.target.dataset.gravAlvo!==undefined&&!e.target.closest('.card')){
+    _gravEditor=e.target;if(_gravAlvo)_gravAlvo=null;_recRotuloSync();setTimeout(_kbSync,0);return;
+  }
   if(e.target.tagName==='TEXTAREA'&&e.target.closest('.card')){
+    if(_gravEditor){_gravEditor=null}
     activeTA=e.target;activeTACard=e.target.closest('.card')?.id||null;
     _gravAlvoMarcar(activeTACard);
     if(_gravAlvo)_gotaSync();
@@ -46502,12 +46541,21 @@ async function startRec(targetCardId=null,targetTA=null){
   // ali dentro, igual ao botão "Gravar aqui" de cada card — só que automático, sem
   // precisar caçar o botãozinho certo. Sem nenhum card focado, segue o fluxo global de
   // sempre (cria card novo). Mesmo comportamento em desktop e mobile.
+  // Texto aberto fora de card (Estúdio do Blog): o vermelho grava nele, no
+  // ponto onde o cursor estava. Com teclado na tela não chama o teclado.
+  let _edAlvo=false;
+  if(!targetTA&&!targetCardId&&!(activeTA&&activeTACard&&document.contains(activeTA))&&!_gravAlvoCid()){
+    const ed=_gravEditorTA();if(ed){targetTA=ed;_edAlvo=true}
+  }
   if(targetTA){
     // Alvo explícito (ex: microfone do input do Modo Conversa) — não é textarea de
     // card, então pula a busca por .card/.rec-here e mira o elemento direto.
     activeTA=targetTA;activeTACard=targetCardId;recTargetTA=targetTA;recTargetCard=targetCardId;
+    if(_edAlvo){if(_tecladoNaTela()){if(document.activeElement===targetTA)targetTA.blur()}else targetTA.focus()}
+    else{
     if(document.activeElement!==targetTA)targetTA.selectionStart=targetTA.selectionEnd=targetTA.value.length;
     targetTA.focus();
+    }
   }else{
     if(!targetCardId&&activeTA&&activeTACard&&document.contains(activeTA))targetCardId=activeTACard;
     if(!targetCardId)targetCardId=_gravAlvoCid(); // toque: card ativo sem foco (ver _gravAlvo)
@@ -46941,6 +46989,7 @@ async function doTranscribe(file,durSec,fromRec,sn='',mode='livre',opts={}){
       try{insertTA.selectionStart=insertTA.selectionEnd=_fimNovo}catch(e){}
       if(_gravAlvo&&_gravAlvo.cid===insertCard){_gravAlvo.s=_gravAlvo.e=_fimNovo}
       if(insertCard)_consAplicar(insertCard);
+      else try{insertTA.dispatchEvent(new Event('input',{bubbles:true}))}catch(e){} // Estúdio: a prévia acompanha
       // No toque, o aviso é sempre o do "Entrou no card · Desfazer" (o
       // copiar sozinho continua acontecendo, só sem o aviso próprio).
       const _avisoCard=insertCard&&!opts.prefixo;
@@ -58009,7 +58058,7 @@ function abrirBlog(){
         <button type="button" class="bg-mic" id="bgMic" onclick="_bgFalar(this)" style="--n:3"><span class="bg-bola">${BLOG_IC.mic}</span><span id="bgMicTx">${escHtml(t('Falar'))}</span></button>
         <button type="button" class="bg-escrever" onclick="_bgEscrever(this)" style="--n:3"><span class="bg-ic">${BLOG_IC.pena}</span><span><b>${escHtml(t('Escrever'))}</b><small>${escHtml(t('um post com as suas mãos'))}</small></span></button>
       </div>
-      <div class="bg-editor" id="bgEditor" hidden></div>
+      <div class="bg-editor" id="bgEditor" data-grav-zona hidden></div>
       <div class="bg-trilho" role="radiogroup" aria-label="${escHtml(t('Mostrar só'))}" id="bgFiltro"></div>
       <div class="bg-filtro-tag" id="bgTagFiltro" hidden></div>
       <div class="bg-feed" id="bgFeed" aria-label="${escHtml(t('Posts'))}"></div>
@@ -59401,7 +59450,7 @@ function _bgEscrever(b,editId){
     </div>
     <div class="est-fotos" id="estFotos" hidden></div>
     <input type="file" id="estFotoIn" accept="image/*" multiple style="display:none" onchange="_estFotoEntra(this.files);this.value=''">
-    <textarea id="bgEdTx" class="est-tx" rows="7" aria-label="${escHtml(t('O post'))}" placeholder="${escHtml(t('Escreva aqui. Selecione uma palavra e toque num botão para dar cor, efeito ou estilo.'))}" onpaste="_estColar(event)" oninput="_estPrevia();_estBarra(event)" onkeyup="_estMarcaEstilo()" onclick="_estMarcaEstilo()" onkeydown="_estTecla(event)"></textarea>
+    <textarea id="bgEdTx" class="est-tx" rows="7" data-grav-alvo aria-label="${escHtml(t('O post'))}" placeholder="${escHtml(t('Escreva aqui. Selecione uma palavra e toque num botão para dar cor, efeito ou estilo.'))}" onpaste="_estColar(event)" oninput="_estPrevia();_estBarra(event)" onkeyup="_estMarcaEstilo()" onclick="_estMarcaEstilo()" onkeydown="_estTecla(event)"></textarea>
     <label class="bg-campo"><span>${escHtml(t('Tags (separe por vírgula)'))}</span><input id="bgEdTags" type="text" autocomplete="off" oninput="_estPrevia()"></label>
     ${fino?'':`<p class="est-dica">${escHtml(t('Selecione uma palavra para formatar.'))} <kbd>Ctrl+B</kbd> ${escHtml(t('negrito'))} · <kbd>Ctrl+I</kbd> ${escHtml(t('itálico'))} · <kbd>Ctrl+,</kbd> ${escHtml(t('pequeno'))} · <kbd>Ctrl+O</kbd> ${escHtml(t('cor'))} · <kbd>Ctrl+K</kbd> ${escHtml(t('link'))}. ${escHtml(t('Na Conversa, escreva Nome: e o nome fica em negrito sozinho.'))} ${escHtml(t('Numa linha vazia, digite / para pôr foto, conversa ou divisor.'))}</p>`}
     <div class="est-prev-cx">
