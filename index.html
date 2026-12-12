@@ -4399,7 +4399,13 @@ mark{background:rgba(255,214,0,0.35);color:inherit;border-radius:2px;padding:0 1
 /* No Conversar a porta entra no cabeçalho (02/12); no celular fica só o olho, 40 px, com o nome no leitor de tela */
 #cchat-overlay .cchat-header .cchat-viewslot:has(.tvx-ilha-conv){width:auto;min-width:0;margin-right:10px}
 .tvx-ilha.tvx-ilha-conv{height:36px;box-shadow:none}
+/* Mundos no celular (12/12): a porta no canto direito da linha da lupa, dentro da barra */
+.gg-vista{display:none}
 @media (max-width:640px){
+  #gxGrupos .gg-vista:has(.tvx-ilha){display:flex;margin-left:auto;flex:none}
+  .tvx-ilha.tvx-ilha-gx{box-shadow:none}
+  /* a barra agora encosta no título: o balão "Mude o jeito" (top:58px) cairia em cima dela aberta */
+  .galaxia.gx-toque:not(.rec-topo):has(#gxGrupos:not([hidden])) .gx-pers-mao{display:none!important}
   .tvx-ilha.tvx-ilha-conv{width:40px;height:40px;padding:0;justify-content:center;gap:0}
   .tvx-ilha.tvx-ilha-conv .tvx-ilha-nome,.tvx-ilha.tvx-ilha-conv .tvx-ilha-chev{display:none}
   #cchat-overlay .cchat-tabs>.tvx-ilha-conv{align-self:center;margin:0 0 0 8px}
@@ -13271,7 +13277,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.12.12';
+const VOX_VERSION='2026.12.12.13';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -28425,7 +28431,7 @@ function _tvxIlhaMontar(){
 }
 function _tvxIlhaPosicionar(onde){
   const el=_tvxIlhaEl;if(!el)return;
-  if(el.classList.contains('tvx-ilha-conv')){el.classList.remove('tvx-ilha-lado','tvx-ilha-curta');el.style.left='';el.style.top='';return}// no cabeçalho do Conversar: no fluxo
+  if(el.classList.contains('tvx-ilha-conv')||el.classList.contains('tvx-ilha-gx')){el.classList.remove('tvx-ilha-lado','tvx-ilha-curta');el.style.left='';el.style.top='';return}// no cabeçalho do Conversar: no fluxo
   // Mundos no celular: o título "Seus mundos" ocupa o alto; a ilha desce para baixo dele (lote 22, D8)
   let sel=TVX_ILHA_MODOS[onde]||(_tvxDocCel(onde)?'.hd':'')||(onde==='mundos'&&window.innerWidth<=640?'#galaxia .gx-top':'');const lado=sel.charAt(0)==='>';if(lado)sel=sel.slice(1);
   const h=sel&&document.querySelector(sel);
@@ -28489,9 +28495,16 @@ function _tvxIlhaSinc(){
   // Conversar (02/12, Rafa não achava a porta ali): ela mora DENTRO do cabeçalho, no lugar
   // guardado para ela (.cchat-viewslot), em vez de flutuar por cima das abas Chat/Texto.
   // no celular o cabeçalho já não cabe (os botões dali têm 20 px): a porta vira só o olho, no começo da linha Chat/Texto
-  const slot=onde==='conversa'&&document.querySelector(window.innerWidth<=640?'#cchat-overlay .cchat-tabs':'#cchat-overlay .cchat-viewslot');
-  el.classList.toggle('tvx-porta',!!slot);el.classList.toggle('tvx-ilha-conv',!!slot);
-  if(slot){if(el.parentElement!==slot)slot.prepend(el)}
+  const slotConv=onde==='conversa'&&document.querySelector(window.innerWidth<=640?'#cchat-overlay .cchat-tabs':'#cchat-overlay .cchat-viewslot');
+  // Mundos no celular (12/12, Rafa): a porta sai do meio do céu e entra na barra recolhível,
+  // no canto direito da linha da lupa. Barra escondida (Neutro, primeiro céu): volta a flutuar.
+  const gxG=onde==='mundos'&&window.innerWidth<=640&&document.getElementById('gxGrupos');
+  const slotGx=gxG&&!gxG.hidden&&document.getElementById('ggVista');
+  const slot=slotConv||slotGx,eraGx=el.classList.contains('tvx-ilha-gx');
+  el.classList.toggle('tvx-porta',!!slot);el.classList.toggle('tvx-ilha-conv',!!slotConv);el.classList.toggle('tvx-ilha-gx',!!slotGx);
+  if(slotGx){el.style.left='';el.style.top='';el.classList.remove('tvx-ilha-lado','tvx-ilha-curta')}
+  else if(eraGx&&!el.hidden&&_tvxIlhaModo===onde)_tvxIlhaPosicionar(onde);
+  if(slot){if(el.parentElement!==slot)(slotGx?slot.appendChild(el):slot.prepend(el))}
   else{const sel=TVX_ILHA_RAIZ[onde],raiz=sel&&document.querySelector(sel),ok=raiz&&getComputedStyle(raiz).transform==='none';
    const casa=ok?raiz:document.body;if(el.parentElement!==casa||casa.firstElementChild!==el)casa.prepend(el)}
   // Já está lá: não segue a rolagem (pularia a cada segundo); só o resize reposiciona.
@@ -64422,7 +64435,11 @@ function barra(){var b=$g('gxGrupos');if(!b)return;var gs=grupos(),v=mundosVivos
     +'<button type="button" class="gg-lupa" data-lupa="1" aria-label="'+escHtml(t('Procurar mundo'))+'" title="'+escHtml(t('Procurar mundo'))+'"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>'
     +'<input type="search" id="gxBusca" class="gg-busca" role="combobox" aria-autocomplete="list" aria-controls="gxSug" aria-expanded="false" enterkeyhint="search" placeholder="'+escHtml(t('Procurar mundo'))+'" aria-label="'+escHtml(t('Procurar mundo'))+'" value="'+escHtml(G.busca)+'" autocomplete="off">'
     +'<button type="button" class="gg-fecha" data-lupafecha="1" aria-label="'+escHtml(t('Fechar a busca'))+'">×</button>'
-    +'<button type="button" class="gg-zoom" data-z="-1" aria-label="'+escHtml(t('Afastar o céu'))+'" title="'+escHtml(t('Afastar o céu'))+'">−</button><button type="button" class="gg-zoom" data-z="1" aria-label="'+escHtml(t('Aproximar o céu'))+'" title="'+escHtml(t('Aproximar o céu'))+'">+</button>';
+    +'<button type="button" class="gg-zoom" data-z="-1" aria-label="'+escHtml(t('Afastar o céu'))+'" title="'+escHtml(t('Afastar o céu'))+'">−</button><button type="button" class="gg-zoom" data-z="1" aria-label="'+escHtml(t('Aproximar o céu'))+'" title="'+escHtml(t('Aproximar o céu'))+'">+</button>'
+    +'<span class="gg-vista" id="ggVista"></span>';
+  /* (12/12, Rafa) no celular a porta "Mundos ▾" mora aqui, no canto direito da linha da lupa:
+     o innerHTML acima a solta, então ela volta pro lugar na hora (sem esperar o _tvxIlhaSinc) */
+  var il=document.getElementById('tvxIlha');if(il&&il.classList.contains('tvx-ilha-gx'))$g('ggVista').appendChild(il);
   if(foco){var i=$g('gxBusca');i.focus({preventScroll:true});try{i.setSelectionRange(ini,ini)}catch(e){}}}
 function sem(s){return String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase()}
 function apagar(){var q=sem(G.busca.trim()),g=G.grupoVisto;(typeof worlds==='undefined'?[]:worlds).forEach(function(w){if(!w._pw)return;
@@ -65648,7 +65665,16 @@ function _gxRecSinc(){
 }
 /* a alça de cima fica logo abaixo da barra (aberta) ou logo abaixo do título
    (recolhida); a de baixo, encostada no alto da ficha */
+function _gxBarraTopo(){
+  /* (12/12, Rafa) no celular a barra encosta logo abaixo do "Seus mundos · N mundos":
+     antes descia até 146px pra dar lugar à porta "Mundos ▾", que agora mora dentro dela */
+  var gg=document.getElementById('gxGrupos'),top=document.querySelector('#galaxia .gx-top');if(!gg||!top)return;
+  if(window.innerWidth>640){gg.style.top='';return}
+  var b=top.getBoundingClientRect().bottom-galaxia.getBoundingClientRect().top;
+  if(b>0)gg.style.top=Math.round(b+6)+'px';
+}
 function _gxRecPos(){
+  try{_gxBarraTopo()}catch(e){}
   if(!galaxia.classList.contains('gx-toque'))return;
   var a=document.getElementById('gxAlcaTopo'),d=document.getElementById('gxAlcaDet');if(!a||!d)return;
   var gr=galaxia.getBoundingClientRect(),gg=document.getElementById('gxGrupos'),top=document.querySelector('#galaxia .gx-top');
@@ -65674,7 +65700,7 @@ function _gxRecPos(){
   d.title=recD?t('Mostrar o mundo'):t('Recolher o mundo');d.setAttribute('aria-label',d.title);
 }
 function _gxRecAlterna(qual){
-  var r=_gxRecLer();r[qual]=!r[qual];
+  var r=_gxRecLer();r[qual]=!galaxia.classList.contains('rec-'+qual);
   try{localStorage.setItem('vox_gx_recolhe',JSON.stringify(r))}catch(e){}
   try{if(navigator.vibrate)navigator.vibrate(8)}catch(e){}
   _gxRecSinc();
@@ -65727,6 +65753,8 @@ function abrirGalaxia(e,opts){
   _conferirNaTela();
   _mundosContar();
   _gxLarg=window.innerWidth;_gxBase={w:galaxia.offsetWidth,h:galaxia.offsetHeight};
+  /* (12/12, Rafa) a barra de cima começa sempre recolhida ao abrir os mundos; a alça abre */
+  try{var _rc=_gxRecLer();_rc.topo=true;localStorage.setItem('vox_gx_recolhe',JSON.stringify(_rc))}catch(_){}
   try{_gxRecSinc();setTimeout(_gxRecPos,450)}catch(_){}
   cam.yaw=0;cam.pitch=0;cam.dolly=dollyBase;vel.yaw=0;vel.pitch=0;alvo=null;camSuja=true;
   galaxia.setAttribute('aria-hidden','false');
