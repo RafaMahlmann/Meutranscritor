@@ -13232,7 +13232,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.12.9';
+const VOX_VERSION='2026.12.12.10';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -16995,6 +16995,7 @@ let I18N_EN={
 "Mostrar o mundo":"Show the world",
 "Recolher o mundo":"Hide the world",
 'Fechar a busca':'Close search','Mundos encontrados':'Worlds found','Mundo com senha':'Password-protected world',
+'Este é o último card':'This is the last card',
 // [EQUIPE N] traduções novas entram ACIMA desta linha
 "Guias amigáveis nas funções avançadas (diarização, provedores, primeiros usos). Recomendado.":"Friendly guides on advanced features (diarization, providers, first uses). Recommended.",
 "Zerar o app":"Reset the app",
@@ -24695,6 +24696,80 @@ function _flTrazerFrente(id){
 }
 // Devolve o card pro lugar de sempre em #cardsList, respeitando a ordem
 // por data (prepend em addCard = mais novo primeiro).
+/* [EQUIPE N 12/12] Mural no celular/tablet: o card aberto acompanha o dedo.
+   Direita = volta ao mural; esquerda = próximo card (o mais antigo seguinte,
+   na ordem da lista). Só gesto mais horizontal que vertical: a rolagem do
+   texto continua igual. Solta com mola; sem próximo, volta com elástico. */
+let _flDesl=null;
+function _flDeslProximo(id){
+  const card=document.getElementById(id),dt=card?.dataset.dt||'';
+  const lista=document.getElementById('cardsList');if(!lista)return null;
+  return [...lista.querySelectorAll(':scope > .card:not(.proc-card)')].find(c=>(c.dataset.dt||'')<dt&&c.offsetParent!==null&&!c.classList.contains('hidden')&&!c.classList.contains('folder-hidden'))||null;
+}
+function _flDeslLigar(){
+  if(window._flDeslLigado)return;window._flDeslLigado=true;
+  const MOLA='cubic-bezier(.34,1.56,.64,1)';
+  document.addEventListener('touchstart',e=>{
+    _flDesl=null;
+    if(e.touches.length!==1||e.defaultPrevented||viewMode!=='masonry'||!_voxToque())return;
+    const layer=document.getElementById('floatLayer');
+    if(!layer?.classList.contains('float-layer-fixo')||!layer.classList.contains('on'))return;
+    const win=e.target.closest?.('.float-window');if(!win||!layer.contains(win))return;
+    if(e.target.closest('.fl-rz,.drag-handle,input,select,[contenteditable="true"]'))return;
+    const ta=e.target.closest('textarea');if(ta&&ta.selectionStart!==ta.selectionEnd)return;
+    const sel=window.getSelection?.();if(sel&&!sel.isCollapsed&&win.contains(sel.anchorNode))return;
+    // um trilho que rola de lado (chips, tags) fica com o gesto dele
+    for(let el=e.target;el&&el!==win;el=el.parentElement){if(el.scrollWidth>el.clientWidth+2&&/(auto|scroll)/.test(getComputedStyle(el).overflowX))return}
+    const t0=e.touches[0];
+    _flDesl={win,id:win.id.replace('floatwin-',''),x0:t0.clientX,y0:t0.clientY,dx:0,t:performance.now(),vx:0,lx:t0.clientX,lt:performance.now(),modo:null,prox:undefined};
+  },{passive:true});
+  document.addEventListener('touchmove',e=>{
+    const d=_flDesl;if(!d||e.touches.length!==1)return;
+    const tt=e.touches[0],dx=tt.clientX-d.x0,dy=tt.clientY-d.y0;
+    if(!d.modo){
+      if(Math.abs(dx)<10&&Math.abs(dy)<10)return;
+      if(Math.abs(dx)>Math.abs(dy)*1.2){d.modo='lado';d.win.style.transition='none';d.win.classList.add('fl-deslizando');
+        try{document.activeElement?.blur?.()}catch(_){} }
+      else{_flDesl=null;return}
+    }
+    e.preventDefault();
+    const now=performance.now();if(now>d.lt){d.vx=(tt.clientX-d.lx)/(now-d.lt);d.lx=tt.clientX;d.lt=now}
+    if(dx<0&&d.prox===undefined)d.prox=_flDeslProximo(d.id);
+    // sem próximo card: puxar pra esquerda vira elástico (resiste)
+    const efetivo=(dx<0&&!d.prox)?dx*.28:dx;d.dx=dx;
+    d.win.style.translate=efetivo.toFixed(1)+'px 0';
+    d.win.style.rotate=(efetivo/40).toFixed(2)+'deg';
+    d.win.style.opacity=String(Math.max(.55,1-Math.abs(efetivo)/(innerWidth*1.4)));
+  },{passive:false});
+  const soltar=()=>{
+    const d=_flDesl;_flDesl=null;if(!d||d.modo!=='lado')return;
+    const w=d.win,W=innerWidth,lim=Math.min(140,W*.3),rapido=Math.abs(d.vx)>.55;
+    const vai=(d.dx>lim||(rapido&&d.vx>0&&d.dx>30))?'dir':((d.dx<-lim||(rapido&&d.vx<0&&d.dx<-30))&&d.prox)?'esq':null;
+    const reduz=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(!vai){
+      if(d.dx<-lim&&!d.prox&&typeof toast==='function')toast(t('Este é o último card'));
+      w.style.transition=reduz?'none':`translate .38s ${MOLA},rotate .38s ${MOLA},opacity .2s`;
+      w.style.translate='0px 0';w.style.rotate='0deg';w.style.opacity='';
+      setTimeout(()=>{w.classList.remove('fl-deslizando');w.style.transition=''},400);return;
+    }
+    try{if(navigator.vibrate)navigator.vibrate(8)}catch(_){}
+    const sinal=vai==='dir'?1:-1;
+    w.style.transition=reduz?'none':'translate .22s cubic-bezier(.3,.6,.4,1),rotate .22s,opacity .22s';
+    w.style.translate=(sinal*W*1.1).toFixed(0)+'px 0';w.style.rotate=(sinal*12)+'deg';w.style.opacity='0';
+    setTimeout(()=>{
+      if(vai==='dir'){_flFecharJanela(d.id);return}
+      const prox=d.prox;if(!prox?.id){_flFecharJanela(d.id);return}
+      _flAbrirCard(prox.id,null);
+      const nw=document.getElementById('floatwin-'+prox.id);
+      if(nw&&!reduz){nw.style.transition='none';nw.style.translate=(W*.9).toFixed(0)+'px 0';nw.style.rotate='6deg';
+        requestAnimationFrame(()=>requestAnimationFrame(()=>{nw.style.transition=`translate .42s ${MOLA},rotate .42s ${MOLA}`;nw.style.translate='0px 0';nw.style.rotate='0deg';
+          setTimeout(()=>{nw.style.transition='';nw.style.translate='';nw.style.rotate=''},460)}))}
+    },reduz?0:200);
+  };
+  document.addEventListener('touchend',soltar,{passive:true});
+  document.addEventListener('touchcancel',soltar,{passive:true});
+}
+_flDeslLigar();
 function _flReinserirNaLista(card){
   _flDesrotularAlcas(card);
   const lista=document.getElementById('cardsList');
