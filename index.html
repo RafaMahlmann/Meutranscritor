@@ -9145,6 +9145,29 @@ body.larg-puxando,body.larg-puxando *{cursor:ew-resize!important;user-select:non
 .og-voo svg{width:100%;height:100%}
 .og-capa{position:fixed;border-radius:50%;z-index:2002;pointer-events:none;transform:translate(-50%,-50%)}
 html.og-capa-boot body::after{content:'';position:fixed;inset:0;z-index:2002;background:var(--og-capa,#5a7e9a);pointer-events:none}
+.og-de{display:flex;align-items:center;gap:8px;opacity:.62;font-size:12.5px}
+.og-de-r{font-size:10.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--text3);flex:none}
+.og-cam-velho span{text-decoration:line-through;text-decoration-color:var(--text4)}
+.og-seta{display:flex;justify-content:flex-start;padding-left:4px;color:var(--accent);margin:-2px 0}
+.og-seta svg{width:16px;height:16px;animation:ogSeta .9s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes ogSeta{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.og-a.og-aqui{border:1.5px solid var(--accent);background:var(--accent-glow)}
+.og-onde-lista{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.og-onde-l{display:flex;align-items:center;gap:9px;background:var(--bg-input);border-radius:10px;padding:7px 10px;font-size:12.5px;color:var(--text);animation:ogOndeL .36s cubic-bezier(.22,1,.36,1) both}
+.og-onde-l:nth-child(2){animation-delay:.06s}.og-onde-l:nth-child(3){animation-delay:.12s}.og-onde-l:nth-child(4){animation-delay:.18s}
+@keyframes ogOndeL{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+.og-onde-c{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.og-onde-c i{font-style:normal;color:var(--text4);margin:0 2px}
+.og-onde-mais{font-size:11.5px;color:var(--text3);padding:2px 10px}
+.og-fora{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 2px;padding:9px 11px;border-radius:12px;background:var(--bg-input);font-size:12.5px;color:var(--text2)}
+.og-fora .svgi{display:inline-flex;color:var(--text3)}.og-fora .svgi svg{width:15px;height:15px}
+.og-fora span:nth-child(2){flex:1;min-width:0}
+.og-agora{flex:none;font-size:10.5px;font-weight:800;letter-spacing:.3px;color:var(--accent);background:var(--accent-glow);border-radius:999px;padding:2px 7px}
+.og-agora-e{color:var(--text3);background:var(--bg-input)}
+.og-l.og-l-off{opacity:.45;cursor:not-allowed}
+.og-l.og-l-off:hover{background:none}
+.og-onde.og-indo .og-dest{animation:ogMola .32s cubic-bezier(.34,1.56,.64,1)}
+@media (prefers-reduced-motion:reduce){.og-seta svg,.og-onde-l,.og-onde.og-indo .og-dest{animation:none}}
 .card.og-chega{animation:ogChega .42s cubic-bezier(.22,1,.36,1) calc(var(--og-i,0)*45ms) both,ogBrilha 1.3s ease-out calc(var(--og-i,0)*45ms + .42s) 1}
 @keyframes ogChega{from{opacity:0;transform:translateY(18px) scale(.95)}to{opacity:1;transform:none}}
 @keyframes ogBrilha{0%{box-shadow:0 0 0 0 var(--accent-glow),0 0 0 2px var(--accent)}60%{box-shadow:0 0 0 12px transparent,0 0 0 2px var(--accent)}100%{box-shadow:0 0 0 0 transparent,0 0 0 0 transparent}}
@@ -13157,7 +13180,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.12.2';
+const VOX_VERSION='2026.12.12.3';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -13921,8 +13944,12 @@ async function _mundoChecarPendente(){
   if(!pacote)return;
   await _idbSetBruto(VOX_TRANSF_CHAVE,null).catch(()=>{});
   const mesmoMundo=pacote.origem===_mundoAtivo;
+  // Mudança com destino já escolhido (tela "já tem tudo", 12/12): entra no
+  // lugar escolhido, sem a pergunta "onde guardar?" de novo.
+  const ap=!mesmoMundo&&pacote.destino?_ogDestinoAplicar(pacote):null;
   const r=await _mundoImportarPacote(pacote);
-  if(mesmoMundo)return; // cancelou a troca — voltou pro mesmo lugar, sem "chegou"
+  if(mesmoMundo){try{sessionStorage.removeItem(OG_CAPA_CHEGA)}catch(e){}document.documentElement.classList.remove('og-capa-boot');return} // cancelou a troca — voltou pro mesmo lugar, sem "chegou"
+  if(ap){_ogChegadaMudanca(pacote,r,ap);return}
   toast(t('📦 {n} notas e {m} subpastas agora moram aqui').replace('{n}',r.notas).replace('{m}',r.subpastas));
   if(r.raiz)setTimeout(()=>_chegadaPerguntar(r.raiz),900);
   // Juice: o mesmo "afundar e voltar" que o chip do mundo ativo já faz ao
@@ -16808,6 +16835,48 @@ let I18N_EN={
 "Prefiro como subpasta":"I'd rather make it a subfolder",
 "Juntar as duas":"Merge the two",
 "Vai morar em":"Will live in",
+// ── [EQUIPE C] Já tem tudo: onde estão e mudar de lugar (12/12/2026) ──
+"Você já tem todas estas notas. Nada novo pra pôr: elas já moram aqui.":"You already have all these notes. Nothing new to add: they already live here.",
+"Você já tem estas notas, mas elas estão guardadas fora da vista.":"You already have these notes, but they are tucked away out of sight.",
+"Elas já estão aí.":"They're already there.",
+"Levar para “{m}”":"Take to “{m}”",
+"Levar para “{p}”":"Take to “{p}”",
+"Criar a pasta e levar":"Create the folder and take them",
+"Deixar soltas no mundo":"Leave them loose in the world",
+"Levar para o primeiro nível":"Take to the top level",
+"{n} lugares":"{n} places",
+"a pasta tem mais {n}":"the folder has {n} more",
+"Soltas, sem pasta, em “{m}”":"Loose, with no folder, in “{m}”",
+"…e mais {n} lugares":"…and {n} more places",
+"1 está na Lixeira":"1 is in the Trash",
+"{n} estão na Lixeira":"{n} are in the Trash",
+"1 está no Arquivo":"1 is in the Archive",
+"{n} estão no Arquivo":"{n} are in the Archive",
+"Trazer de volta":"Bring back",
+"Vai pra":"Goes to",
+"Elas moram em":"They live in",
+"Elas estão":"They are",
+"Elas estão em {n} lugares":"They are in {n} places",
+"Elas estão guardadas fora da vista":"They are tucked away out of sight",
+"Mudar de lugar":"Move somewhere else",
+"Deixar onde está":"Leave it where it is",
+"Ver as notas":"See the notes",
+"é ela":"this one",
+"Solta no mundo (primeiro nível)":"Loose in the world (top level)",
+"Sem pasta (soltas no mundo)":"No folder (loose in the world)",
+"Numa pasta nova: “{p}”":"In a new folder: “{p}”",
+"Sua nota está em {lugar}":"Your note is in {lugar}",
+"Suas {n} notas estão em {lugar}":"Your {n} notes are in {lugar}",
+"Voltou 1 nota pro lugar dela.":"1 note went back to its place.",
+"Voltaram {n} notas pro lugar delas.":"{n} notes went back to their place.",
+"“{p}” agora mora em {lugar}":"“{p}” now lives in {lugar}",
+"↩ Voltou pro lugar de antes":"↩ Back where it was",
+"1 nota agora mora em {lugar}":"1 note now lives in {lugar}",
+"{n} notas agora moram em {lugar}":"{n} notes now live in {lugar}",
+"Não deu para levar para outro mundo agora. Espere um instante e tente de novo.":"Couldn't take it to another world right now. Wait a moment and try again.",
+"“{p}” chegou e mora em {lugar}":"“{p}” arrived and lives in {lugar}",
+"1 nota chegou em {lugar}":"1 note arrived in {lugar}",
+"{n} notas chegaram em {lugar}":"{n} notes arrived in {lugar}",
 "Fechar a lista":"Close the list",
 "Trocar lugar":"Change place",
 "Este mundo tem senha. Digite para ver as pastas dele.":"This world has a password. Type it to see its folders.",
@@ -52452,13 +52521,16 @@ function _txpTelaPronto(){
   // "adicionei e nada mudou?".
   const ja=new Set([...document.querySelectorAll('.card:not(.proc-card)')].map(c=>(c.dataset.dt||'')+'|'+(c.querySelector('textarea')?.value||'').slice(0,60)));
   const novas=p.itens.filter(i=>!ja.has((i.dt||'')+'|'+String(i.text||'').slice(0,60))).length;
+  if(!novas)_ogTelaJaTem(p);
+  const mv=!novas&&_og?_og.mover:null;
   const falaConf=!novas
-    ?_txcCarteiro(t('Você já tem todas estas notas. Nada novo pra pôr.'),'erro')
+    ?(mv.vivos.length?_txcCarteiro(t('Você já tem todas estas notas. Nada novo pra pôr: elas já moram aqui.'),'ok')
+      :_txcCarteiro(t('Você já tem estas notas, mas elas estão guardadas fora da vista.'),'erro'))
     :novas<p.itens.length
       ?_txcCarteiro(t('Você já tem parte desta pasta. Chegaram {n} notas novas; as repetidas não entram de novo.').replace('{n}',novas))
       :_txcCarteiro(pasta?t('Chegou “{pasta}”. Escolha onde ela vai morar.').replace('{pasta}',escHtml(p.nome||t('Pasta')))
         :(p.itens.length===1?t('Chegou 1 card. Escolha onde ele vai ficar.'):t('Chegaram {n} cards. Escolha onde eles vão ficar.').replace('{n}',p.itens.length)),'ok');
-  if(novas){_ogIniciar(p);_og.novas=novas}else _og=null;
+  if(novas){_ogIniciar(p);_og.novas=novas}
   const ov=_txOverlay();
   ov.innerHTML=`<div class="tx-modal og-modal"><button class="tx-close" onclick="closeTxOverlay()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     <div class="tx-title"><span class="svgi">${ICO.receber}</span> ${pasta?t('Pasta recebida'):t('Cards recebidos')}</div>
@@ -52467,9 +52539,9 @@ function _txpTelaPronto(){
     ${p.falhas?`<div class="tx-warn">⚠️ ${(p.falhas===1?t('1 envelope não abriu (senha diferente ou link cortado) e ficou de fora.'):t('{n} envelopes não abriram (senha diferente ou link cortado) e ficaram de fora.').replace('{n}',p.falhas))}<br><br>${_txpDicaCortado()}</div>`:''}
     ${p.prontas<p.total?`<div class="tx-warn">${t('Ainda faltam envelopes. Você pode adicionar estes cards agora e receber o resto depois — o Vox não vai duplicar o que já entrou.')}</div>`:''}
     <div class="tx-preview">${p.itens.slice(0,6).map(i=>'• '+escHtml((i.sessionName||i.text||'').slice(0,70))).join('\n')}${p.itens.length>6?'\n'+t('…e mais {n}').replace('{n}',p.itens.length-6):''}</div>
-    ${novas?'<div class="og-box" id="ogBox"></div>':`<div class="tx-row"><button class="tx-btn ghost" onclick="txpCancelarRecebimento('${escJs(_txpRx.fid||'')}')">${t('Fechar')}</button></div>`}</div>`;
+    <div class="og-box" id="ogBox"></div></div>`;
   ov.classList.add('on');
-  if(novas)_ogPintar();
+  if(novas)_ogPintar();else _ogPintarJaTem();
 }
 // Guarda no lugar que a tela está mostrando (o palpite, se ninguém trocou).
 // Os testes antigos chamam direto: sem tela nenhuma, vale o palpite.
@@ -52656,7 +52728,7 @@ function _ogPrateleiraHtml(){
     <div class="tx-row"><button type="button" class="tx-btn primary" id="ogCofreBtn" onclick="_ogAbrirCofre()">${t('Abrir')}</button></div></div>`;
   const n=_ogPastas(ver).length;
   return chips+(n>8?`<input type="search" class="og-busca" id="ogBusca" placeholder="${escHtml(t('Procurar pasta'))}" aria-label="${escHtml(t('Procurar pasta'))}" value="${escHtml(o.busca)}" oninput="_og.busca=this.value;_ogPintarLista()">`:'')
-    +`<div class="og-lista" id="ogLista">${_ogListaHtml()}</div>`;
+    +`<div class="og-lista" id="ogLista">${o.mover?_ogListaMoverHtml():_ogListaHtml()}</div>`;
 }
 function _ogListaHtml(){
   const o=_og,ver=o.ver,d=o.dest,pasta=o.tipo==='pasta',q=_ogNorm(o.busca);
@@ -52680,21 +52752,30 @@ function _ogListaHtml(){
   else if(!arv.length)html+=`<div class="og-vazio">${t('Este mundo ainda não tem pastas.')}</div>`;
   return html;
 }
-function _ogPintarLista(){const l=document.getElementById('ogLista');if(l&&_og)l.innerHTML=_ogListaHtml()}
+function _ogPintarLista(){const l=document.getElementById('ogLista');if(l&&_og)l.innerHTML=_og.mover?_ogListaMoverHtml():_ogListaHtml()}
 function _ogMola(el){if(!el||_voxReduzMov())return;el.classList.remove('og-mola');void el.offsetWidth;el.classList.add('og-mola');setTimeout(()=>el.classList.remove('og-mola'),360)}
 function ogTrocar(){
   if(!_og)return;
   _og.prat=!_og.prat;
   if(_og.prat){_og.ver=_og.dest.m;_og.busca='';_og.abrindo=true}
-  _ogPintar();
+  _ogRepintar();
   if(_og.prat)document.querySelector('#ogBox .og-prat')?.scrollIntoView({block:'nearest',behavior:_voxReduzMov()?'auto':'smooth'});
 }
 function _ogVerMundo(mid){
-  if(!_og)return;_og.ver=mid;_og.busca='';_ogPintar();
+  if(!_og)return;_og.ver=mid;_og.busca='';_ogRepintar();
   if(_ogFechado(mid))setTimeout(()=>document.getElementById('ogSenha')?.focus(),60);
 }
 function _ogEscolher(mid,chave){
   const o=_og;if(!o)return;
+  if(o.mover){
+    const d={m:mid,modo:chave==='__raiz'?'raiz':chave==='__solto'?'solto':chave==='__nova'?'nova':'dentro',p:chave.startsWith('__')?null:chave};
+    if(mid===_mundoAtivo&&o.mover.pasta&&d.p&&(d.p===o.mover.pasta||isDescendantOf(d.p,o.mover.pasta)))return;
+    o.prat=false;
+    if(_ogMesmoLugar(d)){o.escolheu=false;o.aviso=t('Elas já estão aí.');o.dest={m:_mundoAtivo,modo:'aqui',p:o.mover.pasta||null}}
+    else{o.dest=d;o.escolheu=true;o.aviso=''}
+    _ogPintarJaTem();_ogMola(document.querySelector('#ogBox .og-vai'));
+    return;
+  }
   let modo,p=null;
   if(chave==='__nova')modo='nova';
   else if(chave==='__solto')modo='solto';
@@ -52706,7 +52787,7 @@ function _ogEscolher(mid,chave){
     }
   }
   o.dest={m:mid,modo,p,porque:'escolha'};o.escolheu=true;o.prat=false;
-  _ogPintar();
+  _ogRepintar();
   _ogMola(document.querySelector('#ogBox .og-vai'));
 }
 function _ogModo(modo){if(!_og)return;_og.dest={..._og.dest,modo};_ogPintar();_ogMola(document.querySelector('#ogBox .og-fant'))}
@@ -52750,7 +52831,7 @@ async function _ogAbrirCofre(){
     }else if(v&&v.pastas)nomes=v.pastas;
   }catch(e){}
   o.nomes[mid]=nomes;o.dek[mid]=dek;
-  _ogPintar();
+  _ogRepintar();
 }
 function _ogLembrar(tipo,d){
   let mem={};try{mem=JSON.parse(VOX_LS.get(OG_ULTIMO)||'{}')||{}}catch(e){}
@@ -52979,6 +53060,336 @@ try{
   const _ogP=JSON.parse(sessionStorage.getItem(OG_PEND)||'null');
   if(_ogP&&_ogP.mundo===_mundoAtivo&&!_voxReduzMov()){
     document.documentElement.style.setProperty('--og-capa',_ogEsferaBg(_ogP.cor));
+    document.documentElement.classList.add('og-capa-boot');
+    setTimeout(()=>document.documentElement.classList.remove('og-capa-boot'),6000);// rede de segurança
+  }
+}catch(e){}
+// ══ JÁ TEM TUDO: ONDE ESTÃO E MUDAR DE LUGAR (12/12/2026) ═══════════════════
+// "Você já tem todas estas notas" era um beco: só Fechar. O Rafa: "ele vai
+// localizar onde estão essas notas, vai dizer a pasta… e perguntar se a pessoa
+// quer mudar o lugar dessa pasta pra outro lugar ou pra outro mundo". Agora a
+// tela diz ONDE elas moram (pasta e mundo; espalhadas, soltas, na Lixeira ou
+// no Arquivo), deixa VER as notas e, se a pessoa quiser, MUDA o lugar com a
+// mesma prateleira do "Trocar lugar". Pasta inteira num lugar só: muda a PASTA
+// (com as subpastas); espalhadas ou soltas: mudam as NOTAS.
+const OG_CAPA_CHEGA='vox_mover_capa';   // sessionStorage: a capa do planeta no destino
+function _ogAssinatura(dt,txt){return (dt||'')+'|'+String(txt||'').slice(0,60)}
+// Acha as notas iguais às que chegaram (mesma assinatura do "já tem") e diz
+// onde cada uma mora. `pasta` = a pasta que abraça todas as vivas, quando é
+// uma pasta só (ou a mesma árvore): é ela que muda de lugar, inteira.
+function _ogOndeEstao(p){
+  const quer=new Set(p.itens.map(i=>_ogAssinatura(i.dt,i.text)));
+  const cards=[...document.querySelectorAll('#cardsList .card:not(.proc-card)')]
+    .filter(c=>quer.has(_ogAssinatura(c.dataset.dt,c.querySelector('textarea')?.value)));
+  const lix=cards.filter(c=>_cardNaLixeira(c));
+  const arq=cards.filter(c=>!_cardNaLixeira(c)&&_cardArquivado(c));
+  const vivos=cards.filter(c=>!_cardNaLixeira(c)&&!_cardArquivado(c));
+  const por=new Map();
+  vivos.forEach(c=>{
+    let f=c.dataset.folder||'';
+    if(f&&!folders.some(x=>x.id===f))f='';// pasta que não existe mais: na prática está solta
+    por.set(f,[...(por.get(f)||[]),c]);
+  });
+  const grupos=[...por.entries()].map(([fid,cs])=>({fid,ids:cs.map(c=>c.id),n:cs.length}))
+    .sort((a,b)=>b.n-a.n||(a.fid?0:1)-(b.fid?0:1));
+  let pasta=null;
+  if(vivos.length&&grupos.every(g=>g.fid)){
+    const cam=grupos.map(g=>getFolderPath(g.fid).map(x=>x.id));
+    let lca=null;
+    for(let k=0;k<cam[0].length;k++){const id=cam[0][k];if(cam.every(c=>c[k]===id))lca=id;else break}
+    const nomeLca=lca?_ogNorm((folders.find(f=>f.id===lca)||{}).name):'';
+    if(lca&&(grupos.some(g=>g.fid===lca)||(nomeLca&&nomeLca===_ogNorm(p.nome))))pasta=lca;
+  }
+  const naPasta=pasta?getCardsInFolderTree(pasta).filter(c=>!_cardNaLixeira(c)&&!_cardArquivado(c)).length:0;
+  return {cards,vivos,lix,arq,grupos,pasta,naPasta};
+}
+function _ogMundoNome(mid){return (_ogMundo(mid)||{}).nome||''}
+// O caminho de um lugar do mundo aberto: "Oficina › Bugs" (o mundo só aparece
+// quando a pessoa tem mais de um).
+function _ogCaminhoAqui(fid,mid){
+  mid=mid||_mundoAtivo;
+  const segs=[...(_ogMundos().length>1?[_ogMundoNome(mid)]:[]),...(fid?_ogCaminho(mid,fid):[])].filter(Boolean);
+  return segs.length?segs:[t('Tudo')];
+}
+function _ogCamHtml(segs,fimNovo){
+  return segs.map((s,k)=>`<span${k===segs.length-1?' class="og-fim'+(fimNovo?' og-novo':'')+'"':''}>${escHtml(s)}</span>`).join(' <i>›</i> ');
+}
+function _ogTelaJaTem(p){
+  _ogIniciar(p);
+  const o=_og,onde=_ogOndeEstao(p);
+  o.mover=onde;
+  o.tipo=onde.pasta?'pasta':'cards';
+  o.nome=onde.pasta?((folders.find(f=>f.id===onde.pasta)||{}).name||String(p.nome||t('Pasta'))):String(p.nome||t('Recebidos')).slice(0,80);
+  o.dest={m:_mundoAtivo,modo:'aqui',p:onde.pasta||null};
+  o.escolheu=false;o.ver=_mundoAtivo;
+}
+// Já está aí? Escolher o mesmo lugar não move nada.
+function _ogMesmoLugar(d){
+  const o=_og,mv=o.mover;if(d.m!==_mundoAtivo)return false;
+  if(mv.pasta){
+    const f=folders.find(x=>x.id===mv.pasta);
+    const pai=f&&f.parentId||null;
+    return (d.modo==='raiz'&&!pai)||(d.modo==='dentro'&&d.p===pai);
+  }
+  if(d.modo==='solto')return mv.grupos.length===1&&!mv.grupos[0].fid;
+  if(d.modo==='dentro')return mv.grupos.length===1&&mv.grupos[0].fid===d.p;
+  return false;
+}
+function _ogRotuloMover(){
+  const d=_og.dest;
+  if(d.m!==_mundoAtivo&&d.modo!=='dentro')return t('Levar para “{m}”').replace('{m}',_ogCorta(_ogMundoNome(d.m)));
+  if(d.modo==='dentro')return t('Levar para “{p}”').replace('{p}',_ogCorta((_ogPastas(d.m).find(f=>f.id===d.p)||{}).name));
+  if(d.modo==='nova')return t('Criar a pasta e levar');
+  if(d.modo==='solto')return t('Deixar soltas no mundo');
+  return t('Levar para o primeiro nível');
+}
+function _ogPintarJaTem(){
+  const box=document.getElementById('ogBox');if(!box||!_og||!_og.mover)return;
+  const o=_og,mv=o.mover,d=o.dest,mA=_ogMundo(_mundoAtivo)||{nome:'',c:_mundoPaleta(0)};
+  const tot=o.p.itens.length,vivos=mv.vivos.length;
+  let corpo='';
+  if(o.escolheu){
+    // De → Para: o lugar de agora apagadinho, o novo aceso, com a pasta (ou as notas) já desenhada lá.
+    const mD=_ogMundo(d.m)||mA;
+    const deSegs=mv.pasta?_ogCaminhoAqui(mv.pasta):(mv.grupos.length===1?_ogCaminhoAqui(mv.grupos[0].fid):[t('{n} lugares').replace('{n}',mv.grupos.length)]);
+    const destF=d.modo==='dentro'?_ogPastas(d.m).find(f=>f.id===d.p):null;
+    const paraSegs=[...(_ogMundos().length>1?[mD.nome]:[]),...(destF?_ogCaminho(d.m,destF.id):[]),
+      ...(mv.pasta?[o.nome]:(d.modo==='nova'?[o.nome]:[]))].filter(Boolean);
+    const qtd=vivos===1?t('1 nota'):t('{n} notas').replace('{n}',mv.pasta?mv.naPasta:vivos);
+    corpo=`<div class="og-de"><span class="og-de-r">${t('Agora')}</span><div class="og-cam og-cam-velho">${_ogCamHtml(deSegs)}</div></div>
+      <div class="og-seta" aria-hidden="true">${ICO.chevronDown}</div>
+      <div class="og-dest"><span class="og-esf" style="background:${_ogEsferaBg(mD.c)}"></span><div class="og-cam">${_ogCamHtml(paraSegs.length?paraSegs:[mD.nome],true)}${d.modo==='solto'?` <em>${t('(sem pasta)')}</em>`:''}</div></div>
+      <div class="og-arv"><div class="og-a og-fant">${mv.pasta||d.modo==='nova'?ICO.folder:ICO.layers}<span class="og-a-n">${escHtml(mv.pasta||d.modo==='nova'?o.nome:qtd)}</span>${mv.pasta||d.modo==='nova'?`<span class="og-a-q">· ${escHtml(qtd)}</span>`:''}</div></div>`;
+  }else if(mv.pasta){
+    const f=folders.find(x=>x.id===mv.pasta)||{};
+    const pai=f.parentId?folders.find(x=>x.id===f.parentId):null;
+    const extra=mv.naPasta>vivos?` · ${t('a pasta tem mais {n}').replace('{n}',mv.naPasta-vivos)}`:'';
+    corpo=`<div class="og-dest"><span class="og-esf" style="background:${_ogEsferaBg(mA.c)}"></span><div class="og-cam">${_ogCamHtml(_ogCaminhoAqui(mv.pasta))}</div></div>
+      <div class="og-arv">${pai?`<div class="og-a"><span class="og-dot" style="background:${safeColor(pai.color)}"></span><span class="og-a-n">${escHtml(pai.name)}</span></div>`
+        :`<div class="og-a"><span class="og-esf og-esf-p" style="background:${_ogEsferaBg(mA.c)}"></span><span class="og-a-n">${escHtml(mA.nome)}</span></div>`}
+        <div class="og-a og-aqui"><span class="og-dot" style="background:${safeColor(f.color)}"></span><span class="og-a-n">${escHtml(f.name||'')}</span><span class="og-a-q">· ${t('{a} de {b}').replace('{a}',vivos).replace('{b}',tot)}${escHtml(extra)}</span></div></div>`;
+  }else if(vivos){
+    const max=4,lin=mv.grupos.slice(0,max).map(g=>{
+      const f=g.fid?folders.find(x=>x.id===g.fid):null;
+      return `<div class="og-onde-l">${f?`<span class="og-dot" style="background:${safeColor(f.color)}"></span>`:`<span class="svgi og-l-i">${ICO.layers}</span>`}
+        <span class="og-onde-c">${f?_ogCamHtml(_ogCaminhoAqui(g.fid)):escHtml(t('Soltas, sem pasta, em “{m}”').replace('{m}',mA.nome||t('Tudo')))}</span><span class="og-a-q">${g.n}</span></div>`;
+    }).join('');
+    const mais=mv.grupos.length>max?`<div class="og-onde-mais">${t('…e mais {n} lugares').replace('{n}',mv.grupos.length-max)}</div>`:'';
+    corpo=`<div class="og-onde-lista">${lin}${mais}</div>`;
+  }
+  const fora=[];
+  if(mv.lix.length)fora.push(mv.lix.length===1?t('1 está na Lixeira'):t('{n} estão na Lixeira').replace('{n}',mv.lix.length));
+  if(mv.arq.length)fora.push(mv.arq.length===1?t('1 está no Arquivo'):t('{n} estão no Arquivo').replace('{n}',mv.arq.length));
+  const avisoFora=fora.length?`<div class="og-fora"><span class="svgi">${mv.lix.length?ICO.trash:ICO.archive}</span><span>${escHtml(fora.join(' · '))}</span><button type="button" class="og-alt" onclick="ogTrazerDeVolta()">${t('Trazer de volta')}</button></div>`:'';
+  const porque=o.aviso?`<div class="og-porque"><span class="svgi">${ICO.sparkles}</span><span>${escHtml(o.aviso)}</span></div>`:'';
+  const cab=o.escolheu?t('Vai pra'):(mv.pasta?t('Elas moram em'):vivos?(mv.grupos.length===1&&!mv.grupos[0].fid?t('Elas estão'):t('Elas estão em {n} lugares').replace('{n}',mv.grupos.length)):t('Elas estão guardadas fora da vista'));
+  const trocar=vivos?`<button type="button" class="og-trocar" aria-expanded="${o.prat}" onclick="ogTrocar()">${o.prat?t('Fechar a lista'):t('Mudar de lugar')}<span class="svgi${o.prat?' og-gira':''}">${ICO.chevronDown}</span></button>`:'';
+  const botoes=o.escolheu
+    ?`<button class="tx-btn primary og-ok" id="ogOk" onclick="ogMover()"><span class="svgi">${ICO.check}</span><span>${escHtml(_ogRotuloMover())}</span></button><button class="tx-btn ghost og-depois" onclick="ogDeixarOnde()">${t('Deixar onde está')}</button>`
+    :vivos
+      ?`<button class="tx-btn primary og-ok" id="ogOk" onclick="ogVerNotas()"><span class="svgi">${ICO.eye}</span><span>${t('Ver as notas')}</span></button><button class="tx-btn ghost og-depois" onclick="ogFecharJaTem()">${t('Fechar')}</button>`
+      :`<button class="tx-btn primary og-ok" id="ogOk" onclick="ogTrazerDeVolta()"><span class="svgi">${ICO.undo}</span><span>${t('Trazer de volta')}</span></button><button class="tx-btn ghost og-depois" onclick="ogFecharJaTem()">${t('Fechar')}</button>`;
+  box.innerHTML=`<div class="og-vai og-onde${o.escolheu?' og-indo':''}" aria-live="polite">
+      <div class="og-vai-cab"><span>${cab}</span>${trocar}</div>
+      ${corpo}${porque}
+    </div>
+    ${avisoFora}
+    ${o.prat?`<div class="og-prat${o.abrindo&&!_voxReduzMov()?' og-abre':''}">${_ogPrateleiraHtml()}</div>`:''}
+    <div class="tx-row">${botoes}</div>`;
+  o.abrindo=false;
+}
+// A prateleira, no modo "mudar": a pasta que muda (e o que mora dentro dela)
+// não pode ser destino de si mesma; o lugar de agora ganha o selo "agora".
+function _ogListaMoverHtml(){
+  const o=_og,mv=o.mover,ver=o.ver,d=o.dest,q=_ogNorm(o.busca),aqui=ver===_mundoAtivo;
+  const counts=aqui?getFolderCounts():null;
+  const proibida=new Set(aqui&&mv.pasta?[mv.pasta,...getFolderDescendants(mv.pasta)]:[]);
+  const paiAgora=aqui&&mv.pasta?((folders.find(f=>f.id===mv.pasta)||{}).parentId||'__raiz'):(aqui&&mv.grupos.length===1?(mv.grupos[0].fid||'__solto'):null);
+  const sel=(chave)=>o.escolheu&&d.m===ver&&((chave==='__raiz'&&d.modo==='raiz')||(chave==='__solto'&&d.modo==='solto')||(chave==='__nova'&&d.modo==='nova')||(d.modo==='dentro'&&d.p===chave));
+  const agora=`<span class="og-agora">${t('agora')}</span>`;
+  const linha=(chave,ico,nome,lvl,extra,off)=>{
+    const on=sel(chave);
+    return `<button type="button" class="og-l${on?' on':''}${off?' og-l-off':''}" data-og="${escHtml(ver+'|'+chave)}" style="--lvl:${Math.min(lvl,5)}"${off?' disabled aria-disabled="true"':''} onclick="_ogEscolher('${escJs(ver)}','${escJs(chave)}')">${ico}<span class="og-l-n">${escHtml(nome)}</span>${extra||''}${on?`<span class="og-l-ok">${ICO.check}</span>`:''}</button>`;
+  };
+  let html='';
+  if(!q){
+    html+=mv.pasta
+      ?linha('__raiz',`<span class="svgi og-l-i">${ICO.folder}</span>`,t('Solta no mundo (primeiro nível)'),0,paiAgora==='__raiz'?agora:'')
+      :linha('__solto',`<span class="svgi og-l-i">${ICO.layers}</span>`,t('Sem pasta (soltas no mundo)'),0,paiAgora==='__solto'?agora:'')
+        +linha('__nova',`<span class="svgi og-l-i">${ICO.folderPlus}</span>`,t('Numa pasta nova: “{p}”').replace('{p}',_ogCorta(o.nome)),0);
+  }
+  const arv=_ogArvore(_ogPastas(ver)).filter(f=>!q||_ogNorm(f.name).includes(q));
+  arv.forEach(f=>{
+    const off=proibida.has(f.id);
+    const ext=(paiAgora===f.id?agora:'')+(off&&f.id===mv.pasta?`<span class="og-agora og-agora-e">${t('é ela')}</span>`:'')+(counts?`<span class="og-l-q">${getFolderCount(f.id,counts)}</span>`:'');
+    html+=linha(f.id,`<span class="og-dot" style="background:${safeColor(f.color)}"></span>`,f.name,q?0:f.lvl,ext,off);
+  });
+  if(!arv.length&&q)html+=`<div class="og-vazio">${t('Nenhuma pasta com esse nome.')}</div>`;
+  else if(!arv.length)html+=`<div class="og-vazio">${t('Este mundo ainda não tem pastas.')}</div>`;
+  return html;
+}
+function _ogRepintar(){if(_og&&_og.mover)_ogPintarJaTem();else _ogPintar()}
+function ogDeixarOnde(){
+  const o=_og;if(!o||!o.mover)return;
+  o.escolheu=false;o.aviso='';o.dest={m:_mundoAtivo,modo:'aqui',p:o.mover.pasta||null};o.prat=false;
+  _ogPintarJaTem();_ogMola(document.querySelector('#ogBox .og-vai'));
+}
+function _ogJaTemLimpar(){
+  const fid=_txpRx&&_txpRx.fid;
+  // Os envelopes desta pasta não têm nada de novo: saem da caixa de correio.
+  if(fid)txpCancelarRecebimento(fid);else closeTxOverlay();
+  _og=null;
+}
+function ogFecharJaTem(){_ogJaTemLimpar()}
+// Ver as notas: abre o lugar delas e cada uma acende, como numa chegada.
+function ogVerNotas(){
+  const o=_og;if(!o||!o.mover)return;
+  const mv=o.mover,alvo=mv.pasta||(mv.grupos.length===1?mv.grupos[0].fid:null);
+  const ids=mv.vivos.map(c=>c.id),origem=document.getElementById('ogOk')?.getBoundingClientRect()||null;
+  _ogJaTemLimpar();
+  _ogAcender(alvo,ids,origem);
+  const lugar=alvo?_ogLugarTexto(alvo):(mv.grupos.length>1?t('{n} lugares').replace('{n}',mv.grupos.length):_ogLugarTexto(null));
+  toast(ids.length===1?t('Sua nota está em {lugar}').replace('{lugar}',lugar):t('Suas {n} notas estão em {lugar}').replace('{n}',ids.length).replace('{lugar}',lugar));
+}
+// O mesmo brilho da chegada (_ogChegada), sem guardar nada: abre a pasta, o
+// ícone voa até ela e as notas acendem uma atrás da outra.
+function _ogAcender(alvo,ids,origem){
+  const calmo=_voxReduzMov();
+  selectFolder(alvo||null);
+  const alvoEl=document.querySelector(`.folder-item[data-fid="${CSS.escape(alvo||'')}"]`);
+  const ar=alvoEl&&alvoEl.getBoundingClientRect();
+  const aVista=ar&&ar.width>0&&ar.right>0&&ar.left<innerWidth&&ar.bottom>0&&ar.top<innerHeight;
+  if(aVista){if(!calmo&&origem)_ogVoo(origem,ar,()=>_ogMola(alvoEl));else _ogMola(alvoEl)}
+  const cards=ids.map(id=>document.getElementById(id)).filter(c=>c&&c.offsetParent!==null);
+  setTimeout(()=>{
+    const prim=cards.filter(c=>c.isConnected&&c.offsetParent!==null).sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top)[0];
+    if(!prim)return;const q=prim.getBoundingClientRect();
+    if(q.top<70||q.top>innerHeight*.6)window.scrollBy({top:q.top-Math.min(140,innerHeight*.2),behavior:calmo?'auto':'smooth'});
+  },160);
+  cards.slice(0,14).forEach((c,k)=>{
+    c.classList.remove('og-chega','og-calmo');void c.offsetWidth;
+    c.style.setProperty('--og-i',k);c.classList.add(calmo?'og-calmo':'og-chega');
+    setTimeout(()=>{c.classList.remove('og-chega','og-calmo');c.style.removeProperty('--og-i')},calmo?300:1800+k*45);
+  });
+}
+// Lixeira/Arquivo: traz de volta para onde estavam (a pasta inteira volta junta,
+// como no Restaurar de sempre) e a tela se refaz já com elas à vista.
+function ogTrazerDeVolta(){
+  const o=_og;if(!o||!o.mover)return;
+  const mv=o.mover,topo=(fid,marca)=>{let f=folders.find(x=>x.id===fid),achou=null,k=0;while(f&&k++<20){if(f[marca])achou=f.id;f=f.parentId?folders.find(x=>x.id===f.parentId):null}return achou};
+  const pastasLix=new Set(),pastasArq=new Set();
+  mv.lix.forEach(c=>{if(c.dataset.del==='1')restaurarDaLixeira(c.id,true);const top=topo(c.dataset.folder||'','del');if(top)pastasLix.add(top)});
+  pastasLix.forEach(id=>restaurarPastaDaLixeira(id,true));
+  mv.arq.forEach(c=>{if(c.dataset.arch==='1')desarquivarCard(c.id,true);const top=topo(c.dataset.folder||'','arch');if(top)pastasArq.add(top)});
+  pastasArq.forEach(id=>desarquivarPasta(id,true));
+  saveHistory();renderFolders();applyFolderFilter();
+  const n=mv.lix.length+mv.arq.length;
+  const p=o.p;_ogTelaJaTem(p);_og.aviso=n===1?t('Voltou 1 nota pro lugar dela.'):t('Voltaram {n} notas pro lugar delas.').replace('{n}',n);
+  _ogPintarJaTem();_ogMola(document.querySelector('#ogBox .og-vai'));
+}
+// Muda o lugar. No mundo aberto: a pasta troca de pai (ou as notas trocam de
+// pasta), o ícone voa até lá e o aviso traz Desfazer. Outro mundo: o mesmo
+// pacote da mudança de mundo de sempre, com o destino já escolhido — chega lá
+// sem perguntar de novo.
+async function ogMover(){
+  const o=_og;if(!o||!o.mover||o.indo||!o.escolheu)return;
+  const mv=o.mover,d={...o.dest};
+  if(d.m!==_mundoAtivo)return _ogMoverParaMundo(o,d);
+  const origem=document.getElementById('ogOk')?.getBoundingClientRect()||null;
+  o.indo=true;
+  let desfazer,alvo,ids,msg;
+  if(mv.pasta){
+    const f=folders.find(x=>x.id===mv.pasta);if(!f){o.indo=false;return}
+    const antes=f.parentId||null,novoPai=d.modo==='dentro'?d.p:null;
+    if(novoPai&&(novoPai===f.id||isDescendantOf(novoPai,f.id))){o.indo=false;return}
+    f.parentId=novoPai;
+    if(novoPai)getFolderPath(novoPai).forEach(x=>folderExpanded.add(x.id));
+    saveFolders();
+    alvo=f.id;ids=getCardsInFolderTree(f.id).map(c=>c.id);
+    msg=t('“{p}” agora mora em {lugar}').replace('{p}',f.name).replace('{lugar}',_ogLugarTexto(novoPai));
+    desfazer=()=>{f.parentId=antes;saveFolders();renderFolders();applyFolderFilter();selectFolder(f.id);toast(t('↩ Voltou pro lugar de antes'))};
+  }else{
+    const antes=new Map(mv.vivos.map(c=>[c.id,c.dataset.folder||'']));
+    let criada=null;
+    if(d.modo==='nova'){
+      criada={id:_ogIdNovo(0),name:String(o.nome||t('Recebidos')).slice(0,80),color:_folderNovaCorRaiz(),parentId:null};
+      folders.push(criada);saveFolders();
+    }
+    alvo=d.modo==='dentro'?d.p:criada?criada.id:'';
+    if(alvo)getFolderPath(alvo).forEach(x=>folderExpanded.add(x.id));
+    mv.vivos.forEach(c=>{c.dataset.folder=alvo;try{_csFaixaSinc(c)}catch(e){}});
+    saveHistory();saveFolders();
+    ids=mv.vivos.map(c=>c.id);
+    const lugar=_ogLugarTexto(alvo||null);
+    msg=ids.length===1?t('1 nota agora mora em {lugar}').replace('{lugar}',lugar):t('{n} notas agora moram em {lugar}').replace('{n}',ids.length).replace('{lugar}',lugar);
+    desfazer=()=>{
+      antes.forEach((f,id)=>{const c=document.getElementById(id);if(c){c.dataset.folder=f;try{_csFaixaSinc(c)}catch(e){}}});
+      if(criada){folders=folders.filter(x=>x.id!==criada.id);folderExpanded.delete(criada.id);if(activeFolderId===criada.id)activeFolderId=null}
+      saveHistory();saveFolders();renderFolders();applyFolderFilter();toast(t('↩ Voltou pro lugar de antes'));
+    };
+  }
+  _ogJaTemLimpar();
+  renderFolders();applyFolderFilter();
+  _ogAcender(alvo||null,ids,origem);
+  toastDesfazer(msg,desfazer);
+}
+async function _ogMoverParaMundo(o,d){
+  const mv=o.mover,m=_ogMundo(d.m);
+  o.indo=true;
+  let pacote;
+  try{
+    pacote=mv.pasta?await _mundoColetarPacote(mv.pasta)
+      :await _mundoColetarPacoteComEscopo(new Set(),new Set(mv.vivos.map(c=>c.dataset.dt)));
+  }catch(e){o.indo=false;toast(t('Não deu para levar para outro mundo agora. Espere um instante e tente de novo.'),true);return}
+  pacote.destino={modo:d.modo,p:d.p||null,nome:String(o.nome||'').slice(0,80)};
+  try{await _idbSetBruto(VOX_TRANSF_CHAVE,pacote)}
+  catch(e){o.indo=false;toast(t('Não deu para levar para outro mundo agora. Espere um instante e tente de novo.'),true);return}
+  try{sessionStorage.setItem(OG_CAPA_CHEGA,JSON.stringify({mundo:d.m,cor:m?m.c:null}))}catch(e){}
+  const esf=document.querySelector('#ogBox .og-dest .og-esf');
+  const fid=_txpRx&&_txpRx.fid;if(fid)_ogLimparEnvelopes(fid);
+  _mundoRemoverPacoteDaOrigem(pacote);
+  if(_mundoTrancado(d.m)&&o.dek[d.m]){_cofreGuardarSessao(o.dek[d.m]);_cofreCarregando=d.m;_cofreVivo()}
+  await _ogCapaCresce(esf,m?m.c:null);
+  _mundoTrocar(d.m);
+}
+// Lado de lá: o pacote chegou com o destino escolhido. Ajusta antes de entrar
+// (pasta: pendura no pai escolhido; notas: entram na pasta escolhida, numa
+// pasta nova ou soltas) e devolve onde ficou, pra chegada acender.
+function _ogDestinoAplicar(pacote){
+  const d=pacote&&pacote.destino;if(!d)return null;
+  if(pacote.pastas.length){
+    const ids=new Set(pacote.pastas.map(f=>f.id));
+    const raiz=pacote.pastas.find(f=>!f.parentId||!ids.has(f.parentId));
+    if(raiz)raiz.parentId=d.modo==='dentro'&&folders.some(f=>f.id===d.p)?d.p:null;
+    return {pasta:true};
+  }
+  let alvo='';
+  if(d.modo==='dentro'&&folders.some(f=>f.id===d.p))alvo=d.p;
+  else if(d.modo==='nova'){
+    const f={id:_ogIdNovo(0),name:String(d.nome||t('Recebidos')).slice(0,80),color:_folderNovaCorRaiz(),parentId:null};
+    folders.push(f);saveFolders();alvo=f.id;
+  }
+  pacote.itens.forEach(it=>{it.folder=alvo});
+  return {pasta:false,alvo};
+}
+function _ogChegadaMudanca(pacote,r,ap){
+  let capa=null;try{capa=JSON.parse(sessionStorage.getItem(OG_CAPA_CHEGA)||'null');sessionStorage.removeItem(OG_CAPA_CHEGA)}catch(e){}
+  if(capa)_ogCapaEncolhe(capa.cor);else document.documentElement.classList.remove('og-capa-boot');
+  const alvo=ap.pasta?(r.raiz||null):(ap.alvo||null);
+  if(alvo)getFolderPath(alvo).forEach(x=>folderExpanded.add(x.id));
+  const dts=new Set(pacote.itens.map(it=>it.dt));
+  setTimeout(()=>{
+    const ids=[...document.querySelectorAll('#cardsList .card:not(.proc-card)')].filter(c=>dts.has(c.dataset.dt)).map(c=>c.id);
+    _ogAcender(alvo,ids,null);
+    const lugar=_ogLugarTexto(alvo);
+    toast(ap.pasta?t('“{p}” chegou e mora em {lugar}').replace('{p}',(folders.find(f=>f.id===alvo)||{}).name||'').replace('{lugar}',_ogLugarTexto((folders.find(f=>f.id===alvo)||{}).parentId||null))
+      :(ids.length===1?t('1 nota chegou em {lugar}').replace('{lugar}',lugar):t('{n} notas chegaram em {lugar}').replace('{n}',ids.length).replace('{lugar}',lugar)));
+  },_voxReduzMov()?0:320);
+}
+try{
+  const _ogM=JSON.parse(sessionStorage.getItem(OG_CAPA_CHEGA)||'null');
+  if(_ogM&&_ogM.mundo===_mundoAtivo&&!_voxReduzMov()){
+    document.documentElement.style.setProperty('--og-capa',_ogEsferaBg(_ogM.cor));
     document.documentElement.classList.add('og-capa-boot');
     setTimeout(()=>document.documentElement.classList.remove('og-capa-boot'),6000);// rede de segurança
   }
