@@ -23,7 +23,9 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { chromium } = require('playwright');
+const { chromium, webkit } = require('playwright');
+// BANCO_MOTOR=webkit roda no WebKit (o canal Wi-Fi entre dois contextos é só no Chromium).
+const MOTOR = process.env.BANCO_MOTOR === 'webkit' ? 'webkit' : 'chromium';
 
 const RAIZ = path.resolve(__dirname, '..', '..');
 const FILTRO = process.argv[2] || '';
@@ -287,6 +289,76 @@ async function regressaoPacoteMundo({ A, B, ok }) {
   ok(deNovo.cards === depB.cards, `importar duas vezes não duplica cards (${deNovo.cards})`);
 }
 
+// ── M1: id próprio de card (eid) ──
+// Cada card ganha um eid fixo: nasce uma vez, sobrevive a recarregar, viaja
+// no pacote de mundo, e nunca se repete dentro do mesmo mundo.
+const eidsPorTexto = X => X.ver(() => { saveHistory(); return _historyCache.map(it => [(it.text || '').slice(0, 40), it.eid]); });
+const recarregar = async X => {
+  await X.page.reload();
+  await X.page.waitForFunction(() => typeof addCard === 'function' && Array.isArray(_historyCache), null, { timeout: 30000 });
+  await X.page.waitForTimeout(1500);
+};
+const unicos = l => new Set(l.map(x => x[1])).size === l.length;
+const validos = l => l.every(x => /^c[0-9a-v]{16}$/.test(x[1] || ''));
+async function idCard({ A, B, ok }) {
+  await A.semear(SEMENTE);
+  const a1 = await eidsPorTexto(A);
+  ok(a1.length === 4 && validos(a1) && unicos(a1), `4 cards com eid válido e único (${a1.map(x => x[1]).join(' ')})`);
+  await recarregar(A);
+  const a2 = await eidsPorTexto(A);
+  ok(igual([...a1].sort(), [...a2].sort()), 'recarregar não muda nenhum eid');
+  // Histórico antigo, gravado antes do eid existir.
+  await A.ver(async () => {
+    const velho = _historyCache.map(it => { const c = { ...it }; delete c.eid; return c; });
+    await idbSet('vox_history', velho);
+  });
+  await recarregar(A);
+  const a3 = await eidsPorTexto(A);
+  ok(a3.length === 4 && validos(a3) && unicos(a3) && a3.every(([, e]) => !a2.some(([, e2]) => e2 === e)), 'histórico antigo (sem eid) ganha eid novo ao abrir');
+  const guardado = await A.ver(async () => (await idbGet('vox_history')).map(it => it.eid).sort());
+  ok(igual(guardado, a3.map(x => x[1]).sort()), 'e o eid novo já fica gravado (não muda na próxima abertura)');
+  await recarregar(A);
+  ok(igual([...a3].sort(), [...(await eidsPorTexto(A))].sort()), 'abrir de novo mantém os mesmos eid');
+  // Os outros mundos: um aberto ganha eid; um trancado (lista cifrada) fica intacto.
+  const mundos = await A.ver(async () => {
+    VOX_LS.set('vox_mundos', JSON.stringify([{ id: VOX_MUNDO_RAIZ, nome: 'Meu espaço', desc: '' }, { id: 'mEspA', nome: 'Aberto', desc: '' }, { id: 'mEspT', nome: 'Trancado', desc: '' }]));
+    VOX_LS.rem('vox_esp_ids_mundos');
+    await _idbSetBruto('vox_history__mEspA', [{ text: 'um', dt: '2026-01-01T00:00:00.000Z' }, { text: 'dois', dt: '2026-01-02T00:00:00.000Z', eid: 'cxxxxxxxxxxxxxxxx' }, { text: 'tres', dt: '2026-01-03T00:00:00.000Z', eid: 'cxxxxxxxxxxxxxxxx' }]);
+    await _idbSetBruto('vox_history__mEspT', { __cofre: 1, iv: 'x', ct: 'y' });
+    await _espIdsNosOutrosMundos();
+    const aberto = await _idbGetBruto('vox_history__mEspA'), tranc = await _idbGetBruto('vox_history__mEspT');
+    const feitos = JSON.parse(VOX_LS.get('vox_esp_ids_mundos') || '[]');
+    return { eids: aberto.map(it => it.eid), tranc, feitos };
+  });
+  ok(mundos.eids.length === 3 && mundos.eids.every(e => /^c[0-9a-z]{16}$/.test(e)) && new Set(mundos.eids).size === 3 && mundos.eids[1] === 'cxxxxxxxxxxxxxxxx',
+    'mundo fechado ganha eid, mantém o que tinha e desfaz o repetido');
+  ok(mundos.tranc && mundos.tranc.__cofre === 1 && !('eid' in mundos.tranc), 'mundo trancado não é tocado');
+  ok(mundos.feitos.includes('mEspA') && !mundos.feitos.includes('mEspT'), 'só o mundo aberto fica marcado como feito');
+  // O eid viaja no pacote de mundo, igual.
+  const pacote = await A.ver(async () => {
+    const p = await _mundoColetarPacoteComEscopo(new Set(folders.map(f => f.id)), new Set(_historyCache.map(it => it.dt)));
+    return { ...p, fotos: [] };
+  });
+  await B.ver(async p => { await _mundoImportarPacote(p); await new Promise(r => setTimeout(r, 300)); }, pacote);
+  const b1 = await eidsPorTexto(B);
+  ok(a3.every(([t, e]) => b1.some(([t2, e2]) => t2 === t && e2 === e)), 'no outro aparelho, cada card chega com o mesmo eid');
+  // Uma versão diferente do mesmo card (mesmo eid, outro texto) entra com eid novo.
+  await B.ver(async p => {
+    p.itens = [{ ...p.itens[0], text: p.itens[0].text + ' (outra versão)' }];
+    await _mundoImportarPacote(p); await new Promise(r => setTimeout(r, 300));
+  }, pacote);
+  const b2 = await eidsPorTexto(B);
+  ok(b2.length === b1.length + 1 && unicos(b2), 'versão diferente que chega com eid repetido ganha um novo');
+  // Backup importado por cima: mesma regra.
+  await B.ver(async h => { await _restaurarCards([{ ...h[0], text: 'Do backup, com eid repetido.', dt: '2026-02-02T00:00:00.000Z' }]); }, await A.ver(() => _historyCache));
+  const b3 = await eidsPorTexto(B);
+  ok(b3.length === b2.length + 1 && unicos(b3) && validos(b3), 'backup com eid repetido também ganha um novo');
+  // Card novo comum também nasce com eid.
+  await B.ver(() => { addCard('Nota nova.', null, 0, 'texto', '', true); saveHistory(); });
+  const b4 = await eidsPorTexto(B);
+  ok(b4.length === b3.length + 1 && validos(b4) && unicos(b4), 'card novo nasce com eid');
+}
+
 // ── Testes do Espelho (fase 1). Ficam PENDENTES até o motor existir. ──
 const precisaEsp = (nome, corpo) => async (ctx) => {
   const tem = await ctx.A.ver(() => !!(window.VoxEsp && !window.VoxEsp.falso && typeof VoxEsp.clonar === 'function'));
@@ -302,6 +374,7 @@ const TESTES = [
   ['wifi: canal vox entre dois aparelhos', canalWifi],
   ['wifi: regressão Transferir pasta', regressaoPastaWifi],
   ['regressão pacote de mundo com fotos', regressaoPacoteMundo],
+  ['M1: id próprio de card', idCard],
   ...PENDENTES_ESP,
 ];
 
@@ -310,7 +383,8 @@ const TESTES = [
   const base = 'http://127.0.0.1:' + srv.address().port;
   // mDNS esconde o IP local nos candidatos; entre dois contextos da mesma
   // máquina isso às vezes não resolve. Desligado só aqui no banco.
-  const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
+  const browser = MOTOR === 'webkit' ? await webkit.launch() : await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
+  console.log('motor: ' + MOTOR);
   const t0 = Date.now();
   for (const [nome, fn] of TESTES) {
     if (FILTRO && !nome.includes(FILTRO)) continue;
