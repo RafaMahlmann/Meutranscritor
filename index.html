@@ -2802,6 +2802,14 @@ body.dio-k-pele #cardsList .card.dio-k-ferron .nb-rod,
 body.dio-k-pele #cardsList .card.dio-k-ferron .cf,
 body.dio-k-pele #cardsList .card.dio-k-ferron .dio-bar{display:flex}
 body.dio-k-pele #cardsList .card.dio-k-ferron .cpanel-wrap-tags{display:block}
+/* tags à vista na página (12/12/2026, 🅽): pé leve, sempre visível */
+body.dio-k-pele .dio-tags{display:flex;flex-wrap:wrap;gap:6px;padding:2px 20px 14px 22px}
+body.dio-k-pele .dio-tags button{font:600 12.5px var(--font);border-radius:999px;padding:6px 11px;min-height:32px;cursor:pointer;border:1px solid var(--ch-line);background:transparent;color:var(--ch-ink2);transition:transform .22s var(--mola),background-color .15s}
+body.dio-k-pele .dio-tags .dio-tag{background:color-mix(in srgb,var(--dc,var(--ch-ink)) 14%,transparent);border-color:transparent;color:var(--ch-ink)}
+body.dio-k-pele .dio-tags .dio-tagmais{border-style:dashed}
+body.dio-k-pele .dio-tags button:active{transform:scale(.94)}
+body.dio-k-pele .dio-tags .dio-tagmais[aria-expanded="true"]{background:var(--ch-ink);color:var(--ch-card);border-style:solid}
+@media (prefers-reduced-motion:reduce){body.dio-k-pele .dio-tags button{transition:none}}
 /* fechar o dia: "Como foi o dia?" com a janelinha de céu e o botão redondo */
 body.dio-k-pele .dio-selo{margin:0 12px 12px;padding:16px 14px 14px;border:1px solid var(--ch-line);border-radius:16px;background:color-mix(in srgb,var(--dioK-pp2) 75%,transparent);display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
 body.dio-k-pele .dio-selo[hidden]{display:none}/* 04/12 (🅿): o selo das outras notas do dia ficava como uma caixa vazia */
@@ -3309,6 +3317,7 @@ body.enc-tela-on .ibar.rec-on{z-index:9980}
 .tagbib-abrir:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .tb{position:fixed;z-index:60;right:16px;top:72px;width:min(380px,calc(100vw - 32px));display:flex;flex-direction:column;gap:10px;background:var(--bg-card);color:var(--text);border:1px solid var(--border2);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.18),0 2px 8px rgba(0,0,0,.08);padding:12px 12px 10px;font-family:var(--font);box-sizing:border-box}
 .tb[hidden]{display:none!important}
+body.bg-aberto .tb{z-index:900} /* 12/12 (🅽): a Biblioteca aberta pelo "+ tag" do Blog fica por cima dele */
 .tb.tb-abre{animation:tbAbre .28s var(--tb-curva)}
 @keyframes tbAbre{from{opacity:0;translate:10px 0;scale:.98}}
 .tb.tb-abre .tb-tw{animation:tbEntra .24s var(--tb-curva) calc(var(--i,0)*20ms) backwards}
@@ -8394,6 +8403,9 @@ body.colagem-puxando,body.colagem-puxando *{cursor:grabbing!important;user-selec
 .bg-pe{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:10px 12px 14px 16px}
 .bg-tags{display:flex;flex-wrap:wrap;gap:0 12px;flex:1 1 160px;min-width:0}
 .bg-tag{border:0;background:none;color:var(--card-ink2);font:500 14px var(--f-ui);cursor:pointer;padding:4px 0;min-height:36px}
+.bg-tagmais{border:1px dashed color-mix(in srgb,var(--card-ink2,#666) 45%,transparent);background:none;color:var(--card-ink2);font:600 13px var(--f-ui);cursor:pointer;padding:4px 11px;min-height:32px;border-radius:999px;transition:transform .22s cubic-bezier(.34,1.56,.64,1)}
+.bg-tagmais:active{transform:scale(.94)}
+.bg-tagmais[aria-expanded="true"]{border-style:solid}
 @media(hover:hover){.bg-tag:hover{color:var(--card-ink);text-decoration:underline}}
 .bg-acoes{display:flex;gap:6px;margin-left:auto}
 .bg-ac{display:inline-flex;align-items:center;gap:6px;border:0;background:var(--card-chip);color:var(--card-ink);font:700 13px var(--f-ui);padding:8px 13px;border-radius:999px;cursor:pointer;min-height:40px;transition:transform 110ms var(--press),background-color 150ms}
@@ -13180,7 +13192,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.12.6';
+const VOX_VERSION='2026.12.12.7';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -16936,6 +16948,8 @@ let I18N_EN={
 // [EQUIPE P] traduções novas entram ACIMA desta linha
 // ── [EQUIPE N] (12/12/2026) ──
 "Gravar no texto aberto":"Record into the open text",
+"+ tag":"+ tag",
+"+ pôr tag":"+ add tag",
 // [EQUIPE N] traduções novas entram ACIMA desta linha
 "Guias amigáveis nas funções avançadas (diarização, provedores, primeiros usos). Recomendado.":"Friendly guides on advanced features (diarization, providers, first uses). Recommended.",
 "Zerar o app":"Reset the app",
@@ -42864,6 +42878,7 @@ function removeTag(id,tag){
   _tagGuardaSeSumiu(tag);
 }
 function renderTags(id,tags){
+  try{_tagsVistasSinc(id)}catch(e){}
   const ct=document.getElementById('ctags-'+id);if(!ct)return;
   ct.innerHTML='';
   tags.forEach(t=>{
@@ -42885,6 +42900,46 @@ function renderTags(id,tags){
   bib.setAttribute('aria-expanded',String(!!(window.TB&&TB.aberta&&TB.orig===id&&!TB.sel)));bib.title=t('Ver, criar e arquivar suas tags');
   bib.innerHTML=_tbIcoLivro()+escHtml(t('Biblioteca'));bib.onclick=()=>tagBibAbrir(id,bib);ct.appendChild(bib);
 }
+// ── Tags à vista no Diário e no Blog (12/12/2026, 🅽, pauta #10) ──
+// No Diário a página escondia o painel de tags (só no hover ou pelo ⋯, e ainda
+// recolhido): no celular elas nunca apareciam, e a tag mudada na Lista parecia
+// não ter chegado. Agora cada página tem a linha de tags sempre visível, e o
+// "+ tag" abre a Biblioteca de tags daquele card (a mesma do Mural e da Lista).
+// No Blog, o mesmo "+ tag" no pé do post. Tudo passa pelo renderTags, então a
+// mudança feita em qualquer tela aparece aqui na hora.
+function _tagsLinhaHtml(id,tags,cls){
+  return tags.map(x=>`<button type="button" class="${cls}-tag" data-tag="${escHtml(x)}">#${escHtml(x)}</button>`).join('')+
+    `<button type="button" class="${cls}-tagmais tagbib-abrir" aria-expanded="false" data-tb-card="${escHtml(id)}" title="${escHtml(t('Ver, criar e arquivar suas tags'))}">${escHtml(tags.length?t('+ tag'):t('+ pôr tag'))}</button>`;
+}
+function _dioTagsPinta(c){
+  if(!c||!c.classList.contains('dio-t-nota'))return;
+  let ln=c.querySelector(':scope .dio-tags');
+  if(!ln){
+    const cb=c.querySelector('.cb');if(!cb||!cb.parentNode)return;
+    ln=document.createElement('div');ln.className='dio-tags';ln.setAttribute('aria-label',t('Tags'));
+    cb.parentNode.insertBefore(ln,cb.nextSibling);
+  }
+  ln.innerHTML=_tagsLinhaHtml(c.id,_cardTags(c.id),'dio');
+}
+function _tagsVistasSinc(id){
+  const c=document.getElementById(id);
+  if(c)_dioTagsPinta(c);
+  const post=document.getElementById('bgp-'+id);
+  if(post){
+    const tags=_cardTags(id);post.dataset.tags=tags.join('\n');
+    const bt=post.querySelector('.bg-tags');if(bt)bt.innerHTML=_tagsLinhaHtml(id,tags,'bg');
+  }
+}
+// Toques nas linhas novas (delegado: elas são repintadas a cada mudança).
+document.addEventListener('click',e=>{
+  const tg=e.target;if(!(tg instanceof Element))return;
+  const mais=tg.closest('.dio-tagmais,.bg-tagmais');
+  if(mais){e.stopPropagation();tagBibAbrir(mais.dataset.tbCard,mais);return}
+  const dt=tg.closest('.dio-tag');
+  if(dt){e.stopPropagation();filterTag(dt.dataset.tag);return}
+  const bt=tg.closest('.bg-tag');
+  if(bt&&bt.closest('.bg-tags')&&!bt.getAttribute('onclick')){e.stopPropagation();_bgPorTag(bt.dataset.tag)}
+});
 // Tocar numa tag busca SÓ ela (em qualquer grafia); digitar "#…" na busca acha
 // pelo começo das palavras. var, não let: o doSearch pode rodar antes desta linha.
 var _buscaTagExata='';
@@ -55084,7 +55139,7 @@ function _dioKDiaSeladoD(d){return !!(d&&d.ids&&d.ids.some(id2=>{const cc=docume
 function _dioKCardPagina(c,D){
   if(!c||!c.isConnected)return;
   c.classList.toggle('dio-k-dica',_dioCara()&&(c.dataset.tags||'').split(',').includes(t('demo'))); // plano 39 · C
-  c.querySelectorAll('.dio-k-pnh').forEach(x=>x.remove());
+  c.querySelectorAll('.dio-k-pnh,.dio-tags').forEach(x=>x.remove());
   c.classList.remove('dio-k-fechada','dio-t-nota');
   if(c.style.getPropertyValue('--dc'))c.style.removeProperty('--dc');
   if(c.style.getPropertyValue('--wc'))c.style.removeProperty('--wc');
@@ -55105,6 +55160,7 @@ function _dioKCardPagina(c,D){
   pnh.innerHTML=`${_pdAlcaHtml(c.id)}<b>${escHtml(hora)}</b>${falado}<span class="dio-k-nw">${_dioKOnda(k+'-'+i,26)}</span><button type="button" class="dio-k-ferr" aria-haspopup="menu" aria-expanded="false" aria-label="${escHtml(t('Mais ações'))}" title="${escHtml(t('Mais ações'))}" onclick="event.stopPropagation();_cmAbrir('${escJs(c.id)}',this,'diario')">${ICO.more}</button>`;
   const ref=c.querySelector('.dio-qc')||c.querySelector('.cb');
   if(ref&&ref.parentNode)ref.parentNode.insertBefore(pnh,ref);
+  _dioTagsPinta(c);
 }
 function _dioKFerr(id){const c=document.getElementById(id);if(!c)return;const on=!c.classList.contains('dio-k-ferron');c.classList.toggle('dio-k-ferron',on);const b=c.querySelector('.dio-k-ferr');if(b)b.setAttribute('aria-expanded',String(on))}
 function _dioKPaginasSinc(){
@@ -58023,7 +58079,7 @@ function _bgPostHtml(c,i,nomeMundo){
       <div class="bg-corpo${longo?' bg-corta':''}">${tipo==='voz'?_bgVozHtml(id):''}${tit?`<h3 class="bg-tit">${escHtml(tit)}</h3>`:''}${_bgCorpo(c,txt,tipo)}</div>
       ${longo?`<button type="button" class="bg-mais" aria-expanded="false" onclick="_bgLerMais(this)">${escHtml(t('Ler mais'))}</button>`:''}
       ${seg?_bgBastHtml(c,seg,txt):''}
-      <div class="bg-pe"><div class="bg-tags">${tags.map(x=>`<button type="button" class="bg-tag" onclick="_bgPorTag(this.dataset.tag)" data-tag="${escHtml(x)}">#${escHtml(x)}</button>`).join('')}</div>
+      <div class="bg-pe"><div class="bg-tags">${_tagsLinhaHtml(id,tags,'bg')}</div>
         <div class="bg-acoes">${c.dataset.diarized==='true'?'':`<button type="button" class="bg-ac bg-ac-ed" onclick="_bgEditar('${escJs(id)}',this)" title="${escHtml(t('Editar no Estúdio'))}" aria-label="${escHtml(t('Editar no Estúdio'))}">${BLOG_IC.pena}<span aria-hidden="true">${escHtml(t('Editar'))}</span></button>`}<button type="button" class="bg-ac" onclick="_bgAbrirNota('${escJs(id)}')">${BLOG_IC.abrir}<span>${escHtml(t('Abrir a nota'))}</span></button><button type="button" class="bg-ac" onclick="levarProBlog('${escJs(id)}')" title="${escHtml(t('Levar pro mundo'))}" aria-label="${escHtml(t('Levar pro mundo'))}">${BLOG_IC.levar}<span class="bg-ac-l">${escHtml(t('Levar'))}</span></button></div>
       </div>
     </div>
