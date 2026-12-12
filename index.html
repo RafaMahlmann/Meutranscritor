@@ -13157,7 +13157,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.11.7';
+const VOX_VERSION='2026.12.12.1';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -14113,6 +14113,10 @@ let I18N_EN={
 "1 card escolhido":"1 card chosen",
 "{n} cards escolhidos":"{n} cards chosen",
 "Juntar num card só":"Merge into one card",
+"Copiar tudo":"Copy all",
+"ℹ️ Os cards escolhidos estão vazios — não há o que copiar":"ℹ️ The chosen cards are empty — there is nothing to copy",
+"📋 1 card copiado":"📋 1 card copied",
+"📋 {n} cards copiados, na ordem dos números":"📋 {n} cards copied, in number order",
 "Etiquetar com uma cor…":"Tag with a colour…",
 "Transferir estes…":"Send these…",
 "ℹ️ Os cards escolhidos estão vazios — não há o que juntar":"ℹ️ The chosen cards are empty — there is nothing to merge",
@@ -56206,6 +56210,7 @@ function _selMenu(){
   const itens=[];
   // Juntar só existe a partir de dois: "juntar 1 card" não quer dizer nada.
   if(n>1)itens.push({ic:ICO.juntar,rot:t('Juntar num card só'),fn:()=>_selJuntar(ids)});
+  itens.push({ic:ICO.copy,rot:t('Copiar tudo'),fn:()=>_selCopiar(ids)});
   itens.push({ic:ICO.folder,rot:t('Mover para uma pasta…'),fn:()=>_selSeletorDePasta(px,py)});
   itens.push({ic:ICO.palette,rot:t('Etiquetar com uma cor…'),fn:()=>_selSeletorDeCor(px,py)});
   itens.push({ic:_tbIcoLivro(),rot:t('Pôr tag…'),fn:()=>tagBibAbrir(null,null,ids)});
@@ -56252,6 +56257,22 @@ function _selJuntar(ids){
     _cfEmLote(()=>ids.forEach(id=>desarquivarCard(id,true)));
     toast(t('↩ Desfeito — os cards voltaram'));
   });
+}
+// ── copiar tudo (12/12/2026) ──
+// Mesma ORDEM do Juntar — a dos números nas caixinhas, que é a ordem em que
+// foram marcados. Só o texto, um card depois do outro com uma linha em branco
+// no meio: é pra colar em outro lugar (e-mail, outro app, uma IA), então sem
+// título nem enfeite. Não tem limite prático de tamanho: a área de
+// transferência aguenta vários megas de texto, muito além de centenas de cards.
+// Não mexe em nada nem sai da seleção — copiar não é uma ação que "gasta" os
+// cards, e a pessoa pode querer fazer outra coisa com eles em seguida.
+async function _selCopiar(ids){
+  const txts=ids.map(i=>(document.getElementById(i)?.querySelector('textarea')?.value||'').trim()).filter(Boolean);
+  if(!txts.length){toast(t('ℹ️ Os cards escolhidos estão vazios — não há o que copiar'),true);return}
+  try{
+    await navigator.clipboard.writeText(txts.join('\n\n'));
+    toast((txts.length===1?t('📋 1 card copiado'):t('📋 {n} cards copiados, na ordem dos números')).replace('{n}',txts.length));
+  }catch(e){toast(t('❌ Não foi possível copiar'),true)}
 }
 // ── mover para pasta / criar pasta nova ──
 // Mesmo desenho do seletor da etiqueta de cor (_cfSeletorDePasta): "Tudo" no
