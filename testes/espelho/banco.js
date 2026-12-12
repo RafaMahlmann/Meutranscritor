@@ -1,0 +1,332 @@
+// Espelho · M0 — banco de testes de dois aparelhos.
+//
+// Dois contextos de navegador na mesma máquina, cada um com o seu armazenamento
+// (IndexedDB, OPFS, localStorage), fazem o papel de dois aparelhos da mesma
+// pessoa. Eles se acham por uma ponte FALSA, servida aqui mesmo, que responde
+// igual à `/v1/sinal` de ponte/src/index.js, e depois conversam pelo canal
+// WebRTC de verdade (o mesmo `_txw*` do Transferir pasta).
+//
+// Rodar (na raiz do repositório):
+//   npm install --no-save playwright && npx playwright install chromium
+//   node testes/espelho/banco.js            → todos os testes
+//   node testes/espelho/banco.js wifi       → só os que têm "wifi" no nome
+//
+// Sai com código 0 se passou. "PENDENTE" é teste do Espelho cujo motor ainda
+// não existe (VoxEsp): não conta como falha, só avisa.
+//
+// Para um teste novo: escreva uma função async ({A, B, ok}) e ponha na lista
+// TESTES lá embaixo. A e B são aparelhos (ver `aparelho()`): A.ver(fn, arg)
+// roda no app, A.semear(dados) cria pastas/cards/fotos, A.contar() devolve as
+// contagens.
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { chromium } = require('playwright');
+
+const RAIZ = path.resolve(__dirname, '..', '..');
+const FILTRO = process.argv[2] || '';
+const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.mp4': 'video/mp4', '.webmanifest': 'application/manifest+json' };
+
+let falhas = 0, pendentes = 0;
+
+// ── A ponte falsa: mesmas ações e respostas da /v1/sinal de verdade ──
+// (sem limite por IP; o resto igual, para o app não perceber a diferença)
+const SALAS = new Map();
+const LETRAS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const CHAVE_LETRAS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+const sortear = (l, n) => [...crypto.randomBytes(n)].map(x => l[x % l.length]).join('');
+const ponteLog = [];
+function sinal(corpo) {
+  const acao = String(corpo.acao || ''), sala = String(corpo.sala || '').toUpperCase(), chave = String(corpo.chave || '');
+  ponteLog.push(acao);
+  if (acao === 'abrir') {
+    let s; do { s = sortear(LETRAS, 6); } while (SALAS.has(s));
+    const dono = sortear(CHAVE_LETRAS, 24);
+    SALAS.set(s, { dono, manda: null, oferta: null, resposta: null });
+    return [200, { ok: true, sala: s, chave: dono, vida: 600000 }];
+  }
+  if (!/^[A-HJKMNP-Z2-9]{6}$/.test(sala)) return [400, { ok: false, motivo: 'pedido_invalido' }];
+  const row = SALAS.get(sala);
+  if (acao === 'oferta') {
+    if (!corpo.sdp) return [400, { ok: false, motivo: 'pedido_invalido' }];
+    if (!row) return [404, { ok: false, motivo: 'sala' }];
+    if (row.oferta) return [409, { ok: false, motivo: 'ocupada' }];
+    row.oferta = corpo.sdp; row.manda = sortear(CHAVE_LETRAS, 24);
+    return [200, { ok: true, chave: row.manda }];
+  }
+  if (!row) return [404, { ok: false, motivo: 'sala' }];
+  const ehDono = chave === row.dono, ehManda = !!row.manda && chave === row.manda;
+  if (!ehDono && !ehManda) return [403, { ok: false, motivo: 'chave' }];
+  if (acao === 'ler') {
+    if (ehDono) return [200, { ok: true, oferta: row.oferta || null, resposta_enviada: !!row.resposta }];
+    if (row.resposta) { SALAS.delete(sala); return [200, { ok: true, resposta: row.resposta }]; }
+    return [200, { ok: true, resposta: null }];
+  }
+  if (acao === 'resposta') {
+    if (!ehDono || !row.oferta || !corpo.sdp) return [400, { ok: false, motivo: 'pedido_invalido' }];
+    row.resposta = corpo.sdp; return [200, { ok: true }];
+  }
+  if (acao === 'fechar') { if (ehDono) SALAS.delete(sala); return [200, { ok: true }]; }
+  return [400, { ok: false, motivo: 'pedido_invalido' }];
+}
+
+function servidor() {
+  return new Promise(res => {
+    const s = http.createServer((req, resp) => {
+      const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+      if (p === '/ponte/v1/sinal') {
+        const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Content-Type': 'application/json' };
+        if (req.method === 'OPTIONS') { resp.writeHead(204, cors); resp.end(); return; }
+        let b = ''; req.on('data', d => b += d); req.on('end', () => {
+          let corpo = {}; try { corpo = JSON.parse(b); } catch (e) {}
+          const [st, j] = sinal(corpo); resp.writeHead(st, cors); resp.end(JSON.stringify(j));
+        });
+        return;
+      }
+      if (p.startsWith('/ponte/')) { resp.writeHead(404, { 'Access-Control-Allow-Origin': '*' }); resp.end('{}'); return; }
+      const arq = path.join(RAIZ, p === '/' ? 'index.html' : p);
+      if (!arq.startsWith(RAIZ) || !fs.existsSync(arq) || fs.statSync(arq).isDirectory()) { resp.writeHead(404); resp.end(); return; }
+      resp.writeHead(200, { 'Content-Type': TIPOS[path.extname(arq)] || 'application/octet-stream' });
+      fs.createReadStream(arq).pipe(resp);
+    });
+    s.listen(0, '127.0.0.1', () => res(s));
+  });
+}
+
+// ── Um aparelho ──
+async function aparelho(browser, base, nome, opc = {}) {
+  const ctx = await browser.newContext({ locale: 'pt-BR', viewport: opc.celular ? { width: 390, height: 844 } : { width: 1280, height: 800 }, isMobile: !!opc.celular, hasTouch: !!opc.celular });
+  // Ponte falsa (o app só aceita vox_ponte_teste em localhost/127.0.0.1) e
+  // nada de cortesia/IA chamando fora.
+  await ctx.addInitScript(p => { try { localStorage.setItem('vox_ponte_teste', p); localStorage.setItem('vox_cortesia_recusou', '1'); } catch (e) {} }, base + '/ponte');
+  await ctx.route(u => !u.href.startsWith(base), r => r.abort());
+  const page = await ctx.newPage();
+  const erros = [];
+  page.on('pageerror', e => erros.push(e.message));
+  await page.goto(base + '/index.html');
+  await page.waitForFunction(() => typeof addCard === 'function' && typeof _txwConectar === 'function' && Array.isArray(window.folders || folders), null, { timeout: 30000 });
+  await page.waitForTimeout(1500);
+  const A = {
+    nome, page, ctx, erros,
+    ver: (f, a) => page.evaluate(f, a),
+    // dados: {pastas:[{id,nome,pai}], cards:[{texto,pasta,tags,fotos:n,dt}]}
+    semear: dados => page.evaluate(async d => {
+      for (const p of d.pastas || []) folders.push({ id: p.id, name: p.nome, parentId: p.pai || null });
+      saveFolders(); renderFolders();
+      // Foto de mentira: um PNG pequeno desenhado num canvas, com cor diferente
+      // por foto (bytes diferentes, para conferir que a certa chegou).
+      const foto = async i => {
+        const c = document.createElement('canvas'); c.width = 64; c.height = 48;
+        const g = c.getContext('2d'); g.fillStyle = `hsl(${(i * 47) % 360} 70% 50%)`; g.fillRect(0, 0, 64, 48);
+        g.fillStyle = '#fff'; g.fillText(String(i), 10, 30);
+        const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+        return { k: await imgSalvar(blob, 64, 48), w: 64, h: 48 };
+      };
+      let nf = 0;
+      for (const [i, c] of (d.cards || []).entries()) {
+        const imgs = [];
+        for (let j = 0; j < (c.fotos || 0); j++) imgs.push(await foto(++nf + i * 100));
+        addCard(c.texto, null, 0, 'texto', '', true, null, c.dt || new Date(Date.UTC(2026, 10, 1, 9, 0, i)).toISOString(), c.tags || [], '', 'livre', false, c.pasta || '', '[]', imgs);
+      }
+      saveHistory();
+      await new Promise(r => setTimeout(r, 300));
+      return true;
+    }, dados),
+    // Contagens do que está guardado neste aparelho (o que um clone tem de igualar).
+    contar: () => page.evaluate(async () => {
+      saveHistory();
+      const hist = (_historyCache && _historyCache.length) ? _historyCache : (await idbGet('vox_history').catch(() => []) || []);
+      const vivos = hist.filter(it => !it.del && !it.deleted);
+      const ks = vivos.flatMap(it => (it.images || []).map(im => im.k)).filter(Boolean);
+      let fotosOk = 0, bytes = 0;
+      for (const k of ks) { try { const b = await imgCarregar(k); if (b && b.size) { fotosOk++; bytes += b.size; } } catch (e) {} }
+      const tags = [...new Set(vivos.flatMap(it => it.tags || []))].sort();
+      return {
+        pastas: folders.map(f => f.name).sort(),
+        cards: vivos.length,
+        textos: vivos.map(it => (it.text || '').slice(0, 40)).sort(),
+        tags, fotos: ks.length, fotosOk, bytesFotos: bytes,
+      };
+    }),
+  };
+  return A;
+}
+
+const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const dorme = ms => new Promise(r => setTimeout(r, ms));
+async function esperar(fn, ms = 20000, passo = 200) {
+  const fim = Date.now() + ms;
+  while (Date.now() < fim) { const v = await fn(); if (v) return v; await dorme(passo); }
+  return null;
+}
+
+// Dados de exemplo: duas pastas (uma dentro da outra), cards com tags e fotos.
+const SEMENTE = {
+  pastas: [{ id: 'fEsp1', nome: 'Obra da casa' }, { id: 'fEsp2', nome: 'Orçamentos', pai: 'fEsp1' }],
+  cards: [
+    { texto: 'Falar com o pedreiro sobre a laje na segunda.', pasta: 'fEsp1', tags: ['#obra'] },
+    { texto: 'Orçamento do piso: três lojas, a do centro foi a mais barata.', pasta: 'fEsp2', tags: ['#obra', '#dinheiro'], fotos: 2 },
+    { texto: 'Foto da rachadura na parede da cozinha.', pasta: 'fEsp1', tags: [], fotos: 1 },
+    { texto: 'Lista de compras da semana, fora da obra.', pasta: '', tags: ['#casa'] },
+  ],
+};
+
+// ── Testes ──
+
+// O banco em si: dois aparelhos abrem o canal "vox" pela ponte falsa e trocam
+// uma mensagem nos dois sentidos. Se isto falha, nada do Espelho funciona.
+async function canalWifi({ A, B, ok }) {
+  const sala = await B.ver(async () => { const r = await _txwPonte('abrir'); window.__sala = r; return r.sala; });
+  ok(/^[A-Z2-9]{6}$/.test(sala || ''), 'a ponte falsa abre sala: ' + sala);
+  const pB = B.ver(async () => {
+    const r = window.__sala; let of = null;
+    for (let i = 0; i < 60 && !of; i++) { const l = await _txwPonte('ler', { sala: r.sala, chave: r.chave }); of = l.oferta; if (!of) await new Promise(x => setTimeout(x, 200)); }
+    const pc = new RTCPeerConnection({ iceServers: TXW_ICE });
+    const msg = new Promise(res => { pc.ondatachannel = e => { const dc = e.channel; dc.onmessage = ev => { dc.send('eco:' + ev.data); res(ev.data); }; }; });
+    await pc.setRemoteDescription({ type: 'offer', sdp: of });
+    await pc.setLocalDescription(await pc.createAnswer()); await _txwJuntarIce(pc);
+    await _txwPonte('resposta', { sala: r.sala, chave: r.chave, sdp: pc.localDescription.sdp });
+    return await Promise.race([msg, new Promise(x => setTimeout(() => x('(nada)'), 15000))]);
+  });
+  const deA = await A.ver(async sala => {
+    const pc = new RTCPeerConnection({ iceServers: TXW_ICE });
+    const dc = pc.createDataChannel('vox', { ordered: true });
+    const eco = new Promise(res => { dc.onmessage = ev => res(ev.data); });
+    await pc.setLocalDescription(await pc.createOffer()); await _txwJuntarIce(pc);
+    const o = await _txwPonte('oferta', { sala, sdp: pc.localDescription.sdp });
+    let resp = null;
+    for (let i = 0; i < 60 && !resp; i++) { const l = await _txwPonte('ler', { sala, chave: o.chave }); resp = l.resposta; if (!resp) await new Promise(x => setTimeout(x, 200)); }
+    await pc.setRemoteDescription({ type: 'answer', sdp: resp });
+    for (let i = 0; i < 100 && dc.readyState !== 'open'; i++) await new Promise(x => setTimeout(x, 100));
+    if (dc.readyState !== 'open') return '(não abriu: ' + pc.connectionState + ')';
+    dc.send('ola');
+    return await Promise.race([eco, new Promise(x => setTimeout(() => x('(sem eco)'), 15000))]);
+  }, sala);
+  const chegouB = await pB;
+  ok(chegouB === 'ola', 'B recebeu a mensagem de A pelo canal "vox": ' + chegouB);
+  ok(deA === 'eco:ola', 'A recebeu a resposta de B: ' + deA);
+}
+
+// Regressão de hoje 1: Transferir pasta pelo Wi-Fi, do jeito que a pessoa faz
+// (A: ⋯ da pasta → Transferir → "Pro meu outro aparelho" → código; B: Receber
+// de outro aparelho). Leva só o texto (fotos não vão por este caminho).
+async function regressaoPastaWifi({ A, B, ok }) {
+  await A.semear(SEMENTE);
+  const antesB = await B.contar();
+  await B.ver(() => abrirReceberTransferencia());
+  const cod = await esperar(() => B.ver(() => { const e = document.getElementById('txwCod'); return e && /[A-Z2-9]{3} [A-Z2-9]{3}/.test(e.textContent) ? e.textContent.replace(' ', '') : null; }), 15000);
+  ok(!!cod, 'B mostra o código do Wi-Fi: ' + cod);
+  if (!cod) return;
+  await A.ver(c => {
+    abrirSalaEnvio('fEsp1');
+    _txpState.praOnde = 'meu_outro';
+    _txwRenderMandar();
+    document.getElementById('txwCodigo').value = c;
+    txwConectarCodigo();
+  }, cod);
+  const chegou = await esperar(() => A.ver(() => !!document.querySelector('#txOverlay [data-txw-voo] .txw-voo.chegou') || (document.querySelector('[data-txw-falhou]') ? 'falhou' : null)), 40000);
+  ok(chegou === true, 'A ouve "chegou" do outro aparelho' + (chegou === 'falhou' ? ' (deu a tela de falha do Wi-Fi)' : ''));
+  // B: os envelopes caem na caixa e o Vox abre a conferência sozinho. Aceita
+  // tocando no botão principal até a pasta entrar.
+  const entrou = await esperar(async () => {
+    const c = await B.contar();
+    if (c.cards > antesB.cards) return c;
+    await B.ver(() => { const b = document.querySelector('#txOverlay .tx-btn.primary:not([disabled])'); if (b && !/Ler|Receber$/.test(b.textContent)) b.click(); });
+    return null;
+  }, 20000, 700);
+  const tela = await B.ver(() => document.getElementById('txOverlay')?.innerText.slice(0, 300));
+  ok(!!entrou, 'a pasta entra no B' + (entrou ? '' : ' — tela: ' + JSON.stringify(tela)));
+  if (!entrou) return;
+  const deA = await A.contar();
+  const esperados = deA.textos.filter((t, i) => !/fora da obra/.test(t));
+  ok(entrou.cards - antesB.cards === 3, `B ganhou 3 cards da pasta (ganhou ${entrou.cards - antesB.cards})`);
+  ok(esperados.every(t => entrou.textos.includes(t)), 'os textos chegaram iguais');
+  ok(['Obra da casa', 'Orçamentos'].every(n => entrou.pastas.includes(n)), 'a pasta e a subpasta existem no B: ' + entrou.pastas.join(', '));
+  ok(['#obra', '#dinheiro'].every(t => entrou.tags.includes(t)), 'as tags vieram: ' + entrou.tags.join(' '));
+}
+
+// Regressão de hoje 2: o pacote de mundo (_mundoColetarPacoteComEscopo →
+// _mundoImportarPacote) levando pastas, cards, tags e FOTOS de um aparelho
+// para outro. É a peça que o clone (M6/M8) vai reaproveitar.
+async function regressaoPacoteMundo({ A, B, ok }) {
+  await A.semear(SEMENTE);
+  const deA = await A.contar();
+  ok(deA.fotos === 3 && deA.fotosOk === 3, `A tem 3 fotos legíveis (${deA.fotosOk}/${deA.fotos})`);
+  // Pacote → JSON (fotos em base64) — o formato que atravessaria o canal.
+  const json = await A.ver(async () => {
+    const ids = new Set(folders.map(f => f.id));
+    const dts = new Set(((_historyCache && _historyCache.length) ? _historyCache : []).map(it => it.dt));
+    const p = await _mundoColetarPacoteComEscopo(ids, dts);
+    const b64 = buf => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
+    return JSON.stringify({ ...p, fotos: p.fotos.map(f => ({ ...f, buf: b64(f.buf) })) });
+  });
+  ok(json.length > 100, `pacote montado (${Math.round(json.length / 1024)} KB)`);
+  const antesB = await B.contar();
+  await B.ver(async j => {
+    const p = JSON.parse(j);
+    p.fotos = p.fotos.map(f => ({ ...f, buf: Uint8Array.from(atob(f.buf), c => c.charCodeAt(0)).buffer }));
+    await _mundoImportarPacote(p);
+    await new Promise(r => setTimeout(r, 500));
+  }, json);
+  const depB = await B.contar();
+  ok(depB.cards - antesB.cards === deA.cards, `B ganhou ${depB.cards - antesB.cards} de ${deA.cards} cards`);
+  ok(deA.textos.every(t => depB.textos.includes(t)), 'os textos chegaram iguais');
+  ok(deA.pastas.every(n => depB.pastas.includes(n)), 'as pastas chegaram: ' + depB.pastas.join(', '));
+  ok(deA.tags.every(t => depB.tags.includes(t)), 'as tags chegaram: ' + depB.tags.join(' '));
+  ok(depB.fotosOk - antesB.fotosOk === 3 && depB.bytesFotos - antesB.bytesFotos === deA.bytesFotos, `as 3 fotos chegaram inteiras (${depB.fotosOk - antesB.fotosOk} legíveis, ${depB.bytesFotos - antesB.bytesFotos} de ${deA.bytesFotos} bytes)`);
+  // Importar de novo o mesmo pacote não duplica (regra de hoje: mesma data + mesmo texto).
+  await B.ver(async j => {
+    const p = JSON.parse(j);
+    p.fotos = p.fotos.map(f => ({ ...f, buf: Uint8Array.from(atob(f.buf), c => c.charCodeAt(0)).buffer }));
+    await _mundoImportarPacote(p);
+    await new Promise(r => setTimeout(r, 500));
+  }, json);
+  const deNovo = await B.contar();
+  ok(deNovo.cards === depB.cards, `importar duas vezes não duplica cards (${deNovo.cards})`);
+}
+
+// ── Testes do Espelho (fase 1). Ficam PENDENTES até o motor existir. ──
+const precisaEsp = (nome, corpo) => async (ctx) => {
+  const tem = await ctx.A.ver(() => !!(window.VoxEsp && !window.VoxEsp.falso && typeof VoxEsp.clonar === 'function'));
+  if (!tem) { console.log('PENDENTE ' + nome + ' (VoxEsp.clonar ainda não existe)'); pendentes++; return; }
+  await corpo(ctx);
+};
+const PENDENTES_ESP = [
+  'clone completo', 'Wi-Fi caindo no meio', 'mundo com senha', 'destino já com cards',
+  'Desfazer', 'plano que não cabe', 'passar do limite',
+].map(n => ['espelho: ' + n, precisaEsp(n, async ({ ok }) => ok(false, n + ': escrever o teste junto com a tarefa que cria o motor'))]);
+
+const TESTES = [
+  ['wifi: canal vox entre dois aparelhos', canalWifi],
+  ['wifi: regressão Transferir pasta', regressaoPastaWifi],
+  ['regressão pacote de mundo com fotos', regressaoPacoteMundo],
+  ...PENDENTES_ESP,
+];
+
+(async () => {
+  const srv = await servidor();
+  const base = 'http://127.0.0.1:' + srv.address().port;
+  // mDNS esconde o IP local nos candidatos; entre dois contextos da mesma
+  // máquina isso às vezes não resolve. Desligado só aqui no banco.
+  const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
+  const t0 = Date.now();
+  for (const [nome, fn] of TESTES) {
+    if (FILTRO && !nome.includes(FILTRO)) continue;
+    console.log('\n── ' + nome);
+    const A = await aparelho(browser, base, 'A');
+    const B = await aparelho(browser, base, 'B', { celular: true });
+    const ok = (c, m) => { console.log((c ? 'OK      ' : 'FALHOU  ') + m); if (!c) falhas++; return c; };
+    try { await fn({ A, B, ok }); }
+    catch (e) { ok(false, 'erro no teste: ' + (e && e.message || e).split('\n')[0]); }
+    for (const X of [A, B]) {
+      const e = X.erros.filter(m => !/Failed to fetch|NetworkError|net::ERR/.test(m));
+      ok(!e.length, `sem erro de página no ${X.nome}` + (e.length ? ': ' + e.slice(0, 3).join(' | ') : ''));
+      await X.ctx.close();
+    }
+  }
+  await browser.close(); srv.close();
+  console.log(`\n${falhas ? 'FALHOU' : 'PASSOU'} · ${falhas} falha(s) · ${pendentes} pendente(s) · ${Math.round((Date.now() - t0) / 1000)} s`);
+  process.exit(falhas ? 1 : 0);
+})();
