@@ -10372,6 +10372,27 @@ html.og-capa-boot body::after{content:'';position:fixed;inset:0;z-index:2002;bac
   opacity:0;transform:translateY(8px);pointer-events:none;
   transition:opacity .18s linear,transform .32s var(--saida)}
 .det.on{opacity:1;transform:none;pointer-events:auto}
+/* ── Recolher as barras do céu (12/12/2026, 🅽, pauta #5) ──
+   Só no toque com tela até 1099px (.gx-toque, posto pelo _gxRecSinc). A barra
+   de cima sobe e some; a ficha desce e deixa à vista só o "Você está aqui ·
+   nome". Mola de 280ms (sobe com um leve passar do ponto), a seta da alça gira. */
+.gx-alca{display:none;position:absolute;z-index:7;left:50%;width:58px;height:30px;margin-left:-29px;border-radius:999px;
+  align-items:center;justify-content:center;cursor:pointer;color:var(--gx-txt,#eef);padding:0;
+  background:rgba(12,15,24,.66);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid var(--gx-bord);
+  box-shadow:0 6px 18px rgba(0,0,0,.28);transition:top .28s cubic-bezier(.34,1.56,.64,1),bottom .28s cubic-bezier(.34,1.56,.64,1),transform .16s,opacity .2s}
+.gx-alca svg{width:18px;height:18px;transition:transform .28s cubic-bezier(.34,1.56,.64,1)}
+.gx-alca:active{transform:scale(.9)}
+.gx-alca:focus-visible{outline:2px solid #7fd1c7;outline-offset:2px}
+.galaxia.gx-toque .gx-alca{display:flex}
+#gxAlcaTopo{left:14px;margin-left:0} /* à esquerda: no centro, o seletor de vista e a dica cobriam a alça */
+.galaxia.gx-toque .gx-grupos,.galaxia.gx-toque .det{transition:opacity .18s linear,transform .32s var(--saida),translate .28s cubic-bezier(.34,1.56,.64,1)}
+.galaxia.gx-toque.rec-topo .gx-grupos{translate:0 calc(-100% - 150px);opacity:0;pointer-events:none}
+.galaxia.gx-toque.rec-topo #gxAlcaTopo svg{transform:rotate(180deg)}
+.galaxia.gx-toque.rec-det .det.on{translate:0 calc(100% - var(--det-fica,66px));cursor:pointer}
+.galaxia.gx-toque.rec-det .det.on>*{pointer-events:none}
+.galaxia.gx-toque.rec-det #gxAlcaDet svg{transform:rotate(180deg)}
+.galaxia:not(:has(.det.on)) #gxAlcaDet,.galaxia:has(#gxGrupos[hidden]) #gxAlcaTopo,.galaxia.pers-on .gx-alca{display:none!important}
+@media (prefers-reduced-motion:reduce){.gx-alca,.gx-alca svg,.galaxia.gx-toque .gx-grupos,.galaxia.gx-toque .det{transition:none}}
 /* ── Ficha da PRIMEIRA ENTRADA (lote 13) ──
    A pergunta "como vai usar" mora aqui, na ficha do planeta: escolher o
    mundo e o jeito vira um gesto só, e nada cobre o céu. Os botões já
@@ -13192,7 +13213,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.12.7';
+const VOX_VERSION='2026.12.12.8';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -16950,6 +16971,10 @@ let I18N_EN={
 "Gravar no texto aberto":"Record into the open text",
 "+ tag":"+ tag",
 "+ pôr tag":"+ add tag",
+"Mostrar a barra":"Show the bar",
+"Recolher a barra":"Hide the bar",
+"Mostrar o mundo":"Show the world",
+"Recolher o mundo":"Hide the world",
 // [EQUIPE N] traduções novas entram ACIMA desta linha
 "Guias amigáveis nas funções avançadas (diarização, provedores, primeiros usos). Recomendado.":"Friendly guides on advanced features (diarization, providers, first uses). Recommended.",
 "Zerar o app":"Reset the app",
@@ -65366,6 +65391,63 @@ window.addEventListener('resize',function(){
     cam.dolly=dPessoa;aplicarCam();camSuja=true;acordar();
   },140);
 });
+function _gxRecLer(){try{return JSON.parse(localStorage.getItem('vox_gx_recolhe')||'{}')||{}}catch(e){return {}}}
+function _gxRecSinc(){
+  var toque=(navigator.maxTouchPoints>0||(typeof _voxToque==='function'&&_voxToque()))&&window.innerWidth<1100;
+  galaxia.classList.toggle('gx-toque',toque);
+  if(!document.getElementById('gxAlcaTopo')){
+    var seta='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 15 12 9 18 15"/></svg>';
+    var a=document.createElement('button');a.type='button';a.className='gx-alca';a.id='gxAlcaTopo';a.innerHTML=seta;
+    var d=document.createElement('button');d.type='button';d.className='gx-alca';d.id='gxAlcaDet';d.innerHTML=seta.replace('6 15 12 9 18 15','6 9 12 15 18 9');
+    galaxia.appendChild(a);galaxia.appendChild(d);
+    a.addEventListener('click',function(e){e.stopPropagation();_gxRecAlterna('topo')});
+    d.addEventListener('click',function(e){e.stopPropagation();_gxRecAlterna('det')});
+    /* ficha recolhida: tocar na parte que aparece abre de novo */
+    document.getElementById('det').addEventListener('click',function(e){if(galaxia.classList.contains('rec-det')&&galaxia.classList.contains('gx-toque')){e.stopPropagation();e.preventDefault();_gxRecAlterna('det')}},true);
+    var gg=document.getElementById('gxGrupos');
+    try{new MutationObserver(function(){_gxRecPos()}).observe(gg,{childList:true,attributes:true,attributeFilter:['hidden']})}catch(e){}
+    try{new MutationObserver(function(){_gxRecPos()}).observe(document.getElementById('det'),{childList:true,attributes:true,attributeFilter:['class']})}catch(e){}
+  }
+  var r=_gxRecLer();
+  galaxia.classList.toggle('rec-topo',toque&&!!r.topo);
+  galaxia.classList.toggle('rec-det',toque&&!!r.det);
+  _gxRecPos();
+}
+/* a alça de cima fica logo abaixo da barra (aberta) ou logo abaixo do título
+   (recolhida); a de baixo, encostada no alto da ficha */
+function _gxRecPos(){
+  if(!galaxia.classList.contains('gx-toque'))return;
+  var a=document.getElementById('gxAlcaTopo'),d=document.getElementById('gxAlcaDet');if(!a||!d)return;
+  var gr=galaxia.getBoundingClientRect(),gg=document.getElementById('gxGrupos'),top=document.querySelector('#galaxia .gx-top');
+  var rec=galaxia.classList.contains('rec-topo');
+  var y;
+  if(rec||!gg||gg.hidden){y=(top?top.getBoundingClientRect().bottom:60)-gr.top+4}
+  else{var tr=gg.style.translate;var b=gg.getBoundingClientRect();y=b.bottom-gr.top+6}
+  a.style.top=Math.round(y)+'px';
+  a.setAttribute('aria-expanded',String(!rec));
+  a.title=a.ariaLabel=rec?t('Mostrar a barra'):t('Recolher a barra');a.setAttribute('aria-label',a.title);
+  var det=document.getElementById('det'),recD=galaxia.classList.contains('rec-det');
+  if(det){
+    /* o que fica à vista da ficha recolhida: até o fim do nome do mundo */
+    var nome=det.querySelector('.dn,.d-nome,h2,h3,.dt');
+    var fica=66;if(nome){var dr=det.getBoundingClientRect(),nr=nome.getBoundingClientRect();if(nr.height&&!recD)fica=Math.max(52,Math.min(110,Math.round(nr.bottom-dr.top+12)))}
+    if(!recD)galaxia.style.setProperty('--det-fica',fica+'px');
+    var altura=det.offsetHeight||0;var fv=parseFloat(galaxia.style.getPropertyValue('--det-fica'))||66;
+    var visivel=recD?fv:altura;
+    var bottomDet=parseFloat(getComputedStyle(det).bottom)||10;
+    d.style.top='auto';d.style.bottom=Math.round(bottomDet+visivel-15)+'px';
+  }
+  d.setAttribute('aria-expanded',String(!recD));
+  d.title=recD?t('Mostrar o mundo'):t('Recolher o mundo');d.setAttribute('aria-label',d.title);
+}
+function _gxRecAlterna(qual){
+  var r=_gxRecLer();r[qual]=!r[qual];
+  try{localStorage.setItem('vox_gx_recolhe',JSON.stringify(r))}catch(e){}
+  try{if(navigator.vibrate)navigator.vibrate(8)}catch(e){}
+  _gxRecSinc();
+  setTimeout(_gxRecPos,300);
+}
+window.addEventListener('resize',function(){if(aberta)_gxRecSinc()});
 function abrirGalaxia(e,opts){
   try{_telaDica('mundos')}catch(_){}
   if(e)e.stopPropagation();
@@ -65412,6 +65494,7 @@ function abrirGalaxia(e,opts){
   _conferirNaTela();
   _mundosContar();
   _gxLarg=window.innerWidth;_gxBase={w:galaxia.offsetWidth,h:galaxia.offsetHeight};
+  try{_gxRecSinc();setTimeout(_gxRecPos,450)}catch(_){}
   cam.yaw=0;cam.pitch=0;cam.dolly=dollyBase;vel.yaw=0;vel.pitch=0;alvo=null;camSuja=true;
   galaxia.setAttribute('aria-hidden','false');
   galaxia.classList.add('abrindo');
