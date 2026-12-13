@@ -16995,6 +16995,28 @@ let I18N_EN={
 "Nada novo: tudo já estava em {lugar}":"Nothing new: everything was already in {lugar}",
 "Não deu para levar para outro mundo agora. Guarde aqui e mova depois.":"Couldn't take it to another world right now. Save it here and move it later.",
 "O mundo escolhido não existe mais. A pasta continua em Receber de outro aparelho.":"The chosen world no longer exists. The folder is still in Receive from another device.",
+"Nota escondida":"Hidden note",
+"Toque para esconder. Segure para trancar com senha.":"Tap to hide. Hold to lock with a password.",
+"Toque para mostrar. Segure para trancar com senha.":"Tap to show. Hold to lock with a password.",
+"Toque para abrir com a senha. Segure para tirar a senha.":"Tap to open with the password. Hold to remove the password.",
+"Toque para esconder de novo. Segure para tirar a senha.":"Tap to hide it again. Hold to remove the password.",
+"Trancada com a senha do mundo":"Locked with the world password",
+"A senha saiu desta nota":"The password was removed from this note",
+"Digital ou rosto ligados neste aparelho":"Fingerprint or face turned on for this device",
+"Não deu agora. A senha continua valendo.":"Didn't work right now. The password still works.",
+"Nota trancada":"Locked note",
+"Tirar a senha desta nota":"Remove the password from this note",
+"Use a senha deste mundo para ler esta nota.":"Use this world's password to read this note.",
+"Confirme com a senha do mundo. A nota volta a ficar aberta.":"Confirm with the world password. The note goes back to being open.",
+"Tirar a senha":"Remove the password",
+"Usar a digital ou o rosto":"Use fingerprint or face",
+"Este mundo ainda não tem senha. Crie uma agora: ela tranca o mundo inteiro e também serve para abrir as notas trancadas.":"This world doesn't have a password yet. Create one now: it locks the whole world and also opens locked notes.",
+"Mais rápido da próxima vez":"Faster next time",
+"Digital ou rosto":"Fingerprint or face",
+"Abrir as notas trancadas com a digital ou o rosto deste aparelho, sem digitar a senha. A senha continua valendo.":"Open locked notes with this device's fingerprint or face, without typing the password. The password still works.",
+"Conferindo…":"Checking…",
+"Não deu: use a senha.":"Didn't work: use the password.",
+"Trancando…":"Locking…",
 // [EQUIPE C] traduções novas entram ACIMA desta linha
 "Temas":"Themes",
 "Tema {n}":"Theme {n}",
@@ -54892,6 +54914,7 @@ function _dioCardSinc(c){
   if(c.dataset.origemLente&&!c.dataset.previewOn&&_mundoEhDiario()&&(c.querySelector('.cb textarea')?.value||'').trim())toggleCardPreview(c.id).then(()=>document.getElementById('mdTut-'+c.id)?.remove(),()=>{}); // aqui é leitura, não aula de Markdown
   _dioVoltaPintar(c);
   try{_dioKCardPagina(c)}catch(e){}   // plano 37, F4 (K): o card veste a página do caderno
+  try{_vxCadPintar(c)}catch(e){}   // 12/12 (🅲): o cadeado da nota
 }
 // ── Super Diário, proposta 5: Meu dia ──
 // A lente Meu dia arruma o monólogo em Como foi / O que senti / Gente / Para
@@ -55347,7 +55370,7 @@ function _dioNesteDiaAchar(){
   const alvos=[[1,'ano'],[0,'mes'],[0,'semana']].map(([,q])=>{const d=new Date(hoje);if(q==='ano')d.setFullYear(d.getFullYear()-1);else if(q==='mes')d.setMonth(d.getMonth()-1);else d.setDate(d.getDate()-7);return [q,_calChave(d)]});
   for(const [q,k] of alvos){
     const x=D.dias[k];if(!x)continue;
-    const cs=x.ids.map(id=>document.getElementById(id)).filter(Boolean);
+    const cs=x.ids.map(id=>document.getElementById(id)).filter(c=>c&&!_dioLer(c).cad);// 12/12 (🅲): nota com cadeado não vira recorte
     // Prefere a nota marcada como importante, depois a selada mais leve.
     cs.sort((a,b)=>(_encLer(b).marcas||[]).length-(_encLer(a).marcas||[]).length||(_dioLer(b).humor||0)-(_dioLer(a).humor||0));
     const c=cs[0];if(!c)continue;const f=_dioFraseDe(c);if(!f)continue;
@@ -55492,7 +55515,7 @@ function _dioKFerr(id){const c=document.getElementById(id);if(!c)return;const on
 function _dioKPaginasSinc(){
   const on=_dioCara();
   const D=on?_dioDados():null;
-  document.querySelectorAll('#cardsList .card').forEach(c=>{try{_dioKCardPagina(c,D)}catch(e){}});
+  document.querySelectorAll('#cardsList .card').forEach(c=>{try{_dioKCardPagina(c,D)}catch(e){}try{_vxCadPintar(c)}catch(e){}});
   _dioKDiaCabsSinc();
   _dioKAlturas();
 }
@@ -68361,6 +68384,427 @@ html:not(.esp-on) .esp-so{display:none!important}
     'O Wi-Fi caiu no meio. O que já chegou fica guardado: conecte de novo e clone, que ele continua de onde parou.':'The Wi-Fi dropped midway. What arrived is kept: connect again and clone, and it picks up where it stopped.',
     'Cancelado':'Canceled','O clone parou':'The clone stopped','Voltar ao plano':'Back to the plan','Conectar de novo':'Connect again'
   });
+})();
+</script>
+<style id="vxCadCss">
+/* ══ Cadeado das notas do Diário (🅲, 12/12/2026) ═══════════════════════
+   Pedido do Rafa (áudio): no alto de cada página do Diário, um cadeado.
+   Toque = a nota embaralha (letras trocadas, no mesmo espaço do texto) ou
+   volta. Segurar = tranca com a senha do mundo (e digital/rosto, se o
+   aparelho tiver). Mundo sem senha cria a senha nesse momento. */
+.vx-cad-bt{position:relative;flex:none;width:40px;height:40px;margin:-10px -4px -10px 0;border:0;border-radius:50%;background:transparent;color:var(--ch-ink2,var(--text2,#555));cursor:pointer;display:grid;place-items:center;padding:0;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.vx-cad-bt svg{width:20px;height:20px;overflow:visible;position:relative;z-index:1;transition:transform .18s var(--press,ease)}
+.vx-cad-bt:focus-visible{outline:2px solid var(--dioK-acc,var(--accent,#a04622));outline-offset:2px}
+@media (hover:hover){.vx-cad-bt:hover{background:color-mix(in srgb,var(--ch-ink,#2b2018) 8%,transparent);color:var(--ch-ink,var(--text,#222))}}
+.vx-cad-bt:active svg{transform:scale(.86)}
+.vx-cad-bt .vx-arco{transform-box:view-box;transform-origin:16px 10.5px;transition:transform .45s var(--mola,ease)}
+.vx-cad-bt[data-e="aberto"] .vx-arco,.vx-cad-bt[data-e="espiando"] .vx-arco{transform:translate(0,-2.2px) rotate(28deg)}
+.vx-cad-bt .vx-corpo{transition:fill .2s}
+.vx-cad-bt[data-e="fechado"],.vx-cad-bt[data-e="senha"],.vx-cad-bt[data-e="espiando"]{color:var(--dioK-acc,var(--accent,#a04622))}
+.vx-cad-bt[data-e="senha"] .vx-corpo,.vx-cad-bt[data-e="espiando"] .vx-corpo{fill:currentColor}
+.vx-cad-bt .vx-buraco{stroke:var(--ch-card,var(--card,#fff));opacity:0;transition:opacity .2s}
+.vx-cad-bt[data-e="senha"] .vx-buraco,.vx-cad-bt[data-e="espiando"] .vx-buraco{opacity:1}
+/* o anel que enche enquanto segura */
+.vx-cad-bt::before{content:"";position:absolute;inset:3px;border-radius:50%;background:conic-gradient(var(--dioK-acc,var(--accent,#a04622)) calc(var(--p,0)*1turn),color-mix(in srgb,var(--dioK-acc,#a04622) 14%,transparent) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3.5px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,transparent calc(100% - 3.5px),#000 calc(100% - 3px));opacity:0;transition:opacity .12s}
+.vx-cad-bt.segurando::before{opacity:1}
+.vx-cad-bt.segurando svg{transform:scale(calc(1 - var(--p,0)*.14))}
+.vx-cad-bt .vx-onda{position:absolute;inset:4px;border-radius:50%;border:2px solid var(--dioK-acc,var(--accent,#a04622));opacity:0;pointer-events:none}
+@keyframes vxCadPop{0%{transform:scale(1)}35%{transform:scale(1.26) rotate(-8deg)}65%{transform:scale(.94) rotate(4deg)}100%{transform:none}}
+@keyframes vxCadBalanca{0%,100%{transform:none}20%{transform:rotate(-14deg)}40%{transform:rotate(12deg)}60%{transform:rotate(-8deg)}80%{transform:rotate(5deg)}}
+@keyframes vxCadOnda{from{transform:scale(.6);opacity:.6}to{transform:scale(1.9);opacity:0}}
+.vx-cad-bt.pop svg{animation:vxCadPop .46s var(--curva,ease)}
+.vx-cad-bt.balanca svg{animation:vxCadBalanca .5s ease}
+.vx-cad-bt.selou .vx-onda{animation:vxCadOnda .65s var(--curva,ease)}
+/* a nota escondida: o texto de verdade some sem sair do lugar (guarda o espaço)
+   e as letras trocadas ficam por cima, na mesma letra e no mesmo tamanho */
+.card.vx-cad-fechado .cb{position:relative}
+.card.vx-cad-fechado .cb>:not(.vx-veu){visibility:hidden}
+.vx-veu{position:absolute;inset:0;overflow:hidden;white-space:pre-wrap;overflow-wrap:break-word;color:var(--ch-ink2,var(--text2,#666));cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* a janelinha da senha */
+.vx-cad-ov{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(20,14,8,.42);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
+.vx-cad-ov.on{opacity:1;visibility:visible;transition:opacity .2s}
+.vx-cad-cx{position:relative;width:min(380px,100%);box-sizing:border-box;background:var(--ch-card,var(--card,#fff));color:var(--ch-ink,var(--text,#222));border-radius:22px;padding:22px 20px 14px;box-shadow:0 24px 60px rgba(0,0,0,.28);transform:translateY(22px) scale(.96);transition:transform .4s var(--mola,ease);max-height:calc(100dvh - 24px);overflow:auto}
+.vx-cad-ov.on .vx-cad-cx{transform:none}
+@media (max-width:560px){.vx-cad-ov{align-items:flex-end;padding:0}.vx-cad-cx{width:100%;border-radius:22px 22px 0 0;padding-bottom:calc(14px + env(safe-area-inset-bottom))}}
+.vx-cad-ico{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;margin:0 auto 10px;background:color-mix(in srgb,var(--dioK-acc,var(--accent,#a04622)) 14%,transparent);color:var(--dioK-acc,var(--accent,#a04622))}
+.vx-cad-ico svg{width:26px;height:26px}
+.vx-cad-k{text-align:center;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ch-ink2,var(--text2,#555))}
+.vx-cad-t{text-align:center;font-family:var(--dioK-f-serif,Georgia,serif);font-size:22px;font-weight:700;margin:2px 0 8px;overflow-wrap:anywhere}
+.vx-cad-p{font-size:14.5px;line-height:1.5;color:var(--ch-ink2,var(--text2,#555));margin:0 0 12px;text-align:center}
+.vx-cad-inp{display:block;width:100%;box-sizing:border-box;height:48px;border-radius:12px;border:1.5px solid var(--ch-line,rgba(0,0,0,.18));background:transparent;color:inherit;font:inherit;font-size:16px;padding:0 14px;margin:0 0 8px}
+.vx-cad-inp:focus{outline:none;border-color:var(--dioK-acc,var(--accent,#a04622));box-shadow:0 0 0 3px color-mix(in srgb,var(--dioK-acc,#a04622) 22%,transparent)}
+.vx-cad-erro{min-height:18px;font-size:13px;font-weight:600;color:#b3261e;text-align:center;margin:0 0 6px}
+[data-theme="dark"] .vx-cad-erro{color:#ff9c8f}
+.vx-cad-b1,.vx-cad-b2{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;border-radius:14px;font:inherit;font-weight:700;font-size:15.5px;cursor:pointer;transition:transform .15s var(--press,ease),opacity .2s}
+.vx-cad-b1{border:0;background:var(--dioK-acc,var(--accent,#a04622));color:var(--dioK-on-acc,#fff)}
+.vx-cad-b2{border:1.5px solid var(--ch-line,rgba(0,0,0,.18));background:transparent;color:inherit;margin-top:8px}
+.vx-cad-b1 svg,.vx-cad-b2 svg{width:20px;height:20px;flex:none}
+@media (max-width:560px){body.dio-k-pele .dio-k-pnh:has(.vx-cad-bt) .dio-k-nw{width:56px}}
+.vx-cad-b1:active,.vx-cad-b2:active{transform:scale(.97)}
+.vx-cad-b1:disabled{opacity:.45;cursor:default;transform:none}
+.vx-cad-lk{display:block;margin:8px auto 0;background:none;border:0;color:var(--ch-ink2,var(--text2,#555));font:inherit;font-size:14px;min-height:44px;padding:0 12px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.vx-cad-cod{font-family:var(--f-mono,ui-monospace,monospace);font-size:15px;text-align:center;padding:12px;border-radius:12px;background:color-mix(in srgb,var(--ch-ink,#222) 7%,transparent);letter-spacing:.04em;word-break:break-all;-webkit-user-select:all;user-select:all;margin:0 0 10px}
+.vx-cad-selo{font-size:12.5px;color:var(--ch-ink2,var(--text2,#555));margin-top:8px;text-align:center;line-height:1.45}
+@keyframes vxCadTreme{0%,100%{transform:none}20%{transform:translateX(-8px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
+.vx-cad-ov.on .vx-cad-cx.treme{animation:vxCadTreme .4s}
+@media (prefers-reduced-motion:reduce){
+  .vx-cad-bt svg,.vx-cad-bt .vx-arco,.vx-cad-cx,.vx-cad-ov{transition:none}
+  .vx-cad-bt.pop svg,.vx-cad-bt.balanca svg,.vx-cad-bt.selou .vx-onda,.vx-cad-ov.on .vx-cad-cx.treme{animation:none}
+}
+</style>
+<script>
+/* ══ Cadeado das notas do Diário (🅲, 12/12/2026) ══════════════════════════
+   Mora em dataset.diario.cad: sem nada = aberta · 1 = escondida (só a vista,
+   qualquer toque abre) · 2 = trancada com a senha do mundo.
+   A senha é a MESMA do cofre do mundo (_cofre*). Trancar a nota não cifra de
+   novo: com senha, o mundo inteiro já fica cifrado no aparelho; a nota
+   trancada pede a senha (ou a digital/rosto) pra ser lida na tela.
+   Digital/rosto = WebAuthn do próprio aparelho (nada sai dele). Ela só
+   confirma que é a dona do aparelho; a senha continua valendo sempre. */
+var VXCAD_SEGURA=650;
+var VXCAD_LETRAS='abcdefghijklmnopqrstuvwxyz';
+var VXCAD_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="vx-arco" d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/><rect class="vx-corpo" x="4" y="10.5" width="16" height="10.5" rx="2.5"/><path class="vx-buraco" d="M12 14.4v2.6" stroke-width="2.4"/></svg>';
+var VXCAD_DIGITAL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 4.6A8.5 8.5 0 0 1 20.5 12"/><path d="M3.6 9A8.5 8.5 0 0 0 3.5 15"/><path d="M6.6 18.8A10 10 0 0 0 9 12a3 3 0 0 1 6 0c0 3.2-.7 6.2-2 9"/><path d="M12 12c0 3.6-1.1 6.9-3 9.4"/><path d="M17.8 15.5a20 20 0 0 1-1.3 5"/></svg>';
+var _vxCadEspia=new Set();      // notas com senha abertas AGORA (só nesta tela)
+var _vxCadS={modo:null,id:null,senha:'',codigo:'',erro:'',ocupado:false};
+var _vxCadBioOk=false;
+(function(){try{if(window.PublicKeyCredential&&window.isSecureContext&&PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable)
+  PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function(v){_vxCadBioOk=!!v},function(){})}catch(e){}})();
+
+function _vxCadNivel(c){var v=+(_dioLer(c).cad||0);return v===1||v===2?v:0}
+function _vxCadVisual(c){var v=_vxCadNivel(c);if(v===2)return _vxCadEspia.has(c.id)?'espiando':'senha';return v===1?'fechado':'aberto'}
+function _vxCadEscondida(c){var e=_vxCadVisual(c);return e==='fechado'||e==='senha'}
+function _vxCadHash(s){var h=2166136261;s=String(s||'');for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function _vxCadRnd(seed){var x=(seed>>>0)||1;return function(){x^=x<<13;x^=x>>>17;x^=x<<5;return (x>>>0)/4294967296}}
+// Troca cada letra por outra (mesma caixa) e cada número por outro; espaços,
+// quebras e pontuação ficam: o texto ocupa o mesmo espaço e não se lê.
+function _vxCadEmbaralha(txt,seed){
+  var r=_vxCadRnd(seed),o='';
+  for(var ch of String(txt||'')){
+    if(/\s/.test(ch)){o+=ch;continue}
+    if(/[0-9]/.test(ch)){o+=String(Math.floor(r()*10));continue}
+    if(/\p{L}|\p{Extended_Pictographic}/u.test(ch)){var l=VXCAD_LETRAS[Math.floor(r()*26)];o+=(ch!==ch.toLowerCase())?l.toUpperCase():l;continue}
+    o+=ch;
+  }
+  return o;
+}
+// O embaralhar anda da esquerda pra direita, com uma frente de letras que
+// giram (como um letreiro de aeroporto). ~0,5 s; sem movimento na versão calma.
+function _vxCadAnimar(veu,de,para,fim){
+  if(typeof _voxReduzMov==='function'&&_voxReduzMov()){veu.textContent=para;if(fim)fim();return}
+  var A=Array.from(de),B=Array.from(para),n=Math.max(A.length,B.length),lim=Math.min(n,1400),F=22,ms=520,t0=performance.now();
+  veu.dataset.anim='1';
+  function passo(now){
+    if(!veu.isConnected){if(fim)fim();return}
+    var p=Math.min(1,(now-t0)/ms),fr=p*(lim+F),s='';
+    for(var i=0;i<lim;i++){
+      var a=A[i]||'',b=B[i]||'',d=fr-i;
+      if(d>=F)s+=b;else if(d>0)s+=(/\s/.test(b||a)?(b||a):VXCAD_LETRAS[Math.floor(Math.random()*26)]);else s+=a;
+    }
+    if(n>lim)s+=(p<1?A:B).slice(lim).join('');
+    veu.textContent=s;
+    if(p<1)requestAnimationFrame(passo);else{veu.textContent=para;delete veu.dataset.anim;if(fim)fim()}
+  }
+  requestAnimationFrame(passo);
+}
+function _vxCadTexto(c){var ta=c.querySelector('.cb textarea');if(ta)return ta.value||'';var cb=c.querySelector('.cb');return cb?(cb.innerText||''):''}
+function _vxCadMedir(cb,veu){
+  var kids=[].slice.call(cb.children).filter(function(x){return x!==veu&&x.offsetHeight>0});
+  var ref=kids.find(function(x){return x.tagName==='TEXTAREA'})||kids[0];
+  if(!ref){veu.removeAttribute('style');return}
+  var cs=getComputedStyle(ref),dir=Math.max(0,cb.clientWidth-ref.offsetLeft-ref.offsetWidth),bai=Math.max(0,cb.clientHeight-ref.offsetTop-ref.offsetHeight);
+  veu.style.cssText='left:'+ref.offsetLeft+'px;top:'+ref.offsetTop+'px;right:'+dir+'px;bottom:'+bai+'px;box-sizing:border-box;'
+    +'font:'+cs.font+';line-height:'+cs.lineHeight+';letter-spacing:'+cs.letterSpacing+';padding:'+cs.padding+';text-align:'+cs.textAlign;
+}
+function _vxCadVeu(c,on,anima){
+  var cb=c.querySelector('.cb');if(!cb)return;
+  var ta=cb.querySelector('textarea'),veu=cb.querySelector(':scope>.vx-veu');
+  if(on){
+    if(!c.classList.contains('vx-cad-fechado')&&ta){ta.dataset.vxRo=ta.readOnly?'1':'0';ta.readOnly=true;ta.tabIndex=-1;if(document.activeElement===ta)ta.blur()}
+    if(!veu){
+      veu=document.createElement('div');veu.className='vx-veu';veu.setAttribute('role','img');veu.setAttribute('aria-label',t('Nota escondida'));
+      veu.addEventListener('click',function(ev){ev.stopPropagation();ev.preventDefault();_vxCadBalanca(c)});
+      cb.appendChild(veu);
+    }
+    c.classList.add('vx-cad-fechado');
+    _vxCadMedir(cb,veu);
+    var real=_vxCadTexto(c),emb=_vxCadEmbaralha(real,_vxCadHash(c.id));
+    if(anima){veu.textContent=real;_vxCadAnimar(veu,real,emb)}
+    else if(!veu.dataset.anim)veu.textContent=emb;
+  }else{
+    var fim=function(){var v=cb.querySelector(':scope>.vx-veu');if(v)v.remove();c.classList.remove('vx-cad-fechado');
+      if(ta&&ta.dataset.vxRo!==undefined){ta.readOnly=ta.dataset.vxRo==='1';ta.removeAttribute('tabindex');delete ta.dataset.vxRo}};
+    if(anima&&veu&&c.classList.contains('vx-cad-fechado'))_vxCadAnimar(veu,veu.textContent,_vxCadTexto(c),fim);
+    else if(!(veu&&veu.dataset.anim))fim();
+  }
+}
+// Chamado a cada vez que a página do Diário se veste (e no boot): o botão no
+// alto da página e o véu sobre o texto.
+function _vxCadPintar(c,anima){
+  if(!c||!c.classList||!c.classList.contains('card')||c.classList.contains('proc-card'))return;
+  var e=_vxCadVisual(c);
+  var pnh=c.querySelector('.dio-k-pnh');
+  if(pnh){
+    var b=pnh.querySelector('.vx-cad-bt');
+    if(!b){b=_vxCadBotao(c.id);pnh.insertBefore(b,pnh.querySelector('.dio-k-ferr'))}
+    _vxCadBotaoSinc(b,e);
+  }
+  _vxCadVeu(c,e==='fechado'||e==='senha',!!anima);
+}
+function _vxCadPintarTodos(){document.querySelectorAll('#cardsList .card').forEach(function(c){try{_vxCadPintar(c)}catch(e){}})}
+function _vxCadBotao(id){
+  var b=document.createElement('button');b.type='button';b.className='vx-cad-bt';
+  b.innerHTML=VXCAD_SVG+'<span class="vx-onda" aria-hidden="true"></span>';
+  _vxCadSegurar(b,id);
+  return b;
+}
+function _vxCadBotaoSinc(b,e){
+  b.dataset.e=e;
+  var lab={aberto:'Toque para esconder. Segure para trancar com senha.',fechado:'Toque para mostrar. Segure para trancar com senha.',
+    senha:'Toque para abrir com a senha. Segure para tirar a senha.',espiando:'Toque para esconder de novo. Segure para tirar a senha.'}[e];
+  b.setAttribute('aria-label',t(lab));b.title=t(lab);b.setAttribute('aria-pressed',String(e!=='aberto'));
+}
+// Toque curto x segurar. O anel enche em 0,65 s; soltou antes = toque.
+// Botão direito do mouse (ou Shift+Enter no teclado) = segurar.
+function _vxCadSegurar(b,id){
+  var t0=0,raf=0,ativo=false,feito=false;
+  function para(){ativo=false;cancelAnimationFrame(raf);b.classList.remove('segurando');b.style.removeProperty('--p')}
+  b.addEventListener('pointerdown',function(ev){
+    ev.stopPropagation();if(ev.button>0)return;
+    ativo=true;feito=false;t0=performance.now();
+    try{b.setPointerCapture(ev.pointerId)}catch(e){}
+    function passo(now){
+      if(!ativo)return;
+      var p=Math.min(1,(now-t0)/VXCAD_SEGURA);
+      if(p>.15)b.classList.add('segurando');
+      b.style.setProperty('--p',p.toFixed(3));
+      if(p>=1){feito=true;para();_vxCadLongo(id);return}
+      raf=requestAnimationFrame(passo);
+    }
+    raf=requestAnimationFrame(passo);
+  });
+  b.addEventListener('pointerup',function(ev){ev.stopPropagation();if(!ativo)return;para();if(!feito)_vxCadToque(id)});
+  b.addEventListener('pointercancel',para);
+  b.addEventListener('click',function(ev){ev.stopPropagation();ev.preventDefault();if(ev.detail===0)_vxCadToque(id)});
+  b.addEventListener('keydown',function(ev){if(ev.key==='Enter'&&ev.shiftKey){ev.preventDefault();ev.stopPropagation();_vxCadLongo(id)}});
+  b.addEventListener('contextmenu',function(ev){ev.preventDefault();ev.stopPropagation();if(!ativo&&!feito)_vxCadLongo(id)});
+}
+function _vxCadGravar(c,v){var o=_dioLer(c);if(v)o.cad=v;else delete o.cad;_dioGravar(c,o);try{saveHistory()}catch(e){}}
+function _vxCadTato(p){try{if(navigator.vibrate)navigator.vibrate(p)}catch(e){}}
+function _vxCadAnima(c,cls){var b=c&&c.querySelector('.vx-cad-bt');if(!b)return;b.classList.remove(cls);void b.offsetWidth;b.classList.add(cls);setTimeout(function(){b.classList.remove(cls)},700)}
+function _vxCadBalanca(c){_vxCadAnima(c,'balanca');_vxCadTato(6)}
+function _vxCadToque(id){
+  var c=document.getElementById(id);if(!c)return;
+  var e=_vxCadVisual(c);
+  if(e==='senha'){_vxCadPedir(id,'abrir');return}
+  if(e==='aberto'){_vxCadGravar(c,1);_vxCadTato(10)}
+  else if(e==='fechado'){_vxCadGravar(c,0);_vxCadTato(8)}
+  else if(e==='espiando'){_vxCadEspia.delete(id);_vxCadTato(10)}
+  _vxCadPintar(c,true);_vxCadAnima(c,'pop');
+}
+function _vxCadLongo(id){
+  var c=document.getElementById(id);if(!c)return;
+  var e=_vxCadVisual(c);
+  _vxCadTato([12,40,18]);
+  if(e==='senha'){_vxCadPedir(id,'tirar');return}
+  if(e==='espiando'){_vxCadTirarSenha(c);return}
+  if(!_cofreDe(_mundoAtivo)){_vxCadAbrir('criar',id);return}
+  _vxCadSelar(c,true);
+}
+function _vxCadSelar(c,oferecer){
+  _vxCadEspia.delete(c.id);_vxCadGravar(c,2);_vxCadPintar(c,true);
+  _vxCadAnima(c,'pop');_vxCadAnima(c,'selou');
+  toast(t('Trancada com a senha do mundo'));
+  if(oferecer&&_vxCadBioOferecivel())setTimeout(function(){_vxCadAbrir('bio',c.id)},900);
+}
+function _vxCadTirarSenha(c){_vxCadEspia.delete(c.id);_vxCadGravar(c,0);_vxCadPintar(c,true);_vxCadAnima(c,'pop');toast(t('A senha saiu desta nota'))}
+function _vxCadSucesso(id,modo){
+  var c=document.getElementById(id);if(!c)return;
+  if(modo==='tirar'){_vxCadTirarSenha(c);return}
+  if(!_cofreDe(_mundoAtivo))_vxCadGravar(c,0);   // o mundo perdeu a senha: não há o que conferir
+  else _vxCadEspia.add(id);
+  _vxCadPintar(c,true);_vxCadAnima(c,'pop');_vxCadTato(10);
+}
+// ---- digital / rosto (WebAuthn do aparelho) ----
+function _vxCadBioChave(){return 'vox_cad_bio__'+_mundoAtivo}
+function _vxCadBioId(){try{return VOX_LS.get(_vxCadBioChave())||''}catch(e){return ''}}
+function _vxCadBioTem(){return !!(_vxCadBioOk&&_vxCadBioId()&&_cofreDe(_mundoAtivo))}
+function _vxCadBioOferecivel(){var nao='';try{nao=VOX_LS.get('vox_cad_bio_nao__'+_mundoAtivo)}catch(e){}return !!(_vxCadBioOk&&!_vxCadBioId()&&_cofreDe(_mundoAtivo)&&nao!=='1')}
+function _vxCadBioConferir(){
+  try{
+    return navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),
+      allowCredentials:[{type:'public-key',id:_b64uDec(_vxCadBioId()),transports:['internal']}],userVerification:'required',timeout:60000}})
+      .then(function(a){if(!a)return false;var ad=new Uint8Array(a.response.authenticatorData);return !!(ad[32]&4)},function(){return false});
+  }catch(e){return Promise.resolve(false)}
+}
+async function _vxCadBioCriar(){
+  if(_vxCadS.ocupado)return;_vxCadS.ocupado=true;
+  try{
+    var nome='Vox';try{nome=String(_mundoAtual().nome||'Vox').slice(0,60)}catch(e){}
+    var cred=await navigator.credentials.create({publicKey:{rp:{name:'Vox'},
+      user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'vox-'+_mundoAtivo,displayName:nome},
+      challenge:crypto.getRandomValues(new Uint8Array(32)),
+      pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+      authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},
+      timeout:60000,attestation:'none'}});
+    if(!cred)throw new Error('sem credencial');
+    VOX_LS.set(_vxCadBioChave(),_b64uEnc(new Uint8Array(cred.rawId)));
+    _vxCadS.ocupado=false;_vxCadFechar();
+    toast(t('Digital ou rosto ligados neste aparelho'));
+  }catch(e){_vxCadS.ocupado=false;_vxCadS.erro=t('Não deu agora. A senha continua valendo.');_vxCadPintarS(true)}
+}
+async function _vxCadConfere(seg){
+  var cf=_cofreDe(_mundoAtivo);if(!cf)return true;
+  try{await _cofreDesenvelopar(cf.pass,seg);return true}catch(e){}
+  try{if(cf.code){await _cofreDesenvelopar(cf.code,_cofreNormalizar(seg));return true}}catch(e){}
+  return false;
+}
+// ---- a janelinha ----
+function _vxCadOv(){
+  var o=document.getElementById('vxCadOv');
+  if(!o){
+    o=document.createElement('div');o.id='vxCadOv';o.className='vx-cad-ov';o.setAttribute('aria-hidden','true');
+    o.innerHTML='<div class="vx-cad-cx" id="vxCadCx" role="dialog" aria-modal="true"></div>';
+    o.addEventListener('pointerdown',function(ev){if(ev.target===o)_vxCadFechar()});
+    o.addEventListener('keydown',function(ev){if(ev.key==='Escape'){ev.stopPropagation();_vxCadFechar()}});
+    document.body.appendChild(o);
+  }
+  return o;
+}
+function _vxCadPedir(id,modo){
+  if(!_cofreDe(_mundoAtivo)){_vxCadSucesso(id,modo);return}
+  // Com a digital/rosto ligada, o sistema pergunta direto (um toque só). Se a
+  // pessoa cancelar, aparece a senha. Tem que ser chamado ainda dentro do toque.
+  if(_vxCadBioTem()){
+    _vxCadBioConferir().then(function(ok){if(ok)_vxCadSucesso(id,modo);else _vxCadAbrir(modo,id)});
+    return;
+  }
+  _vxCadAbrir(modo,id);
+}
+function _vxCadAbrir(modo,id){
+  _vxCadS={modo:modo,id:id,senha:'',codigo:'',erro:'',ocupado:false};
+  var o=_vxCadOv();_vxCadPintarS();
+  o.classList.add('on');o.setAttribute('aria-hidden','false');
+  var i=o.querySelector('.vx-cad-inp');
+  setTimeout(function(){if(i)i.focus();else{var b=o.querySelector('.vx-cad-b1');if(b)b.focus()}},60);
+}
+function _vxCadFechar(){
+  var o=document.getElementById('vxCadOv');if(!o||!o.classList.contains('on'))return;
+  if(_vxCadS.modo==='bio')try{VOX_LS.set('vox_cad_bio_nao__'+_mundoAtivo,'1')}catch(e){}
+  o.classList.remove('on');o.setAttribute('aria-hidden','true');
+  var id=_vxCadS.id;_vxCadS={modo:null,id:null,senha:'',codigo:'',erro:'',ocupado:false};
+  var c=id&&document.getElementById(id),b=c&&c.querySelector('.vx-cad-bt');if(b)try{b.focus({preventScroll:true})}catch(e){}
+}
+function _vxCadPintarS(treme){
+  var S=_vxCadS,cx=document.getElementById('vxCadCx');if(!cx)return;
+  var nome='';try{nome=_mundoAtual().nome||''}catch(e){}
+  var ico='<div class="vx-cad-ico">'+(S.modo==='bio'?VXCAD_DIGITAL:VXCAD_SVG)+'</div>',h='';
+  var erro='<div class="vx-cad-erro" id="vxCadErro" role="alert">'+escHtml(S.erro||'')+'</div>';
+  if(S.modo==='abrir'||S.modo==='tirar'){
+    h=ico+'<div class="vx-cad-k">'+escHtml(S.modo==='abrir'?t('Nota trancada'):t('Tirar a senha desta nota'))+'</div>'
+     +'<div class="vx-cad-t">'+escHtml(nome)+'</div>'
+     +'<p class="vx-cad-p">'+escHtml(S.modo==='abrir'?t('Use a senha deste mundo para ler esta nota.'):t('Confirme com a senha do mundo. A nota volta a ficar aberta.'))+'</p>'
+     +'<input type="password" class="vx-cad-inp" id="vxCadSenha" autocomplete="current-password" aria-label="'+escHtml(t('Senha ou código de recuperação'))+'" placeholder="'+escHtml(t('Senha ou código de recuperação'))+'">'
+     +erro
+     +'<button type="button" class="vx-cad-b1" id="vxCadOk" onclick="_vxCadConferirSenha()">'+escHtml(S.modo==='abrir'?t('Abrir a nota'):t('Tirar a senha'))+'</button>'
+     +(_vxCadBioTem()?'<button type="button" class="vx-cad-b2" onclick="_vxCadUsarBio()">'+VXCAD_DIGITAL+escHtml(t('Usar a digital ou o rosto'))+'</button>':'')
+     +'<button type="button" class="vx-cad-lk" onclick="_vxCadFechar()">'+escHtml(t('Agora não'))+'</button>';
+  }else if(S.modo==='criar'){
+    h=ico+'<div class="vx-cad-k">'+escHtml(t('Trancar com senha'))+'</div>'
+     +'<div class="vx-cad-t">'+escHtml(nome)+'</div>'
+     +'<p class="vx-cad-p">'+escHtml(t('Este mundo ainda não tem senha. Crie uma agora: ela tranca o mundo inteiro e também serve para abrir as notas trancadas.'))+'</p>'
+     +'<input type="password" class="vx-cad-inp" id="vxCadNova" autocomplete="new-password" aria-label="'+escHtml(t('Senha'))+'" placeholder="'+escHtml(t('Senha'))+'" oninput="_vxCadConfereNova()">'
+     +'<input type="password" class="vx-cad-inp" id="vxCadNova2" autocomplete="new-password" aria-label="'+escHtml(t('Repita a senha'))+'" placeholder="'+escHtml(t('Repita a senha'))+'" oninput="_vxCadConfereNova()">'
+     +erro
+     +'<button type="button" class="vx-cad-b1" id="vxCadOk" onclick="_vxCadCriar()" disabled>'+escHtml(t('Continuar'))+'</button>'
+     +'<button type="button" class="vx-cad-lk" onclick="_vxCadFechar()">'+escHtml(t('Cancelar'))+'</button>'
+     +'<div class="vx-cad-selo">'+escHtml(t('Fica trancado: o texto das notas, os nomes, as etiquetas e as fotos anexadas. Não fica: o nome do mundo e quantas notas ele tem.'))+'</div>';
+  }else if(S.modo==='codigo'){
+    h='<div class="vx-cad-k">'+escHtml(t('Guarde isto antes de continuar'))+'</div>'
+     +'<div class="vx-cad-t">'+escHtml(t('Código de recuperação'))+'</div>'
+     +'<p class="vx-cad-p">'+escHtml(t('Se você esquecer a senha, este código é a única forma de abrir este mundo. Ninguém pode recuperar por você — nem eu, nem o Vox.'))+'</p>'
+     +'<div class="vx-cad-cod">'+escHtml(S.codigo)+'</div>'
+     +'<button type="button" class="vx-cad-b2" onclick="_vxCadBaixarKit()">'+escHtml(t('Baixar o arquivo de recuperação'))+'</button>'
+     +'<p class="vx-cad-p" style="margin-top:12px">'+escHtml(t('Agora digite o código de volta, pra eu ter certeza de que ele foi guardado:'))+'</p>'
+     +'<input type="text" class="vx-cad-inp" id="vxCadConf" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="'+escHtml(t('Código de recuperação'))+'" placeholder="'+escHtml(t('Cole ou digite o código'))+'" oninput="_vxCadConfereCodigo()">'
+     +erro
+     +'<button type="button" class="vx-cad-b1" id="vxCadOk" onclick="_vxCadTrancarMundo()" disabled>'+escHtml(t('Trancar o mundo'))+'</button>'
+     +'<button type="button" class="vx-cad-lk" onclick="_vxCadFechar()">'+escHtml(t('Desistir de trancar'))+'</button>';
+  }else if(S.modo==='bio'){
+    h=ico+'<div class="vx-cad-k">'+escHtml(t('Mais rápido da próxima vez'))+'</div>'
+     +'<div class="vx-cad-t">'+escHtml(t('Digital ou rosto'))+'</div>'
+     +'<p class="vx-cad-p">'+escHtml(t('Abrir as notas trancadas com a digital ou o rosto deste aparelho, sem digitar a senha. A senha continua valendo.'))+'</p>'
+     +erro
+     +'<button type="button" class="vx-cad-b1" onclick="_vxCadBioCriar()">'+VXCAD_DIGITAL+escHtml(t('Usar a digital ou o rosto'))+'</button>'
+     +'<button type="button" class="vx-cad-lk" onclick="_vxCadFechar()">'+escHtml(t('Agora não'))+'</button>';
+  }
+  cx.innerHTML=h;
+  cx.setAttribute('aria-label',S.modo==='bio'?t('Digital ou rosto'):t('Nota trancada'));
+  var ok=document.getElementById('vxCadOk');
+  [].slice.call(cx.querySelectorAll('.vx-cad-inp')).forEach(function(i){i.addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();if(ok&&!ok.disabled)ok.click()}})});
+  if(treme){cx.classList.remove('treme');void cx.offsetWidth;cx.classList.add('treme');_vxCadTato([8,30,8])}
+}
+async function _vxCadConferirSenha(){
+  var i=document.getElementById('vxCadSenha'),ok=document.getElementById('vxCadOk');
+  if(!i||_vxCadS.ocupado||!i.value)return;
+  _vxCadS.ocupado=true;if(ok){ok.disabled=true;ok.textContent=t('Conferindo…')}
+  var certo=await _vxCadConfere(i.value);
+  _vxCadS.ocupado=false;
+  if(!certo){_vxCadS.erro=t('Senha ou código não confere.');_vxCadPintarS(true);var j=document.getElementById('vxCadSenha');if(j)j.focus();return}
+  var id=_vxCadS.id,modo=_vxCadS.modo;
+  _vxCadS.modo=null;_vxCadFechar();
+  _vxCadSucesso(id,modo);
+  if(_vxCadBioOferecivel())setTimeout(function(){_vxCadAbrir('bio',id)},700);
+}
+function _vxCadUsarBio(){
+  var id=_vxCadS.id,modo=_vxCadS.modo;
+  _vxCadBioConferir().then(function(ok){
+    if(ok){_vxCadS.modo=null;_vxCadFechar();_vxCadSucesso(id,modo)}
+    else{_vxCadS.erro=t('Não deu: use a senha.');_vxCadPintarS(true)}
+  });
+}
+function _vxCadConfereNova(){
+  var a=document.getElementById('vxCadNova'),b=document.getElementById('vxCadNova2'),ok=document.getElementById('vxCadOk'),er=document.getElementById('vxCadErro');
+  if(!a||!b||!ok)return;
+  var v=a.value,v2=b.value;
+  er.textContent=(v.length>0&&v.length<6)?t('Use pelo menos 6 caracteres.'):((v2.length>0&&v!==v2)?t('As duas não batem.'):'');
+  ok.disabled=!(v.length>=6&&v===v2);
+}
+function _vxCadCriar(){
+  var a=document.getElementById('vxCadNova');if(!a||a.value.length<6)return;
+  _vxCadS.senha=a.value;_vxCadS.codigo=_cofreNovoCodigo();_vxCadS.modo='codigo';_vxCadS.erro='';
+  _vxCadPintarS();var i=document.getElementById('vxCadConf');if(i&&!mob)i.focus();
+}
+function _vxCadConfereCodigo(){
+  var i=document.getElementById('vxCadConf'),ok=document.getElementById('vxCadOk');
+  if(i&&ok)ok.disabled=_cofreNormalizar(i.value)!==_cofreNormalizar(_vxCadS.codigo);
+}
+function _vxCadBaixarKit(){
+  // usa o mesmo arquivo de recuperação do cofre do mundo
+  try{_cUI.id=_mundoAtivo;_cUI.codigo=_vxCadS.codigo;cofreBaixarKit()}catch(e){}
+}
+async function _vxCadTrancarMundo(){
+  if(typeof isRec!=='undefined'&&isRec){toast(t('Pare a gravação antes de trancar.'),true);return}
+  var ok=document.getElementById('vxCadOk');if(_vxCadS.ocupado)return;
+  _vxCadS.ocupado=true;if(ok){ok.disabled=true;ok.textContent=t('Trancando…')}
+  try{
+    await _mundoTrancar(_mundoAtivo,_vxCadS.senha,_vxCadS.codigo);
+  }catch(e){
+    _vxCadS.ocupado=false;_vxCadS.erro=t('Não consegui trancar. Nada foi mudado.');_vxCadPintarS(true);return;
+  }
+  var id=_vxCadS.id;_vxCadS.senha='';_vxCadS.codigo='';_vxCadS.ocupado=false;_vxCadS.modo=null;
+  _vxCadFechar();
+  var c=document.getElementById(id);
+  toast(t('Mundo trancado'));
+  if(c)setTimeout(function(){_vxCadSelar(c,true)},250);
+}
+// ---- boot e tamanho ----
+(function(){
+  function tudo(){try{_vxCadPintarTodos()}catch(e){}}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',tudo);else setTimeout(tudo,0);
+  var tm=0;
+  window.addEventListener('resize',function(){clearTimeout(tm);tm=setTimeout(function(){
+    document.querySelectorAll('#cardsList .card.vx-cad-fechado').forEach(function(c){var cb=c.querySelector('.cb'),v=cb&&cb.querySelector(':scope>.vx-veu');if(v&&!v.dataset.anim)_vxCadMedir(cb,v)})},180)});
 })();
 </script>
 </body>
