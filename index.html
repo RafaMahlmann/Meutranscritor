@@ -13277,7 +13277,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.13.13';
+const VOX_VERSION='2026.12.13.14';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -71308,6 +71308,206 @@ body.esp-rc-body .ibar{display:none!important}
     '{t} do Vox neste aparelho. Toque num bloco para ver o que tem dentro.':'{t} of Vox on this device. Tap a block to see inside.','Não deu para medir agora.':'Couldn’t measure right now.',
     'Ver o que ocupa espaço neste aparelho':'See what takes up space on this device','Analisar a fundo':'Look closer',
     'Viagem para Floripa':'Trip to Floripa','Fotos da praia':'Beach photos','Receitas':'Recipes','Ideias':'Ideas','Clientes':'Clients','Contratos':'Contracts','Reuniões':'Meetings'
+  });
+})();
+</script>
+<style>
+/* ── ESPELHO · T16: salvar e abrir o .vox ── */
+.esp-vx-alt{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;margin:12px 0 0;padding:10px;border:1px dashed var(--border2);border-radius:12px;background:none;color:var(--text2);font:700 12.5px var(--font);cursor:pointer}
+.esp-vx-alt:hover{border-color:var(--accent);color:var(--accent)}
+.esp-vx-alt svg{width:16px;height:16px}
+.esp-vx-ls{list-style:none;margin:10px 0 0;padding:0;border:1px solid var(--border);border-radius:12px;overflow:hidden;max-height:min(34vh,260px);overflow-y:auto}
+.esp-vx-ls li{display:flex;align-items:center;gap:10px;padding:9px 12px;border-top:1px solid var(--border);font-size:13px;color:var(--text)}
+.esp-vx-ls li:first-child{border-top:0}
+.esp-vx-ls label{display:flex;align-items:center;gap:10px;flex:1 1 auto;min-width:0;cursor:pointer}
+.esp-vx-ls input{width:18px;height:18px;accent-color:var(--accent);flex:none}
+.esp-vx-ls b{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.esp-vx-ls small{margin-left:auto;color:var(--text3);font-size:12px;white-space:nowrap}
+.esp-vx-ls .cad{color:#b45309;font-size:11px;font-weight:800}
+.esp-vx-op{display:flex;align-items:center;gap:10px;margin:10px 2px 0;font-size:13px;color:var(--text2);cursor:pointer}
+.esp-vx-op input{width:18px;height:18px;accent-color:var(--accent)}
+.esp-vx-solta{display:flex;flex-direction:column;align-items:center;gap:8px;margin:12px 0 4px;padding:22px 14px;border:2px dashed var(--border2);border-radius:16px;text-align:center;color:var(--text3);font-size:13px;transition:border-color .15s,background .15s,transform .15s}
+.esp-vx-solta.em{border-color:var(--accent);background:var(--accent-glow);transform:scale(1.015)}
+.esp-vx-solta .svgi{display:grid;place-items:center;width:48px;height:48px;border-radius:14px;background:var(--accent-glow);color:var(--accent)}
+.esp-vx-solta .svgi svg{width:24px;height:24px}
+.esp-vx-solta.em .svgi{animation:espVxPula .5s cubic-bezier(.34,1.56,.64,1) infinite alternate}
+@keyframes espVxPula{to{transform:translateY(-5px)}}
+.esp-vx-carr{display:flex;flex-direction:column;align-items:center;gap:10px;margin:18px 0 8px;color:var(--text3);font-size:13px}
+.esp-vx-carr i{width:34px;height:34px;border-radius:50%;border:3px solid var(--border);border-top-color:var(--accent);animation:espVxGira .8s linear infinite}
+@keyframes espVxGira{to{transform:rotate(360deg)}}
+.esp-vx-ok{display:flex;flex-direction:column;align-items:center;gap:6px;margin:12px 0 4px;text-align:center}
+.esp-vx-arq{position:relative;display:grid;place-items:center;width:64px;height:76px;border-radius:10px 22px 10px 10px;background:var(--accent);color:#fff;font:800 13px var(--font);box-shadow:0 10px 22px -10px var(--accent);animation:espVxArq 620ms cubic-bezier(.34,1.56,.64,1)}
+@keyframes espVxArq{0%{transform:translateY(-26px) scale(.6) rotate(-8deg);opacity:0}60%{transform:translateY(4px) scale(1.04)}100%{transform:none}}
+.esp-vx-ok b{font-size:14px;color:var(--text);word-break:break-all}
+.esp-vx-ok small{font-size:12px;color:var(--text3)}
+@media (prefers-reduced-motion:reduce){.esp-vx-solta.em .svgi,.esp-vx-carr i,.esp-vx-arq{animation:none!important}}
+</style>
+<script>
+/* ── ESPELHO · T16: salvar e abrir o .vox ────────────────────────────────────
+   Sem Wi-Fi (ou para guardar num HD/cartão): o Espelho salva um arquivo .vox
+   (VoxEsp.salvarVox) e abre um (VoxEsp.lerIndice mostra o que tem dentro
+   antes; VoxEsp.abrirVox abre com ponto de volta, "Antes da Base" e recibo,
+   desfazível pelo Registro). Onde dá (Chrome/Edge), "Salvar" pergunta onde
+   guardar; no Safari e no celular, baixa — e cada vez vira um arquivo novo.
+   Entrada: "Sem Wi-Fi? Use um arquivo .vox" na tela de início do Espelho, e
+   window._espAbrirVox('salvar'|'abrir'). */
+(function(){
+  var V=window.VoxEsp,X=window._espFluxo;if(!V||!X||!X.telas)return;
+  var E=escHtml,A={arq:null,idx:null,sel:null,fotos:true,res:null};
+  function ic(p){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>'}
+  var I={arq:ic('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>'),sobe:ic('<path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 20h14"/>'),desce:ic('<path d="M12 4v12M7 11l5 5 5-5"/><path d="M5 20h14"/>')};
+  function n(x){return +x||0}
+  function mb(b){b=n(b);if(b<1e6)return Math.max(1,Math.round(b/1e3))+' KB';if(b<1e9)return (b/1e6).toFixed(b<1e7?1:0).replace('.',',')+' MB';return (b/1e9).toFixed(1).replace('.',',')+' GB'}
+  function quando(ms){try{return new Date(ms).toLocaleString(typeof getLocale==='function'?getLocale():'pt-BR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}}
+  function mundos(){try{return (_mundosLista()||[]).filter(function(m){return m&&!m.del&&!m.fantasma})}catch(e){return []}}
+  function podeEscolherLugar(){return typeof window.showSaveFilePicker==='function'}
+
+  /* ── entrada: na tela de início ── */
+  var ini=X.telas.inicio;
+  X.telas.inicio=function(){
+    var r=ini.apply(this,arguments)||{},dp=r.depois;
+    r.depois=function(el){if(dp)try{dp(el)}catch(e){}
+      if(el.querySelector('.esp-vx-alt'))return;
+      var b=document.createElement('button');b.type='button';b.className='esp-vx-alt';b.innerHTML=I.arq+'<span>'+E(t('Sem Wi-Fi? Use um arquivo .vox'))+'</span>';
+      b.addEventListener('click',function(){X.tela_('vox')});
+      el.appendChild(b);
+    };
+    return r;
+  };
+
+  X.telas.vox=function(){
+    return {html:'<div class="tx-title">'+E(t('Arquivo .vox'))+'</div><p class="esp-fx-sub">'+E(t('Tudo do Vox num arquivo só. Leve num pen drive, HD ou cartão, e abra no outro aparelho.'))+'</p>'+
+      '<div class="esp-fx-dois"><button type="button" class="esp-fx-op" data-esp-fx="vxsalvar"><span class="svgi">'+I.desce+'</span><span><b>'+E(t('Salvar um .vox'))+'</b><small>'+E(t('Guarda os mundos deste aparelho num arquivo.'))+'</small></span></button>'+
+      '<button type="button" class="esp-fx-op" data-esp-fx="vxabrir"><span class="svgi">'+I.sobe+'</span><span><b>'+E(t('Abrir um .vox'))+'</b><small>'+E(t('Traz o que está no arquivo para cá. Dá para desfazer.'))+'</small></span></button></div>'+
+      '<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="vxvolta">'+E(t('Voltar'))+'</button></div>'};
+  };
+  X.acoes.vxvolta=function(){X.tela_('inicio')};
+  X.acoes.vxsalvar=function(){A.sel=null;A.fotos=true;X.tela_('voxsalvar')};
+  X.acoes.vxabrir=function(){A.arq=null;A.idx=null;X.tela_('voxabrir')};
+
+  /* ── salvar ── */
+  X.telas.voxsalvar=function(){
+    var ms=mundos();if(!A.sel)A.sel=ms.map(function(m){return m.id});
+    var h='<div class="tx-title">'+E(t('Salvar um .vox'))+'</div><p class="esp-fx-sub">'+E(t('Escolha o que vai no arquivo.'))+'</p>';
+    h+='<ul class="esp-vx-ls">'+ms.map(function(m){var tr=typeof _mundoTrancado==='function'&&_mundoTrancado(m.id);
+      return '<li><label><input type="checkbox" data-vx-m="'+E(m.id)+'"'+(A.sel.indexOf(m.id)>=0?' checked':'')+'><b>'+E(m.nome||t('Sem nome'))+'</b>'+(tr?'<span class="cad">'+E(t('com senha · vai fechado'))+'</span>':'')+'</label></li>'}).join('')+'</ul>';
+    h+='<label class="esp-vx-op"><input type="checkbox" data-vx-fotos'+(A.fotos?' checked':'')+'>'+E(t('Levar as fotos e os áudios (o arquivo fica maior)'))+'</label>';
+    if(!podeEscolherLugar())h+=X.carteiro(E(t('Neste navegador o arquivo vai para Downloads, e cada vez que você salva vira um arquivo novo. Guarde o mais recente.')));
+    h+='<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="vxvolta2">'+E(t('Voltar'))+'</button><button type="button" class="tx-btn primary" data-esp-fx="vxsalva">'+E(t('Salvar o arquivo'))+'</button></div>';
+    return {html:h,depois:function(el){
+      el.querySelectorAll('[data-vx-m]').forEach(function(c){c.addEventListener('change',function(){var id=c.getAttribute('data-vx-m');A.sel=A.sel.filter(function(x){return x!==id});if(c.checked)A.sel.push(id);var bt=el.querySelector('[data-esp-fx="vxsalva"]');if(bt)bt.disabled=!A.sel.length})});
+      var f=el.querySelector('[data-vx-fotos]');if(f)f.addEventListener('change',function(){A.fotos=f.checked});
+    }};
+  };
+  X.acoes.vxvolta2=function(){X.tela_('vox')};
+  X.acoes.vxsalva=function(b){
+    if(!A.sel||!A.sel.length){X.treme();return}
+    if(b)b.disabled=true;
+    var todos=mundos().length===A.sel.length;
+    X.tela_('voxtrab',{txt:t('Preparando o arquivo…')});
+    Promise.resolve(V.salvarVox({mundos:todos?undefined:A.sel.slice(),fotos:A.fotos})).then(function(r){
+      if(!r||!r.blob)throw new Error('sem');
+      return guardar(r).then(function(como){
+        if(como==='cancelou'){X.tela_('voxsalvar');return}
+        A.res={nome:r.nome,tam:r.blob.size,idx:r.indice||{},como:como};X.tela_('voxpronto');
+      });
+    }).catch(function(){X.tela_('voxerro',{txt:t('Não deu para salvar o arquivo. Tente de novo; se continuar, tente sem as fotos.'),volta:'voxsalvar'})});
+  };
+  function guardar(r){
+    if(podeEscolherLugar()){
+      return window.showSaveFilePicker({suggestedName:r.nome,types:[{description:t('Arquivo do Vox'),accept:{'application/octet-stream':['.vox']}}]})
+        .then(function(h){return h.createWritable().then(function(w){return w.write(r.blob).then(function(){return w.close()})}).then(function(){return 'lugar'})})
+        .catch(function(e){if(e&&e.name==='AbortError')return 'cancelou';return baixar(r)});
+    }
+    return Promise.resolve(baixar(r));
+  }
+  function baixar(r){
+    var u=URL.createObjectURL(r.blob),a=document.createElement('a');a.href=u;a.download=r.nome;a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(u)},4000);return 'baixou';
+  }
+  X.telas.voxtrab=function(d){return {html:'<div class="tx-title">'+E(t('Arquivo .vox'))+'</div><div class="esp-vx-carr"><i></i><span aria-live="polite">'+E((d&&d.txt)||'')+'</span></div>'}};
+  X.telas.voxpronto=function(){
+    var r=A.res||{},ix=r.idx||{},ms=ix.mundos||[],cards=ms.reduce(function(s,m){return s+n(m.cards)},0);
+    return {html:'<div class="tx-title">'+E(t('Arquivo salvo'))+'</div><div class="esp-vx-ok"><span class="esp-vx-arq">.vox</span><b>'+E(r.nome||'')+'</b><small>'+E(mb(r.tam)+' · '+(ms.length===1?t('1 mundo'):t('{m} mundos').replace('{m}',ms.length))+', '+(cards===1?t('1 card'):t('{c} cards').replace('{c}',cards))+', '+((ix.fotos||[]).length===1?t('1 foto'):t('{f} fotos').replace('{f}',(ix.fotos||[]).length)))+'</small></div>'+
+      X.carteiro(E(r.como==='baixou'?t('Está em Downloads. No outro aparelho, abra o Vox → Espelho → Clonar → Sem Wi-Fi → Abrir um .vox.'):t('No outro aparelho, abra o Vox → Espelho → Clonar → Sem Wi-Fi → Abrir um .vox.')))+
+      '<div class="tx-row"><button type="button" class="tx-btn primary" data-esp-fx="fechar">'+E(t('Pronto'))+'</button></div>'};
+  };
+  X.telas.voxerro=function(d){A.voltaErro=(d&&d.volta)||'vox';return {html:'<div class="tx-title">'+E(t('Arquivo .vox'))+'</div>'+X.carteiro(E((d&&d.txt)||''),'erro')+'<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="fechar">'+E(t('Fechar'))+'</button><button type="button" class="tx-btn primary" data-esp-fx="vxerrovolta">'+E(t('Tentar de novo'))+'</button></div>'}};
+  X.acoes.vxerrovolta=function(){X.tela_(A.voltaErro||'vox')};
+
+  /* ── abrir ── */
+  X.telas.voxabrir=function(){
+    if(A.idx)return previa();
+    var h='<div class="tx-title">'+E(t('Abrir um .vox'))+'</div><p class="esp-fx-sub">'+E(t('Antes de mudar qualquer coisa, o Vox mostra o que tem dentro.'))+'</p>'+
+      '<div class="esp-vx-solta" data-vx-solta><span class="svgi">'+I.arq+'</span><span>'+E(t('Solte o arquivo aqui'))+'</span><span>'+E(t('ou'))+'</span><button type="button" class="tx-btn primary" data-esp-fx="vxescolhe">'+E(t('Escolher o arquivo'))+'</button><input type="file" accept=".vox,.json,application/zip,application/json" hidden data-vx-in></div>'+
+      '<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="vxvolta2">'+E(t('Voltar'))+'</button></div>';
+    return {html:h,depois:function(el){
+      var inp=el.querySelector('[data-vx-in]'),z=el.querySelector('[data-vx-solta]');
+      inp.addEventListener('change',function(){if(inp.files&&inp.files[0])le(inp.files[0])});
+      ['dragenter','dragover'].forEach(function(k){z.addEventListener(k,function(e){e.preventDefault();z.classList.add('em')})});
+      ['dragleave','drop'].forEach(function(k){z.addEventListener(k,function(e){e.preventDefault();z.classList.remove('em')})});
+      z.addEventListener('drop',function(e){var f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];if(f)le(f)});
+    }};
+  };
+  X.acoes.vxescolhe=function(){var i=document.querySelector('#espFluxo [data-vx-in]');if(i)i.click()};
+  function le(f){
+    A.arq=f;A.idx=null;
+    if(/\.json$/i.test(f.name||'')){A.idx={antigo:true};X.tela_('voxabrir');return}
+    X.tela_('voxtrab',{txt:t('Lendo o arquivo…')});
+    Promise.resolve(V.lerIndice(f)).then(function(ix){
+      if(!ix||ix.formato!=='vox')throw new Error('formato');
+      A.idx=ix;X.tela_('voxabrir');
+    }).catch(function(){A.arq=null;X.tela_('voxerro',{txt:t('Este arquivo não parece um .vox do Vox. Confira se é o arquivo certo.'),volta:'voxabrir'})});
+  }
+  function previa(){
+    var ix=A.idx,h='<div class="tx-title">'+E(t('O que tem no arquivo'))+'</div>';
+    if(ix.antigo){
+      h+=X.carteiro(E(t('Este é um arquivo de cópia antigo do Vox. Ele abre pelo caminho de sempre, sem o Desfazer do Espelho.')));
+      return {html:h+'<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="vxabrir">'+E(t('Outro arquivo'))+'</button><button type="button" class="tx-btn primary" data-esp-fx="vxabre">'+E(t('Abrir assim mesmo'))+'</button></div>'};
+    }
+    var ap=(ix.aparelho&&ix.aparelho.nome)||t('outro aparelho'),ms=ix.mundos||[],fb=(ix.fotos||[]).reduce(function(s,f){return s+n(f.bytes)},0);
+    h+='<p class="esp-fx-sub">'+E(t('Feito no {a}, em {d}.').replace('{a}',ap).replace('{d}',quando(ix.criadoEm)))+'</p>';
+    h+='<ul class="esp-vx-ls">'+ms.map(function(m){return '<li><b>'+E(m.nome||t('Sem nome'))+'</b>'+(m.trancado?'<span class="cad">'+E(t('com senha'))+'</span>':'')+'<small>'+E(m.trancado?t('fechado'):t('{c} cards · {p} pastas').replace('{c}',n(m.cards)).replace('{p}',n(m.pastas)))+'</small></li>'}).join('')+'</ul>';
+    if((ix.fotos||[]).length)h+='<p class="esp-pl-nota">'+E(t('{f} fotos e áudios ({t}).').replace('{f}',ix.fotos.length).replace('{t}',mb(fb)))+'</p>';
+    h+=X.carteiro(E(t('O que já existe aqui vai para a pasta “Antes da Base”. Nada é apagado, e dá para desfazer pelo Registro. O Vox recarrega no fim.')));
+    h+='<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="vxabrir">'+E(t('Outro arquivo'))+'</button><button type="button" class="tx-btn primary" data-esp-fx="vxabre">'+E(t('Abrir no Vox'))+'</button></div>';
+    return {html:h};
+  }
+  X.acoes.vxabre=function(b){
+    if(!A.arq){X.treme();return}
+    if(b)b.disabled=true;
+    X.tela_('voxtrab',{txt:t('Abrindo… o Vox recarrega no fim.')});
+    Promise.resolve(V.abrirVox(A.arq)).then(function(r){
+      if(r&&r.ok){if(r.formato==='antigo')X.fechar();return}
+      var m=r&&r.motivo;
+      X.tela_('voxerro',{txt:m==='clone_andando'?t('Espere o clone que está em andamento terminar.'):t('Não deu para abrir este arquivo. Nada mudou aqui.'),volta:'voxabrir'});
+    },function(){X.tela_('voxerro',{txt:t('Não deu para abrir este arquivo. Nada mudou aqui.'),volta:'voxabrir'})});
+  };
+
+  window._espAbrirVox=function(q){if(V.ligado&&!V.ligado())return false;if(!document.querySelector('#espFluxo.on'))X.abrir();if(q==='salvar'){A.sel=null;A.fotos=true;X.tela_('voxsalvar')}else if(q==='abrir'){A.arq=null;A.idx=null;X.tela_('voxabrir')}else X.tela_('vox');return true};
+
+  (function(o){for(var k in o)if(!(k in I18N_EN))I18N_EN[k]=o[k]})({
+    'Sem Wi-Fi? Use um arquivo .vox':'No Wi-Fi? Use a .vox file','Arquivo .vox':'.vox file',
+    'Tudo do Vox num arquivo só. Leve num pen drive, HD ou cartão, e abra no outro aparelho.':'All of Vox in one file. Carry it on a USB drive, disk or card, and open it on the other device.',
+    'Salvar um .vox':'Save a .vox','Guarda os mundos deste aparelho num arquivo.':'Saves this device’s worlds to a file.',
+    'Abrir um .vox':'Open a .vox','Traz o que está no arquivo para cá. Dá para desfazer.':'Brings what’s in the file here. You can undo it.',
+    'Voltar':'Back','Escolha o que vai no arquivo.':'Choose what goes in the file.','com senha · vai fechado':'password · goes locked',
+    'Levar as fotos e os áudios (o arquivo fica maior)':'Include photos and audio (bigger file)',
+    'Neste navegador o arquivo vai para Downloads, e cada vez que você salva vira um arquivo novo. Guarde o mais recente.':'In this browser the file goes to Downloads, and each save makes a new file. Keep the newest one.',
+    'Salvar o arquivo':'Save the file','Preparando o arquivo…':'Preparing the file…','Arquivo do Vox':'Vox file',
+    'Não deu para salvar o arquivo. Tente de novo; se continuar, tente sem as fotos.':'Couldn’t save the file. Try again; if it keeps failing, try without photos.',
+    'Arquivo salvo':'File saved','1 mundo':'1 world','{m} mundos':'{m} worlds','1 card':'1 card','{c} cards':'{c} cards','1 foto':'1 photo','{f} fotos':'{f} photos',
+    'Está em Downloads. No outro aparelho, abra o Vox → Espelho → Clonar → Sem Wi-Fi → Abrir um .vox.':'It’s in Downloads. On the other device, open Vox → Mirror → Clone → No Wi-Fi → Open a .vox.',
+    'No outro aparelho, abra o Vox → Espelho → Clonar → Sem Wi-Fi → Abrir um .vox.':'On the other device, open Vox → Mirror → Clone → No Wi-Fi → Open a .vox.',
+    'Pronto':'Done','Tentar de novo':'Try again','Antes de mudar qualquer coisa, o Vox mostra o que tem dentro.':'Before changing anything, Vox shows what’s inside.',
+    'Solte o arquivo aqui':'Drop the file here','ou':'or','Escolher o arquivo':'Choose the file','Lendo o arquivo…':'Reading the file…',
+    'Este arquivo não parece um .vox do Vox. Confira se é o arquivo certo.':'This doesn’t look like a Vox .vox file. Check it’s the right file.',
+    'O que tem no arquivo':'What’s in the file','Este é um arquivo de cópia antigo do Vox. Ele abre pelo caminho de sempre, sem o Desfazer do Espelho.':'This is an old Vox backup file. It opens the usual way, without Mirror’s Undo.',
+    'Outro arquivo':'Another file','Abrir assim mesmo':'Open anyway','Feito no {a}, em {d}.':'Made on {a}, {d}.','fechado':'locked',
+    '{c} cards · {p} pastas':'{c} cards · {p} folders','{f} fotos e áudios ({t}).':'{f} photos and audio ({t}).',
+    'O que já existe aqui vai para a pasta “Antes da Base”. Nada é apagado, e dá para desfazer pelo Registro. O Vox recarrega no fim.':'What’s already here goes to the “Before the Base” folder. Nothing is deleted, and you can undo it from History. Vox reloads at the end.',
+    'Abrir no Vox':'Open in Vox','Abrindo… o Vox recarrega no fim.':'Opening… Vox reloads at the end.',
+    'Espere o clone que está em andamento terminar.':'Wait for the clone in progress to finish.','Não deu para abrir este arquivo. Nada mudou aqui.':'Couldn’t open this file. Nothing changed here.'
   });
 })();
 </script>
