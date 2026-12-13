@@ -13277,7 +13277,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.12.18';
+const VOX_VERSION='2026.12.13.1';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -68632,6 +68632,293 @@ html:not(.esp-on) .esp-so{display:none!important}
     'Espelho':'Mirror','Clonar':'Clone','Seus aparelhos':'Your devices','Escolher o que vai':'Choose what goes','em breve':'coming soon',
     '1 esperando':'1 waiting','{n} esperando':'{n} waiting','Espelho: seus aparelhos':'Mirror: your devices','tudo em dia':'all up to date',
     'Isso chega numa próxima versão do Espelho.':'This arrives in a future version of Mirror.'
+  });
+})();
+</script>
+<style>
+/* ── ESPELHO · T2: telas do encontro (o fluxo do clone começa aqui) ──
+   Janela própria (#espFluxo) com a cara do Transferir pasta (.tx-modal,
+   carteiro, QR e código), para não esbarrar no estado do _txw de hoje. */
+.esp-fluxo{z-index:9990}
+.esp-fluxo .tx-modal{animation:espFxEntra 320ms cubic-bezier(.22,1,.36,1)}
+.esp-fluxo .tx-modal.troca{animation:espFxTroca 260ms cubic-bezier(.22,1,.36,1)}
+@keyframes espFxEntra{from{transform:translateY(14px) scale(.97);opacity:0}}
+@keyframes espFxTroca{from{transform:translateX(18px);opacity:0}}
+.esp-fx-x{position:absolute;right:12px;top:12px;border:0;background:var(--bg-input);border-radius:10px;width:34px;height:34px;display:grid;place-items:center;cursor:pointer;color:var(--text2)}
+.esp-fx-x svg{width:15px;height:15px}
+.esp-fx-sub{font-size:13px;color:var(--text3);margin:0 0 10px}
+.esp-fx-dois{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.esp-fx-op{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--border2);background:var(--bg-card);border-radius:14px;padding:12px 14px;cursor:pointer;font-family:var(--font);color:var(--text);transition:transform 260ms cubic-bezier(.34,1.56,.64,1),border-color 160ms}
+.esp-fx-op:hover{border-color:var(--accent)}
+.esp-fx-op:active{transform:scale(.97);transition-duration:80ms}
+.esp-fx-op .svgi{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:var(--accent-glow);color:var(--accent);flex:none}
+.esp-fx-op .svgi svg{width:20px;height:20px}
+.esp-fx-op b{display:block;font-size:14px}
+.esp-fx-op small{display:block;font-size:12.5px;color:var(--text3);margin-top:1px}
+.esp-fx-qr img{width:132px;height:132px;border-radius:10px;background:#fff;padding:6px;flex:none}
+.esp-fx-espera{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:var(--text3);margin:4px 0 0}
+.esp-fx-espera i{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:espFxPonto 1.2s ease-in-out infinite}
+.esp-fx-espera i:nth-child(2){animation-delay:.15s}.esp-fx-espera i:nth-child(3){animation-delay:.3s}
+@keyframes espFxPonto{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
+.esp-fx-par{display:flex;align-items:center;justify-content:center;gap:16px;margin:16px 0 8px}
+.esp-fx-ap{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--text2);max-width:120px;text-align:center}
+.esp-fx-ap .svgi{display:grid;place-items:center;width:58px;height:58px;border-radius:18px;background:var(--bg-input);color:var(--text2)}
+.esp-fx-ap .svgi svg{width:30px;height:30px}
+.esp-fx-ap.novo .svgi{background:var(--accent-glow);color:var(--accent);animation:espFxChega 520ms cubic-bezier(.34,1.56,.64,1) backwards}
+@keyframes espFxChega{0%{transform:scale(.4) rotate(-12deg);opacity:0}100%{transform:none;opacity:1}}
+.esp-fx-fio{flex:0 0 46px;height:3px;border-radius:3px;background:linear-gradient(90deg,var(--accent) 0 40%,transparent 40% 60%,var(--accent) 60%);background-size:18px 3px;animation:espFxFio .7s linear infinite;opacity:.7}
+.esp-fx-fio.ok{animation:none;background:var(--accent);opacity:1}
+@keyframes espFxFio{to{background-position:18px 0}}
+.esp-fx-coroa{display:inline-flex;color:#c98a00;margin-left:3px}.esp-fx-coroa svg{width:13px;height:13px}
+.esp-fx .tx-btn.ghost{background:var(--bg-input);color:var(--text)}
+.esp-fx .tx-btn:active{transform:scale(.96)}
+.esp-fx-nota{font-size:12px;color:var(--text3);margin:10px 0 0;text-align:center}
+.esp-fx-video{width:100%;max-width:280px;border-radius:12px;background:#000;display:block;margin:6px auto}
+.esp-fx.treme{animation:espFxTreme 320ms ease-in-out}
+@keyframes espFxTreme{20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(2px)}}
+@media (prefers-reduced-motion:reduce){.esp-fluxo .tx-modal,.esp-fx-ap.novo .svgi{animation:none!important}.esp-fx-fio,.esp-fx-espera i{animation:none!important}}
+</style>
+<script>
+/* ── ESPELHO · T2: telas do encontro ─────────────────────────────────────────
+   window._espFluxo: a janela do clone. Cada tela é uma função em
+   _espFluxo.telas[nome](dados) que devolve {html, depois(el)}. A T2 traz
+   inicio, esperando, ler, chamando, deixar, conectado e falhou; T4 (plano),
+   T5 (progresso) e T6 (recibo) entram depois, registrando a delas.
+   Fala com o motor por VoxEsp.esperarOutro/chamarOutro/desligar (Frente
+   Motor). Com ?espelho=falso, usa o encontro de mentira daqui.
+   O QR leva #voxesp=CÓDIGO: lido pela câmera, ou aberto no outro aparelho,
+   chama sozinho. */
+(function(){
+  if(!window.VoxEsp||!window._espFalso)return;
+  var V=window.VoxEsp,F=window._espFalso;
+  var E=function(s){return escHtml(s==null?'':String(s))};
+  function forca(){try{return sessionStorage.getItem('vox_esp_falso')==='1'}catch(e){return false}}
+  /* ── encontro de mentira (para a tela andar sem o canal) ── */
+  F.esperarOutro=function(){var c='ESP'+(Math.random()*900+100|0);F._encontro={codigo:c,papel:'espera'};
+    setTimeout(function(){if(F._encontro&&F._encontro.codigo===c&&F._dados.encontroSozinho)V.simular('encontro')},F._dados.encontroSozinho||0);
+    return Promise.resolve({codigo:c,vence:Date.now()+585000})};
+  F.chamarOutro=function(c){F._encontro={codigo:c,papel:'chama'};setTimeout(function(){if(F._encontro)V.simular('encontro')},F._dados.ritmo||280);return Promise.resolve(true)};
+  F.desligar=function(){F._encontro=null;return true};
+  F.eu=function(){var a=F._dados.familia[0];return {id:a.id,nome:a.nome,tipo:a.tipo}};
+  function api(n){return (forca()||V.falso||typeof V[n]!=='function')?F[n]:V[n]}
+  function chama(n){var f=api(n);return f.apply(f===F[n]?F:V,[].slice.call(arguments,1))}
+
+  function ic(p,w){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(w||1.9)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>'}
+  var I={
+    computador:ic('<rect x="3" y="4" width="18" height="12" rx="1.8"/><path d="M8 20h8M12 16v4"/>'),
+    celular:ic('<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M11 18.5h2"/>'),
+    tablet:ic('<rect x="4.5" y="3" width="15" height="18" rx="2.2"/><path d="M11 18h2"/>'),
+    qr:ic('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>'),
+    camera:ic('<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>'),
+    x:ic('<path d="M6 6l12 12M18 6L6 18"/>',2),
+    coroa:ic('<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>',2)
+  };
+  function icAp(tipo){return I[tipo]||I.computador}
+  function apHtml(a,cls,base){return '<div class="esp-fx-ap '+(cls||'')+'"><span class="svgi">'+icAp(a&&a.tipo)+'</span><span>'+E(a&&a.nome||t('Outro aparelho'))+(base?'<span class="esp-fx-coroa" title="'+E(t('Base'))+'">'+I.coroa+'</span>':'')+'</span></div>'}
+  function carteiro(html,tipo){return typeof _txcCarteiro==='function'?_txcCarteiro(html,tipo):'<p>'+html+'</p>'}
+
+  /* ── a janela ── */
+  var X={tela:null,dados:null,papel:null,codigo:null,outro:null,medida:null,familiaAntes:[],deixou:false,cam:false,telas:{}};
+  function ov(){
+    var o=document.getElementById('espFluxo');
+    if(!o){o=document.createElement('div');o.id='espFluxo';o.className='tx-overlay esp-fluxo esp-so';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');
+      o.addEventListener('click',function(e){if(e.target===o)fechar()});
+      o.addEventListener('keydown',function(e){if(e.key==='Escape'){e.preventDefault();e.stopPropagation();fechar()}});
+      document.body.appendChild(o)}
+    return o;
+  }
+  function aberto(){var o=document.getElementById('espFluxo');return !!(o&&o.classList.contains('on'))}
+  function tela(nome,dados){
+    var f=X.telas[nome];if(!f)return false;
+    paraCamera();
+    var o=ov(),era=X.tela;X.tela=nome;X.dados=dados||null;
+    var r=f(dados||{})||{};
+    o.innerHTML='<div class="tx-modal esp-fx'+(era&&era!==nome?' troca':'')+'" data-esp-tela="'+nome+'" aria-label="'+E(t('Espelho'))+'"><button type="button" class="esp-fx-x" data-esp-fx="fechar" aria-label="'+E(t('Fechar'))+'">'+I.x+'</button>'+(r.html||'')+'</div>';
+    o.classList.add('on');
+    o.querySelectorAll('[data-esp-fx]').forEach(function(b){b.addEventListener('click',function(){acao(b.getAttribute('data-esp-fx'),b)})});
+    if(r.depois)try{r.depois(o.querySelector('.tx-modal'))}catch(e){}
+    var foco=o.querySelector('[data-esp-foco]')||o.querySelector('.tx-btn.primary')||o.querySelector('.esp-fx-op');foco&&foco.focus({preventScroll:true});
+    return true;
+  }
+  function treme(){var m=document.querySelector('#espFluxo .tx-modal');if(!m)return;m.classList.remove('treme');void m.offsetWidth;m.classList.add('treme')}
+  function fechar(){
+    var o=document.getElementById('espFluxo');if(!o)return;
+    paraCamera();
+    var andando=false;try{andando=typeof V.andando==='function'&&V.andando()}catch(e){}
+    if(andando){toast(t('O clone continua. Toque no Espelho para ver como está indo.'));}
+    else if(['esperando','chamando','deixar','ler'].indexOf(X.tela)>=0){try{chama('desligar')}catch(e){}}
+    o.classList.remove('on');o.innerHTML='';X.tela=null;
+  }
+  var ACOES={};
+  function acao(k,b){
+    if(k==='fechar')return fechar();
+    if(ACOES[k])return ACOES[k](b);
+  }
+
+  /* ── telas da T2 ── */
+  X.telas.inicio=function(){
+    return {html:'<div class="tx-title">'+E(t('Clonar para outro aparelho'))+'</div><p class="esp-fx-sub">'+E(t('Os dois precisam estar com o Vox aberto e no mesmo Wi-Fi.'))+'</p>'+
+      carteiro(E(t('No outro aparelho, abra o Vox, toque no Espelho no céu dos Mundos e em Clonar. Um mostra o código, o outro lê.')))+
+      '<div class="esp-fx-dois"><button type="button" class="esp-fx-op" data-esp-fx="mostrar"><span class="svgi">'+I.qr+'</span><span><b>'+E(t('Mostrar o código daqui'))+'</b><small>'+E(t('O outro aparelho lê o QR ou digita o código.'))+'</small></span></button>'+
+      '<button type="button" class="esp-fx-op" data-esp-fx="ler"><span class="svgi">'+I.camera+'</span><span><b>'+E(t('Ler o código do outro'))+'</b><small>'+E(t('Aponte a câmera ou digite as 6 letras.'))+'</small></span></button></div>'};
+  };
+  ACOES.mostrar=function(){
+    X.papel='espera';X.familiaAntes=familiaIds();X.deixou=false;X.outro=null;X.medida=null;
+    tela('esperando',{preparando:true});
+    Promise.resolve(chama('esperarOutro')).then(function(r){
+      if(X.tela!=='esperando')return;
+      X.codigo=r.codigo;tela('esperando',{codigo:r.codigo});
+    },function(e){tela('falhou',{motivo:e&&e.motivo==='ponte'?'ponte':'rede',noEncontro:true})});
+  };
+  X.telas.esperando=function(d){
+    if(d.preparando)return {html:'<div class="tx-title">'+E(t('Mostrar o código'))+'</div><div class="txw-qr esp-fx-qr"><div class="txw-qr-vazio" style="width:132px;height:132px"></div><div><div class="txw-cod">··· ···</div><div class="txw-qr-d">'+E(t('Preparando o código…'))+'</div></div></div>'};
+    var c=d.codigo,img='';
+    try{var q=qrcode(0,'M');q.addData(location.origin+location.pathname+'#voxesp='+c,'Byte');q.make();img='<img src="'+q.createDataURL(4,8)+'" alt="'+E(t('QR do Espelho'))+'">'}catch(e){}
+    var fmt=typeof _txwCodigoFmt==='function'?_txwCodigoFmt(c):c;
+    return {html:'<div class="tx-title">'+E(t('Mostrar o código'))+'</div>'+
+      '<div class="txw-qr esp-fx-qr">'+img+'<div><div class="txw-qr-t">'+E(t('No outro aparelho'))+'</div><div class="txw-cod" data-esp-cod>'+E(fmt)+'</div><div class="txw-qr-d">'+E(t('Espelho → Clonar → Ler o código do outro.'))+'</div></div></div>'+
+      '<div class="esp-fx-espera" role="status"><i></i><i></i><i></i><span>'+E(t('Esperando o outro aparelho…'))+'</span></div>'+
+      '<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="voltar">'+E(t('Voltar'))+'</button></div>'};
+  };
+  ACOES.voltar=function(){try{chama('desligar')}catch(e){}tela('inicio')};
+  ACOES.ler=function(){tela('ler')};
+  X.telas.ler=function(d){
+    return {html:'<div class="tx-title">'+E(t('Ler o código do outro'))+'</div>'+
+      (d.erro?carteiro(E(d.erro),'erro'):'')+
+      '<div class="tx-row" style="margin-top:4px"><button type="button" class="tx-btn primary" data-esp-fx="camera"><span class="svgi">'+I.camera+'</span> '+E(t('Ler o QR com a câmera'))+'</button></div>'+
+      '<div data-esp-camera></div>'+
+      '<label class="tx-lock-row" style="margin:12px 0 6px;cursor:default" for="espFxCod">'+E(t('Ou digite o código que aparece lá'))+'</label>'+
+      '<div class="txw-cod-row"><input type="text" class="tx-pass-input txw-cod-in" id="espFxCod" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC 234" data-esp-foco><button type="button" class="tx-btn primary" data-esp-fx="conectar">'+E(t('Conectar'))+'</button></div>'+
+      '<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="voltar">'+E(t('Voltar'))+'</button></div>',
+      depois:function(el){var i=el.querySelector('#espFxCod');i&&i.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();ACOES.conectar()}})}};
+  };
+  ACOES.conectar=function(){
+    var i=document.getElementById('espFxCod');var c=(typeof _txwCodigoLimpo==='function'?_txwCodigoLimpo:function(v){return String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'')})(i&&i.value);
+    if(!/^[A-Z0-9]{6}$/.test(c)){treme();var m=document.querySelector('#espFluxo .tx-modal');var old=m&&m.querySelector('.txc-carteiro');old&&old.remove();
+      var tit=m&&m.querySelector('.tx-title');if(tit)tit.insertAdjacentHTML('afterend',carteiro(E(t('O código tem 6 letras e números, do jeito que aparece no outro aparelho.')),'erro'));i&&i.focus();return}
+    chamar(c);
+  };
+  function chamar(c){
+    X.papel='chama';X.codigo=c;X.outro=null;X.medida=null;X.deixou=true;X.familiaAntes=familiaIds();
+    tela('chamando');
+    Promise.resolve(chama('chamarOutro',c)).catch(function(e){
+      if(X.tela!=='chamando')return;
+      var mo=e&&e.motivo;
+      if(mo==='codigo'||mo==='sala')tela('ler',{erro:t('Não achei esse código. Confira as letras no outro aparelho; ele vale por 10 minutos.')});
+      else tela('falhou',{motivo:'rede',noEncontro:true});
+    });
+  }
+  ACOES.camera=function(){
+    var box=document.querySelector('#espFluxo [data-esp-camera]');if(!box||X.cam)return;
+    if(!navigator.mediaDevices||typeof _txpRxIniciarLeitura!=='function'){tela('ler',{erro:t('Este navegador não abre a câmera aqui. Digite o código.')});return}
+    box.innerHTML='<video class="esp-fx-video" playsinline muted></video><p class="esp-fx-nota">'+E(t('Aponte para o QR na tela do outro aparelho.'))+'</p>';
+    var v=box.querySelector('video');
+    navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}).then(function(st){
+      if(!document.body.contains(v)){st.getTracks().forEach(function(x){x.stop()});return}
+      window._txpRxCamStream=st;X.cam=true;try{_txpRxCamAtiva=true;_txpRxVistos=new Set()}catch(e){}
+      v.srcObject=st;v.play().catch(function(){});
+      _txpRxIniciarLeitura(v,function(txt){var m=/#voxesp=([A-Za-z0-9]{6})\b/.exec(txt||'');if(!m)return false;paraCamera();chamar(m[1].toUpperCase());return true});
+    },function(){tela('ler',{erro:t('Sem a câmera não dá para ler o QR. Digite o código que aparece no outro aparelho.')})});
+  };
+  function paraCamera(){if(!X.cam)return;X.cam=false;try{_txpRxCameraStop()}catch(e){}}
+  X.telas.chamando=function(){
+    var eu=chama('eu')||{};
+    return {html:'<div class="tx-title">'+E(t('Conectando'))+'</div><div class="esp-fx-par">'+apHtml(eu)+'<span class="esp-fx-fio"></span>'+apHtml({tipo:'computador',nome:t('Outro aparelho')})+'</div>'+
+      '<div class="esp-fx-espera" role="status"><i></i><i></i><i></i><span>'+E(t('Procurando o outro aparelho no Wi-Fi…'))+'</span></div>'};
+  };
+  X.telas.deixar=function(d){
+    var o=d.outro||{};
+    return {html:'<div class="tx-title">'+E(t('Deixar entrar?'))+'</div><div class="esp-fx-par">'+apHtml(chama('eu'))+'<span class="esp-fx-fio"></span>'+apHtml(o,'novo')+'</div>'+
+      carteiro(E(t('O “{n}” quer entrar na sua família de aparelhos. Só deixe se ele for seu.').replace('{n}',o.nome||t('Outro aparelho'))))+
+      '<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="naodeixar">'+E(t('Agora não'))+'</button><button type="button" class="tx-btn primary" data-esp-fx="deixar">'+E(t('Deixar'))+'</button></div>'};
+  };
+  ACOES.deixar=function(){X.deixou=true;depoisDeConectar()};
+  ACOES.naodeixar=function(){try{chama('desligar')}catch(e){}X.deixou=false;fechar();toast(t('Pronto. O outro aparelho não entrou.'))};
+  X.telas.conectado=function(d){
+    var o=X.outro||{};
+    return {html:'<div class="tx-title">'+E(t('Conectados'))+'</div><div class="esp-fx-par">'+apHtml(chama('eu'))+'<span class="esp-fx-fio ok"></span>'+apHtml(o,'novo')+'</div>'+
+      carteiro(E(X.medida?t('Os dois já se mediram. Falta ver o plano antes de copiar.'):t('Medindo a memória dos dois…')),'ok')+
+      '<div class="tx-row"><button type="button" class="tx-btn primary" data-esp-fx="plano"'+(X.medida?'':' disabled')+'>'+E(t('Ver o plano'))+'</button></div>'};
+  };
+  ACOES.plano=function(){if(X.telas.plano)tela('plano',{medida:X.medida,outro:X.outro});else toast(t('Isso chega numa próxima versão do Espelho.'))};
+  X.telas.falhou=function(d){
+    var venc=d.motivo==='venceu',ponte=d.motivo==='ponte';
+    var corpo=venc?E(t('O código venceu (ele vale por 10 minutos). É só gerar outro.'))
+      :ponte?E(t('Para os dois aparelhos se acharem, o Vox precisa de internet por alguns segundos. Confira a conexão e tente de novo.'))
+      :E(t('O Wi-Fi não deixou os dois conversarem. Pode ser que:'))+(typeof _txwMotivosHtml==='function'?_txwMotivosHtml():'');
+    return {html:'<div class="tx-title">'+E(venc?t('O código venceu'):t('Não deu para conectar'))+'</div>'+carteiro(corpo,'erro')+
+      '<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="fechar">'+E(t('Fechar'))+'</button><button type="button" class="tx-btn primary" data-esp-fx="'+(X.papel==='chama'?'ler':'mostrar')+'">'+E(t('Tentar de novo'))+'</button></div>'};
+  };
+
+  function familiaIds(){try{return (V.familia()||[]).map(function(a){return a.id})}catch(e){return []}}
+  function depoisDeConectar(){
+    if(X.medida&&X.telas.plano)tela('plano',{medida:X.medida,outro:X.outro});
+    else tela('conectado');
+  }
+
+  /* ── o que o motor conta ── */
+  window.addEventListener('vox-esp',function(e){
+    var d=e.detail||{};
+    if(d.tipo==='conectado'){
+      X.outro=d.outro||null;
+      if(!aberto()||['esperando','chamando','ler'].indexOf(X.tela)<0)return;
+      var conhecido=X.outro&&X.familiaAntes.indexOf(X.outro.id)>=0;
+      if(X.papel==='espera'&&!conhecido){X.deixou=false;tela('deixar',{outro:X.outro})}
+      else{X.deixou=true;depoisDeConectar()}
+    }else if(d.tipo==='medida'){
+      X.medida={aqui:d.aqui,outro:d.outro};
+      if(aberto()&&X.tela==='conectado'&&X.deixou)depoisDeConectar();
+    }else if(d.tipo==='falhou'&&d.noEncontro){
+      if(aberto()&&['esperando','chamando','deixar'].indexOf(X.tela)>=0)tela('falhou',{motivo:d.motivo});
+    }else if(d.tipo==='desconectado'){
+      if(aberto()&&['chamando','deixar','conectado'].indexOf(X.tela)>=0){
+        if(X.tela==='chamando'||X.papel==='chama')tela('falhou',{motivo:'rede'});
+        else{fechar();toast(t('O outro aparelho saiu.'))}
+      }
+    }
+    if(X.ouvintes)X.ouvintes.forEach(function(f){try{f(d)}catch(_){}});
+  });
+
+  function abrir(){if(!V.ligado())return false;if(aberto())return true;X.papel=null;tela('inicio');return true}
+  X.abrir=abrir;X.tela_=tela;X.fechar=fechar;X.acoes=ACOES;X.chama=chama;X.api=api;X.I=I;X.apHtml=apHtml;X.carteiro=carteiro;X.treme=treme;X.ouvintes=[];
+  X.estado=function(){return {tela:X.tela,papel:X.papel,outro:X.outro,medida:X.medida,deixou:X.deixou}};
+  window._espFluxo=X;
+  window._espAbrirEncontro=abrir;
+
+  /* #voxesp=CÓDIGO (QR lido pela câmera do sistema): liga a chave e chama */
+  function doHash(){
+    var m=/[#&]voxesp=([A-Za-z0-9]{6})\b/.exec(location.hash||'');if(!m)return;
+    try{history.replaceState(history.state,'',location.pathname+location.search)}catch(e){}
+    if(!V.ligado())V.ligar(true);
+    setTimeout(function(){chamar(m[1].toUpperCase())},400);
+  }
+  if(document.readyState==='complete')doHash();else window.addEventListener('load',doHash,{once:true});
+  window.addEventListener('hashchange',doHash);
+
+  (function(o){for(var k in o)if(!(k in I18N_EN))I18N_EN[k]=o[k]})({
+    'Outro aparelho':'Other device','Base':'Base','Clonar para outro aparelho':'Clone to another device',
+    'Os dois precisam estar com o Vox aberto e no mesmo Wi-Fi.':'Both need Vox open and on the same Wi-Fi.',
+    'No outro aparelho, abra o Vox, toque no Espelho no céu dos Mundos e em Clonar. Um mostra o código, o outro lê.':'On the other device, open Vox, tap Mirror in the Worlds sky, then Clone. One shows the code, the other reads it.',
+    'Mostrar o código daqui':'Show the code here','O outro aparelho lê o QR ou digita o código.':'The other device reads the QR or types the code.',
+    'Ler o código do outro':'Read the other one’s code','Aponte a câmera ou digite as 6 letras.':'Point the camera or type the 6 characters.',
+    'Mostrar o código':'Show the code','Preparando o código…':'Preparing the code…','QR do Espelho':'Mirror QR','No outro aparelho':'On the other device',
+    'Espelho → Clonar → Ler o código do outro.':'Mirror → Clone → Read the other one’s code.','Esperando o outro aparelho…':'Waiting for the other device…',
+    'Voltar':'Back','Ler o QR com a câmera':'Read the QR with the camera','Ou digite o código que aparece lá':'Or type the code shown there','Conectar':'Connect',
+    'O código tem 6 letras e números, do jeito que aparece no outro aparelho.':'The code has 6 letters and numbers, just as it appears on the other device.',
+    'Não achei esse código. Confira as letras no outro aparelho; ele vale por 10 minutos.':'I couldn’t find that code. Check the letters on the other device; it lasts 10 minutes.',
+    'Este navegador não abre a câmera aqui. Digite o código.':'This browser can’t open the camera here. Type the code.',
+    'Aponte para o QR na tela do outro aparelho.':'Point at the QR on the other device’s screen.',
+    'Sem a câmera não dá para ler o QR. Digite o código que aparece no outro aparelho.':'Without the camera the QR can’t be read. Type the code shown on the other device.',
+    'Conectando':'Connecting','Procurando o outro aparelho no Wi-Fi…':'Looking for the other device on the Wi-Fi…','Deixar entrar?':'Let it in?',
+    'O “{n}” quer entrar na sua família de aparelhos. Só deixe se ele for seu.':'“{n}” wants to join your family of devices. Only allow it if it’s yours.',
+    'Agora não':'Not now','Deixar':'Allow','Pronto. O outro aparelho não entrou.':'Done. The other device didn’t join.','Conectados':'Connected',
+    'Os dois já se mediram. Falta ver o plano antes de copiar.':'Both have measured themselves. Next, see the plan before copying.',
+    'Medindo a memória dos dois…':'Measuring both devices’ memory…','Ver o plano':'See the plan',
+    'O código venceu (ele vale por 10 minutos). É só gerar outro.':'The code expired (it lasts 10 minutes). Just make another.',
+    'Para os dois aparelhos se acharem, o Vox precisa de internet por alguns segundos. Confira a conexão e tente de novo.':'For the two devices to find each other, Vox needs internet for a few seconds. Check the connection and try again.',
+    'O Wi-Fi não deixou os dois conversarem. Pode ser que:':'The Wi-Fi didn’t let them talk. It may be that:','O código venceu':'The code expired',
+    'Não deu para conectar':'Couldn’t connect','Tentar de novo':'Try again','O outro aparelho saiu.':'The other device left.',
+    'O clone continua. Toque no Espelho para ver como está indo.':'The clone continues. Tap Mirror to see how it’s going.'
   });
 })();
 </script>

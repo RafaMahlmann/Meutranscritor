@@ -768,6 +768,27 @@ async function arquivoVox({ A, B, ok }) {
   await esperar(() => B.ver(() => [...document.querySelectorAll('#cardsList .card textarea')].some(t => t.value === 'Nota do backup antigo.')), 15000);
 }
 
+// ── Frente Telas: o encontro feito pelas telas (T2), como a pessoa faria ──
+async function telasEncontro({ A, B, ok }) {
+  await ouvir(A); await ouvir(B);
+  for (const X of [A, B]) await X.ver(() => { VoxEsp.ligar(true); _espAbrirEncontro(); });
+  await B.page.click('#espFluxo [data-esp-fx="mostrar"]');
+  await B.page.waitForSelector('#espFluxo [data-esp-cod]', { timeout: 20000 });
+  const cod = (await B.page.textContent('#espFluxo [data-esp-cod]')).replace(/\s/g, '');
+  ok(/^[A-Z0-9]{6}$/.test(cod) && await B.page.locator('#espFluxo .esp-fx-qr img').count() === 1, 'B mostra o QR e o código ' + cod);
+  await A.page.click('#espFluxo [data-esp-fx="ler"]');
+  await A.page.fill('#espFxCod', cod.slice(0, 3) + ' ' + cod.slice(3));
+  await A.page.click('#espFluxo [data-esp-fx="conectar"]');
+  const viu = await esperar(() => B.ver(() => _espFluxo.estado().tela === 'deixar'), 40000);
+  ok(viu, 'B pergunta "Deixar entrar?" com o nome do A');
+  if (viu) ok(/quer entrar/.test(await B.page.textContent('#espFluxo .tx-modal')), 'a pergunta diz o nome do aparelho');
+  await B.page.click('#espFluxo [data-esp-fx="deixar"]');
+  const fim = await esperar(async () => ['conectado', 'plano'].includes(await A.ver(() => _espFluxo.estado().tela)) && ['conectado', 'plano'].includes(await B.ver(() => _espFluxo.estado().tela)), 30000);
+  ok(fim, 'os dois chegam juntos à tela seguinte (conectados)');
+  await B.page.keyboard.press('Escape');
+  ok(await B.ver(() => !document.querySelector('#espFluxo.on')), 'Esc fecha a janela');
+}
+
 const TESTES_ESP = [
   ['espelho: clone completo', cloneCompleto],
   ['espelho: Wi-Fi caindo no meio', wifiCaindo],
@@ -835,6 +856,7 @@ const TESTES = MOTOR === 'webkit' ? [
   ['regressão pacote de mundo com fotos', regressaoPacoteMundo],
   ['M1: id próprio de card', idCard],
   ...TESTES_ESP,
+  ['telas: encontro (T2)', telasEncontro],
 ];
 
 (async () => {
