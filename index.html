@@ -13277,7 +13277,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.13.6';
+const VOX_VERSION='2026.12.13.7';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -69960,6 +69960,49 @@ async function _vxCadTrancarMundo(){
     'Este clone já foi desfeito.':'This clone was already undone.','Espere o clone que está andando terminar.':'Wait for the running clone to finish.',
     'O ponto de restauração deste clone não existe mais.':'This clone’s restore point no longer exists.','Não deu para desfazer agora.':'Couldn’t undo right now.'
   });
+})();
+</script>
+<style>
+/* ── ESPELHO · T7: o fluxograma aguenta 300 a 500 pastas ──
+   Medido (13/12): com 500 pastas abertas, arrastar e dar zoom custava 50 ms
+   por quadro no Chromium e ~190 ms no WebKit, e o custo era pintar as 500
+   caixinhas (sem as linhas, igual; sem as caixinhas, 17 ms). Duas saídas:
+   só existe na tela o que está perto da janela, e de longe (zoom < 0,45)
+   a caixinha vira uma faixa simples, sem sombra, régua, broto nem número. */
+.fc-nodes.fc-longe .fc-node{box-shadow:none;transition:none}
+.fc-nodes.fc-longe .fc-regua,.fc-nodes.fc-longe .fc-broto,.fc-nodes.fc-longe .fc-node-count,.fc-nodes.fc-longe .fc-node-arrow{display:none}
+.fc-nodes.fc-longe .fc-node-label{font-weight:700}
+</style>
+<script>
+/* ── ESPELHO · T7: fluxograma leve com muitas pastas ─────────────────────────
+   Envolve _fcAplicarTransform e _fcRender (sem reescrever): depois de mexer a
+   câmera ou redesenhar, esconde (display:none) os nós longe da janela e liga
+   o modo "de longe" abaixo de zoom 0,45. Nunca esconde a vaga (nova pasta)
+   nem o nó com o foco. Vale para todo mundo, não só com a chave do Espelho:
+   não muda o que se vê, só o que o navegador precisa pintar. */
+(function(){
+  if(typeof _fcAplicarTransform!=='function'||typeof _fcRender!=='function')return;
+  var LONGE=0.45,MARGEM=220;
+  function cull(){
+    var L=typeof _fcUltimoLayout!=='undefined'?_fcUltimoLayout:null;
+    var wrap=document.getElementById('fcCanvasWrap'),nodes=document.getElementById('fcNodes');
+    if(!L||!wrap||!nodes||typeof _fcElems==='undefined')return;
+    var s=_fcS,W=wrap.clientWidth,H=wrap.clientHeight,ativo=document.activeElement;
+    nodes.classList.toggle('fc-longe',s<LONGE);
+    if(!W||!H)return;
+    for(var i=0;i<L.nos.length;i++){
+      var n=L.nos[i],el=_fcElems.get(_fcChave(n.id));if(!el)continue;
+      var x=n.x*s+_fcX,y=n.y*s+_fcY;
+      var fora=(x+FC_NODE_W*s<-MARGEM)||(x>W+MARGEM)||(y<-MARGEM)||(y>H+MARGEM);
+      if(fora&&(n.tipo==='vaga'||n.tipo==='raiz'||(ativo&&el.contains(ativo))))fora=false;
+      if(el.__fcFora!==fora){el.__fcFora=fora;el.style.display=fora?'none':''}
+    }
+  }
+  var origT=_fcAplicarTransform,origR=_fcRender;
+  _fcAplicarTransform=function(){var r=origT.apply(this,arguments);try{cull()}catch(e){}return r};
+  _fcRender=function(){var r=origR.apply(this,arguments);try{cull()}catch(e){}return r};
+  window.addEventListener('resize',function(){try{cull()}catch(e){}});
+  window._fcCull=cull;
 })();
 </script>
 </body>
