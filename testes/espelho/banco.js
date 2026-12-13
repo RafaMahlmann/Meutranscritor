@@ -845,6 +845,40 @@ async function telasClone({ A, B, ok }) {
   ok(await B.ver(() => VoxEsp.recibos()[0].desfeito > 0), 'B: o recibo ficou marcado como desfeito');
 }
 
+async function telasAtualizar({ A, B, ok }) {
+  await A.semear({ cards: [{ texto: 'Viagem\nsaída às 8' }, { texto: 'Mercado\nleite' }] });
+  ok(await conectar(A, B), 'encontro');
+  const c = await clonar(A, B);
+  ok(c.rA.ok && c.resB && c.resB.ok, 'clone');
+  const ev = await eidDe(A, 'Viagem');
+  await editar(A, ev, t => t.replace('às 8', 'às 7'));
+  await editar(B, ev, t => t.replace('às 8', 'às 9'));
+  await B.ver(() => { addCard('Nota nova do celular', null, 0, 'texto', '', true); saveHistory(); });
+  for (const X of [A, B]) await X.ver(() => { try { VoxEsp.desligar(); } catch (e) {} try { _espFluxo.fechar(); } catch (e) {} window._abrePerguntar = function () {}; });
+  await A.page.waitForTimeout(800);
+  await ouvir(A); await ouvir(B);
+  await A.ver(() => { VoxEsp.ligar(true); _espAbrirAtualizar(); });
+  await B.ver(() => { VoxEsp.ligar(true); _espAbrirEncontro(); });
+  await B.page.click('#espFluxo [data-esp-fx="mostrar"]');
+  await B.page.waitForSelector('#espFluxo [data-esp-cod]', { timeout: 20000 });
+  const cod = (await B.page.textContent('#espFluxo [data-esp-cod]')).replace(/\s/g, '');
+  await A.page.click('#espFluxo [data-esp-fx="ler"]');
+  await A.page.fill('#espFxCod', cod);
+  await A.page.click('#espFluxo [data-esp-fx="conectar"]');
+  const chegou = await esperar(async () => { const tb = await B.ver(() => _espFluxo.estado().tela); if (tb === 'deixar') await B.page.click('#espFluxo [data-esp-fx="deixar"]'); return (await A.ver(() => document.querySelectorAll('#espFluxo .esp-rl-c').length)) === 6; }, 40000);
+  ok(chegou, 'T12: aparelhos da mesma família se encontram e o A vê o relatório (não o plano)');
+  const nums = await A.ver(() => [...document.querySelectorAll('#espFluxo .esp-rl-c b')].map(b => +b.dataset.espConta));
+  ok(nums[1] === 1 && nums[4] === 1, `T12: relatório no A: 1 novo (do celular) e 1 que precisa de você (${nums.join(',')})`);
+  ok(await esperar(() => B.ver(() => _espFluxo.estado().tela === 'relatorio'), 15000), 'T12: o B também abre o relatório');
+  await A.page.click('#espFluxo [data-esp-fx="rlsim"]');
+  ok(await esperar(() => B.ver(() => /quer atualizar/.test((document.querySelector('#espFluxo .tx-title') || {}).textContent || '') && !!document.querySelector('#espFluxo [data-esp-fx="rlsim"]')), 30000), 'T12: o pedido do A chega ao B: "quer atualizar"');
+  await B.page.click('#espFluxo [data-esp-fx="rlsim"]');
+  const fim = await esperar(async () => (await A.ver(() => _espFluxo.estado().tela)) === 'atualizado' && (await B.ver(() => _espFluxo.estado().tela)) === 'atualizado', 90000);
+  ok(fim, 'T12: os dois terminam em "atualizado"');
+  ok(await A.ver(() => !!document.querySelector('#espFluxo .esp-rl-fim .ln.voce') && [...document.querySelectorAll('#cardsList .card textarea')].some(t => /Nota nova do celular/.test(t.value))), 'T12: no A, a nota do celular chegou e o card em conflito pede escolha');
+  await A.page.click('#espFluxo [data-esp-fx="rlresolve"]');
+  ok(await esperar(() => A.ver(() => !!document.getElementById('espCmp')), 10000), 'T12: "Escolher agora" abre o Comparar com o card');
+}
 const TESTES_ESP = [
   ['espelho: clone completo', cloneCompleto],
   ['espelho: Wi-Fi caindo no meio', wifiCaindo],
@@ -914,6 +948,7 @@ const TESTES = MOTOR === 'webkit' ? [
   ...TESTES_ESP,
   ['telas: encontro (T2)', telasEncontro],
   ['telas: clone (T4 a T6)', telasClone],
+  ['telas: atualizar (T12)', telasAtualizar],
 ];
 
 (async () => {
