@@ -878,6 +878,18 @@ async function telasAtualizar({ A, B, ok }) {
   ok(await A.ver(() => !!document.querySelector('#espFluxo .esp-rl-fim .ln.voce') && [...document.querySelectorAll('#cardsList .card textarea')].some(t => /Nota nova do celular/.test(t.value))), 'T12: no A, a nota do celular chegou e o card em conflito pede escolha');
   await A.page.click('#espFluxo [data-esp-fx="rlresolve"]');
   ok(await esperar(() => A.ver(() => !!document.getElementById('espCmp')), 10000), 'T12: "Escolher agora" abre o Comparar com o card');
+  // T14: o Registro mostra a atualização e o Desfazer volta o A ao que era antes dela
+  await A.ver(() => { _espFecharComparar(); _espAbrirRegistro(); });
+  await A.page.waitForTimeout(500);
+  const lin = await A.ver(() => { const l = document.querySelector('#espFluxo .esp-rg li'); return l ? { t: l.textContent, hold: !!l.querySelector('[data-esp-rghold]') } : null; });
+  ok(lin && /Atualizou com/.test(lin.t) && /1 chegou/.test(lin.t) && lin.hold, `T14: o Registro mostra a atualização no topo, com "Segure para desfazer" (${lin && lin.t.slice(0, 80)})`);
+  const recA = A.page.waitForEvent('load', { timeout: 30000 }).catch(() => null);
+  const bx = await A.page.locator('#espFluxo [data-esp-rghold]').boundingBox();
+  await A.page.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await A.page.mouse.down(); await A.page.waitForTimeout(1500); await A.page.mouse.up();
+  ok(!!(await recA), 'T14: segurar desfaz e recarrega');
+  await A.page.waitForFunction(() => typeof addCard === 'function' && Array.isArray(_historyCache), null, { timeout: 30000 }); await A.page.waitForTimeout(1500);
+  ok(await A.ver(() => { const tx = [...document.querySelectorAll('#cardsList .card textarea')].map(t => t.value); return !tx.some(v => /Nota nova do celular/.test(v)) && tx.some(v => /às 7/.test(v)); }), 'T14: depois de desfazer, o A volta a ser como era antes da atualização (sem a nota do celular, com a sua edição)');
+  ok(await A.ver(() => { _espAbrirRegistro(); const l = document.querySelector('#espFluxo .esp-rg li'); return !!l && l.classList.contains('desf') && !l.querySelector('[data-esp-rghold]'); }), 'T14: a atualização aparece riscada como desfeita');
 }
 const TESTES_ESP = [
   ['espelho: clone completo', cloneCompleto],
