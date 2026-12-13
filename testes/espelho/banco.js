@@ -827,6 +827,14 @@ async function telasClone({ A, B, ok }) {
   ok(Object.keys(antesA).every(id => depB[id]) && JSON.stringify(depB.m1.cards) === JSON.stringify(antesA.m1.cards), 'os mundos do A chegaram no B pelas telas');
   ok(await esperar(() => A.ver(() => _espFluxo.estado().tela === 'recibo'), 8000), 'A (Base): o recibo aparece no fim');
   ok(await esperar(() => B.ver(() => _espFluxo.estado().tela === 'recibo' && !!document.querySelector('#espFluxo [data-esp-hold]')), 15000), 'B (destino): depois de recarregar, o recibo aparece sozinho, com "Segure para desfazer"');
+  const idB = await B.ver(() => VoxEsp.eu().id);
+  await A.ver(() => { try { _espFluxo.fechar(); } catch (e) {} window._abrePerguntar = function () {}; });
+  await A.ver(id => _espAbrirRecorte(id), idB);
+  await A.page.waitForTimeout(700);
+  ok(await A.ver(id => !!document.querySelector('#fcOverlay.esp-rc-on') && document.querySelector('#espRcTopo [aria-pressed="true"]').dataset.espRcDev === id, idB), 'A: o Recorte abre para o B');
+  await A.page.click('#espRcBarra [data-esp-rc="soltas"]'); await A.page.click('#espRcBarra .esp-rc-jeito [data-j="mini"]'); await A.page.click('#espRcBarra [data-esp-rc="guarda"]');
+  const rB = await A.ver(id => { const a = JSON.parse(VOX_LS.get('vox_esp_familia') || '[]').find(x => x.id === id); return a && { r: a.recorte, j: a.jeito }; }, idB);
+  ok(rB && rB.j === 'mini' && rB.r && rB.r.mundos && rB.r.mundos[await A.ver(() => _mundoAtivo)] && rB.r.mundos.mEsp2 === 'tudo', 'A: Guardar grava no motor de verdade o recorte (notas soltas fora, outros mundos inteiros) e o jeito do B');
   const recarga2 = B.page.waitForEvent('load', { timeout: 60000 }).catch(() => null);
   const bx = await B.page.locator('#espFluxo [data-esp-hold]').boundingBox();
   await B.page.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await B.page.mouse.down(); await B.page.waitForTimeout(1500); await B.page.mouse.up();
