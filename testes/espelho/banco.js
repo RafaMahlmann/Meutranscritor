@@ -614,7 +614,52 @@ const TESTES_ESP = [
   ['espelho: passar do limite', passarDoLimite],
 ];
 
-const TESTES = [
+// WebKit (Playwright no Windows) não tem WebRTC: o canal não roda nele. Este
+// teste passa pelo motor sem o canal, para o WebKit conferir o que é dele:
+// IndexedDB, fotos, cofre, ponto de restauração e o "Antes da Base".
+async function motorSemCanal({ A, B, ok }) {
+  await semearBase(A);
+  const med = await A.ver(() => VoxEsp.medirAqui());
+  ok(med.aproximado && med.mundos === 3 && med.cards === 6 && med.fotos === 3 && med.trancados === 1, `medirAqui: ${med.mundos} mundos, ${med.cards} cards, ${med.fotos} fotos, ${med.trancados} trancado`);
+  const pl = await A.ver(m => [VoxEsp.planejar(m, { ...m, cotaGB: 100, usadoGB: 0, aparelho: { id: 'aX', tipo: 'celular' } }), VoxEsp.planejar(m, { ...m, cotaGB: 100, usadoGB: 0, aparelho: { id: 'aX', tipo: 'celular' } }, 'aqui')], med);
+  ok(pl[0].baseId === 'aX' && pl[1].baseId === 'aqui', 'planejar sugere o de mais memória e aceita a escolha');
+  const pac = await A.ver(async () => {
+    const ms = []; for (const m of _mundosLista()) ms.push(await _espMotor._espMundoPacote(m));
+    const fotos = [];
+    for (const k of await _espMotor._espFotosListar()) {
+      const f = await _espMotor._espFotoLer(k), u = new Uint8Array(f.buf); let s = '';
+      for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192));
+      fotos.push({ k, mime: f.mime, w: f.w, h: f.h, d: btoa(s) });
+    }
+    return { ms, fotos };
+  });
+  await B.semear({ pastas: [{ id: 'fB1', nome: 'Coisas do B' }], cards: [{ texto: 'Nota do B.', pasta: 'fB1', fotos: 1 }] });
+  const antes = await retrato(B), fotosAntes = await fotosDe(B);
+  const pontoId = await B.ver(async p => {
+    const id = await _espMotor._espPontoCriar();
+    for (const f of p.fotos) await _imgSalvarIndexedDB(f.k, Uint8Array.from(atob(f.d), c => c.charCodeAt(0)).buffer, f.mime, f.w, f.h);
+    window._espTravado = true;
+    await _espMotor._espAplicar(p.ms);
+    return id;
+  }, pac);
+  await B.page.reload(); await B.page.waitForFunction(() => typeof addCard === 'function' && Array.isArray(_historyCache), null, { timeout: 30000 }); await B.page.waitForTimeout(1500);
+  const dep = await retrato(B), a = await retrato(A);
+  ok(Object.keys(dep).length === 3 && JSON.stringify(dep.mEsp2.cards) === JSON.stringify(a.mEsp2.cards), 'os 3 mundos chegaram, com os mesmos cards');
+  ok(dep.m1.pastas.some(p => p[1] === 'Antes da Base') && dep.m1.cards.some(c => c[0] === 'Nota do B.'), 'a nota do B foi para "Antes da Base"');
+  const tx = await abrirTrancado(B);
+  ok(tx && tx[0] === 'Segredo guardado.', 'a mesma senha abre o mundo trancado');
+  const ks = pac.fotos.map(f => f.k);
+  ok(await bytesFotos(B, ks) === await bytesFotos(A, ks), 'as fotos guardadas no WebKit têm os mesmos bytes');
+  await B.ver(async o => { window._espTravado = true; await _espMotor._espPontoRestaurar(o.id); for (const k of o.ks) await imgApagar(k); }, { id: pontoId, ks });
+  await B.page.reload(); await B.page.waitForFunction(() => typeof addCard === 'function' && Array.isArray(_historyCache), null, { timeout: 30000 }); await B.page.waitForTimeout(1500);
+  ok(JSON.stringify(await retrato(B)) === JSON.stringify(antes) && JSON.stringify(await fotosDe(B)) === JSON.stringify(fotosAntes), 'o ponto de restauração devolve o destino exatamente como estava');
+}
+
+const TESTES = MOTOR === 'webkit' ? [
+  ['regressão pacote de mundo com fotos', regressaoPacoteMundo],
+  ['M1: id próprio de card', idCard],
+  ['webkit: motor do Espelho sem o canal', motorSemCanal],
+] : [
   ['wifi: canal vox entre dois aparelhos', canalWifi],
   ['wifi: regressão Transferir pasta', regressaoPastaWifi],
   ['regressão pacote de mundo com fotos', regressaoPacoteMundo],
@@ -628,7 +673,7 @@ const TESTES = [
   // mDNS esconde o IP local nos candidatos; entre dois contextos da mesma
   // máquina isso às vezes não resolve. Desligado só aqui no banco.
   const browser = MOTOR === 'webkit' ? await webkit.launch() : await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
-  console.log('motor: ' + MOTOR);
+  console.log('motor: ' + MOTOR + (MOTOR === 'webkit' ? ' (sem WebRTC no Windows: os testes do canal só rodam no Chromium)' : ''));
   const t0 = Date.now();
   for (const [nome, fn] of TESTES) {
     if (FILTRO && !nome.includes(FILTRO)) continue;
