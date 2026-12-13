@@ -13277,7 +13277,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.13.8';
+const VOX_VERSION='2026.12.13.9';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -70308,6 +70308,148 @@ body.esp-rc-body .ibar{display:none!important}
     'Guardado. No próximo encontro, o {n} recebe assim.':'Saved. At the next meeting, {n} receives it this way.','Não deu para guardar agora.':'Couldn’t save right now.',
     'Recorte não guardado.':'Selection not saved.','o aparelho':'the device','Como tudo chega no {n}:':'How everything arrives on {n}:',
     '{n} pastas saíram.':'{n} folders left.','Uma pasta sempre leva as de dentro. Para deixar “{a}” de fora, “{b}” também ficou; as outras de dentro continuam.':'A folder always takes the ones inside. To leave “{a}” out, “{b}” stayed out too; the others inside still go.','{n} pastas entraram.':'{n} folders added.'
+  });
+})();
+</script>
+<style>
+/* ── ESPELHO · T9 e T10: o jeito de cada aparelho e a barra da memória ── */
+.esp-fam-it.com-jt{flex-wrap:wrap}
+.esp-jt{flex:1 1 100%;margin:4px 0 0;padding-top:9px;border-top:1px dashed var(--border)}
+.esp-mem{position:relative;margin:2px 6px 26px}
+.esp-mem-bar{position:relative;height:10px;border-radius:6px;background:var(--bg-input);overflow:visible}
+.esp-mem-bar>i{position:absolute;top:0;bottom:0;left:0;border-radius:6px}
+.esp-mem-bar .us{background:var(--text4);opacity:.55}
+.esp-mem-bar .vem{background:var(--accent);opacity:.85;transition:width 520ms cubic-bezier(.34,1.56,.64,1),left 300ms}
+.esp-mem-bar .vem.nao{background:#d64545}
+.esp-mem-pt{all:unset;cursor:pointer;position:absolute;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:var(--bg-card);border:2.5px solid var(--text3);box-sizing:border-box;transition:transform 220ms cubic-bezier(.34,1.56,.64,1),border-color 200ms,background 200ms}
+.esp-mem-pt::after{content:'';position:absolute;inset:-12px}
+.esp-mem-pt:hover{transform:scale(1.2)}
+.esp-mem-pt:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.esp-mem-pt[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);transform:scale(1.25);box-shadow:0 0 0 4px var(--accent-glow)}
+.esp-mem-pt.nao{border-color:#d64545}
+.esp-mem-pt.pop{animation:espMemPop 460ms cubic-bezier(.34,1.56,.64,1)}
+@keyframes espMemPop{40%{transform:scale(1.7)}}
+.esp-mem-rot{position:absolute;top:15px;transform:translateX(-50%);font-size:10.5px;font-weight:700;color:var(--text3);white-space:nowrap;pointer-events:none}
+.esp-mem-rot.on{color:var(--accent)}
+.esp-mem-rot.b{top:28px}
+.esp-mem-cap{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--text3);margin:0 2px 6px}
+.esp-jt-seg{display:inline-flex;border:1.5px solid var(--border2);border-radius:999px;padding:2px;gap:2px;flex-wrap:wrap}
+.esp-jt-seg button{all:unset;cursor:pointer;position:relative;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;color:var(--text3);transition:background 200ms,color 200ms}
+.esp-jt-seg button[aria-pressed="true"]{background:var(--text);color:var(--bg-card)}
+.esp-jt-seg button:focus-visible{outline:2px solid var(--accent)}
+.esp-jt-seg em{font-style:normal;font-size:9.5px;font-weight:800;color:var(--accent);margin-left:4px;text-transform:uppercase;letter-spacing:.03em}
+.esp-jt-seg button[aria-pressed="true"] em{color:inherit;opacity:.8}
+.esp-jt-l{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.esp-jt-rc{all:unset;cursor:pointer;font-size:12.5px;font-weight:700;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.esp-jt-sem{font-size:11.5px;color:var(--text3);margin:0 0 7px}
+@media (prefers-reduced-motion:reduce){.esp-mem-pt,.esp-mem-pt.pop,.esp-mem-bar .vem{animation:none!important;transition:none}}
+</style>
+<script>
+/* ── ESPELHO · T9 e T10: jeito de cada aparelho e a barra da memória ────────
+   Em "Seus aparelhos", cada aparelho que não é a Base ganha: a barra da
+   memória dele (já usado + o que chegaria), com três pontinhos, um por jeito
+   (tudo, miniaturas, só texto), que mostram até onde iria a memória e, ao
+   tocar, escolhem; os mesmos três em botões; e "Escolher o que vai" (T8).
+   A memória do outro aparelho só se sabe no encontro: cada evento 'medida'
+   fica guardado em vox_esp_medidas (por aparelho), com a data. */
+(function(){
+  var X=window._espFluxo,V=window.VoxEsp;if(!X||!V||!X.telas.familia)return;
+  var E=function(s){return escHtml(s==null?'':String(s))};
+  var KEY='vox_esp_medidas',GB=1073741824,MINI=25600;
+  var J=[['tudo',t('Tudo')],['mini',t('Miniaturas')],['texto',t('Só texto')]];
+  var POP=null;
+  function lerMed(){try{var o=JSON.parse(VOX_LS.get(KEY)||'{}');return o&&typeof o==='object'?o:{}}catch(e){return {}}}
+  function gravaMed(id,m){
+    if(!id||!m)return;var o=lerMed();
+    o[id]={cotaGB:+m.cotaGB||0,usadoGB:+m.usadoGB||0,voxGB:+m.voxGB||0,textosGB:m.textosGB!=null?+m.textosGB:null,fotosGB:m.fotosGB!=null?+m.fotosGB:null,fotos:+m.fotos||0,cards:+m.cards||0,quando:Date.now()};
+    try{VOX_LS.set(KEY,JSON.stringify(o))}catch(e){}
+  }
+  function eu(){try{return X.chama('eu')||{}}catch(e){return {}}}
+  X.ouvintes.push(function(d){
+    if(d.tipo!=='medida')return;
+    gravaMed((d.aqui&&d.aqui.aparelho&&d.aqui.aparelho.id)||eu().id,d.aqui);
+    gravaMed((d.outro&&d.outro.aparelho&&d.outro.aparelho.id)||(X.estado().outro||{}).id,d.outro);
+  });
+  function medidas(){
+    var m=lerMed();
+    if(V.falso&&window._espFalso){var F=_espFalso._dados;if(F.outro&&!m[F.outro.id])m[F.outro.id]=Object.assign({quando:Date.now()-2*864e5},F.medidaOutro);var e=eu();if(e.id&&!m[e.id])m[e.id]=Object.assign({quando:Date.now()},F.aqui)}
+    return m;
+  }
+  /* quanto chega, em cada jeito, a partir da medida da Base */
+  function chega(base){
+    if(!base)return null;
+    var tex=base.textosGB!=null?base.textosGB:(base.voxGB||0)*0.14,fot=base.fotosGB!=null?base.fotosGB:Math.max(0,(base.voxGB||0)-tex);
+    return {tudo:tex+fot,mini:tex+(base.fotos||0)*MINI/GB,texto:tex};
+  }
+  function gbTxt(n){var loc=typeof getLocale==='function'?getLocale():'pt-BR';n=+n||0;if(n<1)return Math.max(1,Math.round(n*1024)).toLocaleString(loc)+' MB';return n.toLocaleString(loc,{maximumFractionDigits:1})+' GB'}
+  function haQuanto(ms){var d=Math.floor((Date.now()-ms)/864e5);return d<=0?t('hoje'):(d===1?t('ontem'):t('há {n} dias').replace('{n}',d))}
+  function jtHtml(a,lista,med){
+    var base=lista.filter(function(x){return x.papel==='base'})[0],mb=base&&med[base.id],md=med[a.id],c=chega(mb),j=a.jeito||'tudo',h='<div class="esp-jt">';
+    if(md&&md.cotaGB>0&&c){
+      var Q=md.cotaGB,U=md.usadoGB||0,p=function(g){return Math.max(0,Math.min(100,(U+g)/Q*100))};
+      h+='<div class="esp-mem-cap"><span>'+E(t('Memória do {n}').replace('{n}',a.nome))+'</span><span>'+E(gbTxt(Q)+' · '+t('medida {q}').replace('{q}',haQuanto(md.quando)))+'</span></div>';
+      h+='<div class="esp-mem"><div class="esp-mem-bar"><i class="us" style="width:'+p(0).toFixed(1)+'%"></i><i class="vem'+((U+c[j])>Q?' nao':'')+'" style="left:'+p(0).toFixed(1)+'%;width:'+(p(c[j])-p(0)).toFixed(1)+'%"></i>';
+      var ant=-99;
+      /* posição na tela: em ordem e com folga mínima de 6% (o dedo precisa achar cada um) */
+      var disp={},ord=J.map(function(x){return {k:x[0],v:p(c[x[0]])}}).sort(function(a,b){return a.v-b.v});
+      ord.forEach(function(o,i){disp[o.k]=i?Math.max(o.v,disp[ord[i-1].k]+6):o.v});
+      var exc=disp[ord[2].k]-100;if(exc>0)ord.forEach(function(o){disp[o.k]-=exc});
+      ord.forEach(function(o,i){if(i&&disp[o.k]<disp[ord[i-1].k]+6)disp[o.k]=disp[ord[i-1].k]+6});
+      J.forEach(function(x,i){
+        var pos=disp[x[0]],nao=(U+c[x[0]])>Q;
+        h+='<button type="button" class="esp-mem-pt'+(nao?' nao':'')+(POP===a.id+x[0]?' pop':'')+'" style="left:'+pos.toFixed(1)+'%" data-esp-fx="famjeito" data-id="'+E(a.id)+'" data-j="'+x[0]+'" aria-pressed="'+(x[0]===j)+'" aria-label="'+E(x[1]+': '+gbTxt(c[x[0]])+(nao?' · '+t('não cabe'):''))+'" title="'+E(x[1]+' · '+gbTxt(c[x[0]]))+'"></button>';
+      });
+      /* rótulos: se dois pontinhos ficam colados, um desce */
+      var ps=J.map(function(x){return disp[x[0]]}).map(function(v,i){return {v:v,i:i}}).sort(function(a,b){return a.v-b.v});
+      ps.forEach(function(o){var x=J[o.i],baixo=o.v-ant<14;ant=baixo?ant:o.v;
+        h+='<span class="esp-mem-rot'+(x[0]===j?' on':'')+(baixo?' b':'')+'" style="left:'+Math.max(6,Math.min(94,o.v)).toFixed(1)+'%">'+E(x[1])+'</span>'});
+      h+='</div></div>';
+    }else h+='<p class="esp-jt-sem">'+E(t('A memória do {n} é medida no próximo encontro.').replace('{n}',a.nome))+'</p>';
+    var sug=(a.tipo==='celular'||a.tipo==='tablet')?'mini':'tudo';
+    h+='<div class="esp-jt-l"><span class="esp-jt-seg" role="group" aria-label="'+E(t('Como tudo chega no {n}').replace('{n}',a.nome))+'">'+
+      J.map(function(x){return '<button type="button" data-esp-fx="famjeito" data-id="'+E(a.id)+'" data-j="'+x[0]+'" aria-pressed="'+(x[0]===j)+'">'+E(x[1])+(x[0]===sug&&x[0]!=='tudo'?'<em>'+E(t('sugerido'))+'</em>':'')+'</button>'}).join('')+'</span>'+
+      (typeof window._espAbrirRecorte==='function'?'<button type="button" class="esp-jt-rc" data-esp-fx="famrecorte" data-id="'+E(a.id)+'">'+E(t('Escolher o que vai'))+'</button>':'')+'</div></div>';
+    return h;
+  }
+  var orig=X.telas.familia;
+  X.telas.familia=function(d){
+    var r=orig.apply(this,arguments)||{};var dep=r.depois;
+    r.depois=function(el){
+      if(dep)dep(el);
+      var lista=[];try{lista=V.familia()||[]}catch(e){}
+      var med=medidas();
+      el.querySelectorAll('.esp-fam-it[data-esp-ap]').forEach(function(li){
+        if(li.classList.contains('base'))return;
+        var a=lista.filter(function(x){return x.id===li.dataset.espAp})[0];if(!a)return;
+        li.classList.add('com-jt');li.insertAdjacentHTML('beforeend',jtHtml(a,lista,med));
+        li.querySelectorAll('.esp-jt [data-esp-fx]').forEach(function(bt){bt.addEventListener('click',function(){var f=X.acoes[bt.getAttribute('data-esp-fx')];if(f)f(bt)})});
+      });
+      POP=null;
+      /* a medida deste aparelho, fresca, quando ele é a Base */
+      var e=eu(),b=lista.filter(function(x){return x.papel==='base'})[0];
+      if(b&&b.id===e.id&&!V.falso&&!X._espMedindo){X._espMedindo=1;Promise.resolve(V.medirAqui()).then(function(m){gravaMed(e.id,m);X._espMedindo=0},function(){X._espMedindo=0})}
+    };
+    return r;
+  };
+  X.acoes.famjeito=function(b){
+    var id=b.getAttribute('data-id'),j=b.getAttribute('data-j'),ok=false;
+    try{ok=V.definirJeito?V.definirJeito(id,j):false}catch(e){}
+    if(V.falso&&window._espFalso){var a=_espFalso._dados.familia.filter(function(x){return x.id===id})[0];if(a){a.jeito=j;ok=true}}
+    if(!ok){toast(t('Não deu para mudar agora.'));return}
+    try{navigator.vibrate&&navigator.vibrate(10)}catch(e){}
+    POP=id+j;
+    var nome=((V.familia()||[]).filter(function(x){return x.id===id})[0]||{}).nome||'';
+    toast({tudo:t('O {n} recebe tudo: fotos e áudio inteiros.'),mini:t('O {n} recebe as fotos leves; o áudio fica na Base.'),texto:t('O {n} recebe só o texto.')}[j].replace('{n}',nome));
+    X.tela_('familia');
+  };
+  X.acoes.famrecorte=function(b){var id=b.getAttribute('data-id');X.fechar();setTimeout(function(){window._espAbrirRecorte(id)},120)};
+
+  (function(o){for(var k in o)if(!(k in I18N_EN))I18N_EN[k]=o[k]})({
+    'Tudo':'Everything','Miniaturas':'Thumbnails','Só texto':'Text only','hoje':'today','ontem':'yesterday','há {n} dias':'{n} days ago',
+    'Memória do {n}':'{n} memory','medida {q}':'measured {q}','não cabe':'doesn’t fit','A memória do {n} é medida no próximo encontro.':'{n}’s memory is measured at the next meeting.',
+    'Como tudo chega no {n}':'How everything arrives on {n}','sugerido':'suggested','Escolher o que vai':'Choose what goes','Não deu para mudar agora.':'Couldn’t change right now.',
+    'O {n} recebe tudo: fotos e áudio inteiros.':'{n} gets everything: full photos and audio.','O {n} recebe as fotos leves; o áudio fica na Base.':'{n} gets light photos; audio stays on the Base.',
+    'O {n} recebe só o texto.':'{n} gets text only.'
   });
 })();
 </script>
