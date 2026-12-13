@@ -891,6 +891,17 @@ async function telasAtualizar({ A, B, ok }) {
   ok(await A.ver(() => { const tx = [...document.querySelectorAll('#cardsList .card textarea')].map(t => t.value); return !tx.some(v => /Nota nova do celular/.test(v)) && tx.some(v => /às 7/.test(v)); }), 'T14: depois de desfazer, o A volta a ser como era antes da atualização (sem a nota do celular, com a sua edição)');
   ok(await A.ver(() => { _espAbrirRegistro(); const l = document.querySelector('#espFluxo .esp-rg li'); return !!l && l.classList.contains('desf') && !l.querySelector('[data-esp-rghold]'); }), 'T14: a atualização aparece riscada como desfeita');
 }
+async function telasBlocos({ A, ok }) {
+  await A.semear({ cards: [{ texto: 'Mercado\nleite' }, { texto: 'Viagem\nsaída às 8' }] });
+  await A.ver(() => { VoxEsp.ligar(true); window._abrePerguntar = function () {}; _espAbrirBlocos(); });
+  ok(await esperar(() => A.ver(() => { const n = _mundosLista().filter(m => !m.del && !m.fantasma).length; return n > 0 && document.querySelectorAll('#espBl .esp-bl-b').length === n; }), 10000), 'T15: um bloco por mundo, medido de verdade (medirPastas)');
+  const tx = await A.ver(() => document.querySelector('#espBl .esp-bl-hd p').textContent);
+  ok(/(KB|MB|GB) do Vox neste aparelho/.test(tx), `T15: o total aparece (${tx.slice(0, 40)})`);
+  await A.page.click('#espBl .esp-bl-b:not(.folha)').catch(() => {});
+  await A.page.waitForTimeout(600);
+  ok(await A.ver(() => { const c = document.querySelector('#espBl .esp-bl-mig [aria-current]'); return !!c && !!document.querySelector('#espBl .esp-bl-b, #espBl .esp-bl-vazio'); }), 'T15: tocar no mundo entra nele');
+  await A.ver(() => _espFecharBlocos());
+}
 const TESTES_ESP = [
   ['espelho: clone completo', cloneCompleto],
   ['espelho: Wi-Fi caindo no meio', wifiCaindo],
@@ -961,6 +972,7 @@ const TESTES = MOTOR === 'webkit' ? [
   ['telas: encontro (T2)', telasEncontro],
   ['telas: clone (T4 a T6)', telasClone],
   ['telas: atualizar (T12)', telasAtualizar],
+  ['telas: blocos (T15)', telasBlocos],
 ];
 
 (async () => {
