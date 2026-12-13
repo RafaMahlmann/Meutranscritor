@@ -359,23 +359,312 @@ async function idCard({ A, B, ok }) {
   ok(b4.length === b3.length + 1 && validos(b4) && unicos(b4), 'card novo nasce com eid');
 }
 
-// ── Testes do Espelho (fase 1). Ficam PENDENTES até o motor existir. ──
-const precisaEsp = (nome, corpo) => async (ctx) => {
-  const tem = await ctx.A.ver(() => !!(window.VoxEsp && !window.VoxEsp.falso && typeof VoxEsp.clonar === 'function'));
-  if (!tem) { console.log('PENDENTE ' + nome + ' (VoxEsp.clonar ainda não existe)'); pendentes++; return; }
-  await corpo(ctx);
-};
-const PENDENTES_ESP = [
-  'clone completo', 'Wi-Fi caindo no meio', 'mundo com senha', 'destino já com cards',
-  'Desfazer', 'plano que não cabe', 'passar do limite',
-].map(n => ['espelho: ' + n, precisaEsp(n, async ({ ok }) => ok(false, n + ': escrever o teste junto com a tarefa que cria o motor'))]);
+// ── Testes do Espelho (fase 1): o clone de verdade, M2 a M10 ──
+// A = computador (a Base), B = celular (o destino). Cada teste abre os dois do zero.
 
-const TESTES = [
+// Registra os eventos 'vox-esp' numa lista da página (e no sessionStorage, que
+// sobrevive ao recarregar do destino no fim do clone).
+const ouvir = X => X.ver(() => {
+  if (!window.__esp) window.__esp = [];
+  if (window.__espOuvindo) return;
+  window.__espOuvindo = 1;
+  window.addEventListener('vox-esp', e => { window.__esp.push(e.detail); try { sessionStorage.setItem('__esp', JSON.stringify(window.__esp)); } catch (_) {} });
+});
+const eventos = X => X.ver(() => window.__esp || []);
+async function conectar(A, B) {
+  await ouvir(A); await ouvir(B);
+  const cod = await B.ver(async () => (await VoxEsp.esperarOutro()).codigo);
+  await A.ver(async c => { await VoxEsp.chamarOutro(c); return true; }, cod);
+  const ok1 = await esperar(async () => (await eventos(A)).some(e => e.tipo === 'medida') && (await eventos(B)).some(e => e.tipo === 'medida'), 30000);
+  return !!ok1;
+}
+// Os dois clicam em Clonar com a Base em A. O destino (B) recarrega no fim:
+// o resultado dele vai para o localStorage para sobreviver ao recarregar.
+async function clonar(A, B, opc = {}) {
+  const plano = await A.ver(o => {
+    const m = window.__esp.filter(e => e.tipo === 'medida').pop();
+    return VoxEsp.planejar(m.aqui, o.outro ? { ...m.outro, ...o.outro } : m.outro, 'aqui');
+  }, opc);
+  await B.ver(() => { localStorage.removeItem('__res'); });
+  const recarga = B.page.waitForEvent('load', { timeout: 180000 }).catch(() => null);
+  const rB = B.ver(p => { VoxEsp.clonar(null, p).then(r => localStorage.setItem('__res', JSON.stringify(r))); return true; }, plano);
+  if (opc.antesDeA) await opc.antesDeA();
+  const rA = await A.ver(p => VoxEsp.clonar(null, p), plano);
+  await rB;
+  let resB = null;
+  if (rA.ok || opc.esperaRecarga) {
+    await recarga;
+    await B.page.waitForFunction(() => typeof addCard === 'function' && Array.isArray(_historyCache), null, { timeout: 30000 });
+    await B.page.waitForTimeout(1500);
+  } else await dorme(1500);
+  resB = await B.ver(() => JSON.parse(localStorage.getItem('__res') || 'null'));
+  return { plano, rA, resB };
+}
+// Retrato de todos os mundos deste aparelho, cru (o trancado sai como está).
+const retrato = X => X.ver(async () => {
+  const ch = (id, k) => id === VOX_MUNDO_RAIZ ? k : k + '__' + id;
+  const r = {};
+  for (const m of _mundosLista()) {
+    const h = await _idbGetBruto(ch(m.id, 'vox_history'));
+    let f = []; try { f = JSON.parse(VOX_LS.get(ch(m.id, 'vox_folders')) || '[]'); } catch (e) {}
+    r[m.id] = {
+      nome: m.nome,
+      trancado: !!(h && h.__cofre),
+      cofre: VOX_LS.get('vox_cofre__' + m.id),
+      cards: Array.isArray(h) ? h.filter(it => !it.del).map(it => [(it.text || '').slice(0, 40), it.eid, it.folder || '']).sort() : null,
+      cru: h && h.__cofre ? h.c : null,
+      pastas: f.map(x => [x.id, x.name, x.parentId || null]).sort(),
+    };
+  }
+  return r;
+});
+const fotosDe = X => X.ver(async () => (await _espMotor._espFotosListar()).sort());
+const bytesFotos = (X, ks) => X.ver(async ks => {
+  let n = 0;
+  for (const k of ks) { const b = await _imgCarregarBruto(k); n += b ? b.size : -1e9; }
+  return n;
+}, ks);
+
+// A Base de exemplo: o mundo de sempre (com fotos), um segundo mundo e um trancado.
+async function semearBase(A) {
+  await A.semear(SEMENTE);
+  await A.ver(async () => {
+    const l = _mundosLista();
+    l.push({ id: 'mEsp2', nome: 'Viagem', desc: '' }, { id: 'mEspT', nome: 'Diário secreto', desc: '' });
+    VOX_LS.set('vox_mundos', JSON.stringify(l));
+    await _idbSetBruto('vox_history__mEsp2', [
+      { text: 'Passagens compradas para março.', dt: '2026-03-01T10:00:00.000Z', eid: 'cviagem0000000001', folder: 'fV1', tags: ['#viagem'] },
+      { text: 'Hotel perto da praia.', dt: '2026-03-02T10:00:00.000Z', eid: 'cviagem0000000002', folder: '', tags: [] },
+    ]);
+    VOX_LS.set('vox_folders__mEsp2', JSON.stringify([{ id: 'fV1', name: 'Roteiro', parentId: null }]));
+    // Mundo trancado feito à mão, com a mesma receita do cofre (poucas voltas, para o teste ser rápido).
+    const dek = crypto.getRandomValues(new Uint8Array(32));
+    const cofre = { v: 1, criadoEm: Date.now(), pass: await _cofreEnvelopar(dek, 'senha-teste', 1000), code: await _cofreEnvelopar(dek, _cofreNormalizar('ABCD1234'), 1000) };
+    const k = await _cofreImportar(dek), iv = crypto.getRandomValues(new Uint8Array(12));
+    const claro = new TextEncoder().encode(JSON.stringify([{ text: 'Segredo guardado.', dt: '2026-04-01T10:00:00.000Z', eid: 'csegredo000000001' }]));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, claro));
+    await _idbSetBruto('vox_history__mEspT', { __cofre: 1, i: _b64uEnc(iv), c: _b64uEnc(ct) });
+    VOX_LS.set('vox_cofre__mEspT', JSON.stringify(cofre));
+  });
+}
+const abrirTrancado = X => X.ver(async () => {
+  const cofre = JSON.parse(VOX_LS.get('vox_cofre__mEspT') || 'null'); if (!cofre) return null;
+  const dek = await _cofreDesenvelopar(cofre.pass, 'senha-teste');
+  const k = await _cofreImportar(dek), h = await _idbGetBruto('vox_history__mEspT');
+  const u8 = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: _b64uDec(h.i) }, k, _b64uDec(h.c)));
+  return JSON.parse(new TextDecoder().decode(u8)).map(it => it.text);
+});
+
+async function cloneCompleto({ A, B, ok }) {
+  await semearBase(A);
+  const fam0 = await A.ver(() => ({ eu: VoxEsp.eu(), fam: VoxEsp.familia(), lim: VoxEsp.limite(), falso: VoxEsp.falso }));
+  ok(!fam0.falso, 'VoxEsp.falso = false: o motor de verdade está pendurado');
+  ok(fam0.fam.length === 1 && fam0.fam[0].id === fam0.eu.id && fam0.fam[0].papel === 'base' && Object.keys(fam0.fam[0]).sort().join(',') === 'id,jeito,nome,papel,tipo,vistoEm', 'família começa só comigo, com os campos do contrato');
+  ok(fam0.lim.usados === 1 && fam0.lim.maximo === 2 && fam0.lim.plano === 'gratis', 'limite() grátis: 1 de 2');
+  ok(await conectar(A, B), 'os dois se encontram pela ponte e trocam a medida');
+  const ev = await eventos(A);
+  const con = ev.find(e => e.tipo === 'conectado'), med = ev.filter(e => e.tipo === 'medida').pop();
+  ok(con && con.outro && con.outro.id && con.outro.nome, 'evento conectado com o outro: ' + (con && con.outro.nome));
+  ok(med.aqui.aproximado && med.aqui.mundos === 3 && med.aqui.cards === 6 && med.aqui.fotos === 3 && med.aqui.trancados === 1, `medirAqui conta 3 mundos, 6 cards, 3 fotos, 1 trancado (${med.aqui.mundos}/${med.aqui.cards}/${med.aqui.fotos}/${med.aqui.trancados})`);
+  const antesA = await retrato(A), fotosA = await fotosDe(A);
+  const { plano, rA, resB } = await clonar(A, B);
+  ok(plano.baseId === 'aqui' && plano.cabe !== 'nao' && plano.linhas.length === 3, `planejar: Base aqui, ${plano.cabe}`);
+  ok(rA.ok && resB && resB.ok && rA.reciboId === resB.reciboId, 'clone terminou dos dois lados com o mesmo recibo');
+  const evA = await eventos(A);
+  const etapas = [...new Set(evA.filter(e => e.tipo === 'progresso').map(e => e.etapa))].join(',');
+  ok(etapas === 'copia,textos,miniaturas,fotos,conferindo', 'passou pelas 5 etapas: ' + etapas);
+  const depB = await retrato(B), fotosB = await fotosDe(B);
+  ok(Object.keys(antesA).every(id => depB[id]), 'os 3 mundos chegaram: ' + Object.keys(depB).join(', '));
+  ok(['m1', 'mEsp2'].every(id => JSON.stringify(depB[id].cards) === JSON.stringify(antesA[id].cards) && JSON.stringify(depB[id].pastas) === JSON.stringify(antesA[id].pastas)), 'cards (com eid) e pastas iguais nos mundos abertos');
+  ok(depB.mEspT.trancado && depB.mEspT.cru === antesA.mEspT.cru && depB.mEspT.cofre === antesA.mEspT.cofre, 'o mundo trancado chegou cifrado, igual');
+  ok(fotosA.every(k => fotosB.includes(k)) && await bytesFotos(B, fotosA) === await bytesFotos(A, fotosA), `as ${fotosA.length} fotos chegaram com os mesmos bytes`);
+  const recA = await A.ver(() => VoxEsp.recibos()), recB = await B.ver(() => VoxEsp.recibos());
+  ok(recA[0] && recA[0].conferido && recA[0].papel === 'base' && recB[0] && recB[0].conferido && recB[0].papel === 'destino' && recB[0].cards === 6, 'recibo conferido nos dois (6 cards)');
+  const famA = await A.ver(() => VoxEsp.familia()), famB = await B.ver(() => VoxEsp.familia());
+  ok(famA.length === 2 && famB.length === 2 && famB.find(x => x.papel === 'base').id === fam0.eu.id, 'os dois viraram família, com a Base em A');
+  // Abrir o mundo clonado no destino mostra os cards.
+  await B.ver(() => { VOX_LS.set('vox_mundo_ativo', 'mEsp2'); location.reload(); }).catch(() => {});
+  await B.page.waitForFunction(() => typeof addCard === 'function' && Array.isArray(_historyCache) && _mundoAtivo === 'mEsp2', null, { timeout: 30000 });
+  await B.page.waitForTimeout(1200);
+  const vistos = await B.ver(() => [...document.querySelectorAll('#cardsList .card textarea')].map(t => t.value).sort());
+  ok(vistos.includes('Hotel perto da praia.') && vistos.includes('Passagens compradas para março.'), 'no destino, abrir o mundo Viagem mostra os cards');
+}
+
+async function wifiCaindo({ A, B, ok }) {
+  await semearBase(A);
+  ok(await conectar(A, B), 'encontro');
+  // Derruba o Wi-Fi assim que a primeira foto chegar no destino.
+  await B.ver(() => {
+    window.addEventListener('vox-esp', e => {
+      const d = e.detail;
+      if (d.tipo === 'progresso' && d.etapa === 'fotos' && d.fotosProntas === 1 && !window.__caiu) { window.__caiu = 1; VoxEsp.conexao().pc.close(); }
+    });
+  });
+  const r1 = await clonar(A, B);
+  const fA = (await eventos(A)).find(e => e.tipo === 'falhou'), fB = (await eventos(B)).find(e => e.tipo === 'falhou');
+  ok(!r1.rA.ok && fA && fA.motivo === 'rede' && fA.podeRetomar, 'na Base: falhou/rede com retomada');
+  ok(fB && fB.motivo === 'rede' && fB.podeRetomar, 'no destino: falhou/rede com retomada');
+  const meio = await B.ver(() => ({ andando: JSON.parse(VOX_LS.get('vox_esp_andando') || 'null'), mundos: _mundosLista().length }));
+  ok(meio.andando && meio.andando.fotosNovas.length === 1 && meio.mundos === 1, 'o destino guardou a foto que chegou e ainda não mexeu nos mundos');
+  // Encontra de novo e clona: continua de onde parou.
+  await A.ver(() => { window.__esp = []; }); await B.ver(() => { window.__esp = []; });
+  ok(await conectar(A, B), 'encontro de novo');
+  const r2 = await clonar(A, B);
+  ok(r2.rA.ok && r2.resB && r2.resB.ok, 'o clone retomado termina');
+  const fotosEv = (await eventos(A)).filter(e => e.tipo === 'progresso' && e.etapa === 'fotos').pop();
+  ok(fotosEv && fotosEv.fotosTotal === 2, 'na retomada só vieram as 2 fotos que faltavam (' + (fotosEv && fotosEv.fotosTotal) + ')');
+  const a = await retrato(A), b = await retrato(B);
+  ok(JSON.stringify(a.m1.cards) === JSON.stringify(b.m1.cards), 'nenhum card repetido nem faltando');
+  const fa = await fotosDe(A), fb = await fotosDe(B);
+  ok(fa.every(k => fb.includes(k)), 'as 3 fotos estão lá');
+}
+
+async function mundoComSenha({ A, B, ok }) {
+  await semearBase(A);
+  ok(await conectar(A, B), 'encontro');
+  const r = await clonar(A, B);
+  ok(r.rA.ok, 'clone ok');
+  const textos = await abrirTrancado(B);
+  ok(textos && textos[0] === 'Segredo guardado.', 'no destino, a mesma senha abre o mundo trancado: ' + JSON.stringify(textos));
+  const nome = await B.ver(() => (_mundosLista().find(m => m.id === 'mEspT') || {}).nome);
+  ok(nome === 'Diário secreto', 'com o mesmo nome');
+}
+
+async function destinoComCards({ A, B, ok }) {
+  await semearBase(A);
+  await B.semear({ pastas: [{ id: 'fB1', nome: 'Coisas do B' }, { id: 'fEsp1', nome: 'Pasta do B com id igual' }], cards: [{ texto: 'Nota do B na pasta.', pasta: 'fB1' }, { texto: 'Nota solta do B.' }, { texto: 'Na pasta de id igual.', pasta: 'fEsp1' }] });
+  const antesB = await retrato(B);
+  ok(await conectar(A, B), 'encontro');
+  const r = await clonar(A, B);
+  ok(r.rA.ok, 'clone ok');
+  const b = (await retrato(B)).m1, a = await retrato(A);
+  const ab = b.pastas.find(p => p[1] === 'Antes da Base');
+  ok(!!ab && ab[2] === null, 'nasceu a pasta "Antes da Base" na raiz');
+  const coisas = b.pastas.find(p => p[1] === 'Coisas do B'), igual = b.pastas.find(p => p[1] === 'Pasta do B com id igual');
+  ok(coisas && coisas[2] === ab[0] && igual && igual[2] === ab[0] && igual[0] !== 'fEsp1', 'as pastas do B foram para dentro dela (a de id igual ganhou outro id)');
+  const doB = antesB.m1.cards.map(c => c[0]);
+  ok(doB.every(t => b.cards.some(c => c[0] === t)), 'nenhuma nota do B se perdeu');
+  ok(b.cards.find(c => c[0] === 'Nota solta do B.')[2] === ab[0] && b.cards.find(c => c[0] === 'Na pasta de id igual.')[2] === igual[0], 'a nota solta foi para "Antes da Base" e a da pasta de id igual seguiu a pasta');
+  ok(a.m1.cards.every(c => b.cards.some(x => x[0] === c[0] && x[1] === c[1])), 'e as notas da Base chegaram com o mesmo eid');
+  ok(new Set(b.cards.map(c => c[1])).size === b.cards.length, 'nenhum eid repetido no destino');
+  // Clonar de novo não duplica: o que é igual ao da Base não vai de novo para "Antes da Base".
+  await A.ver(() => { window.__esp = []; }); await B.ver(() => { window.__esp = []; });
+  ok(await conectar(A, B), 'encontro de novo');
+  const r2 = await clonar(A, B);
+  const b2 = (await retrato(B)).m1;
+  ok(r2.rA.ok && a.m1.cards.every(c => b2.cards.filter(x => x[1] === c[1]).length === 1) && b2.cards.length === b.cards.length, `clonar de novo não repete nenhuma nota (${b2.cards.length} = ${b.cards.length})`);
+  ok(b2.pastas.filter(p => p[1] === 'Antes da Base').length === 1 && b2.pastas.length === b.pastas.length, `nem pasta: "Antes da Base" continua uma só (${b2.pastas.length} = ${b.pastas.length})`);
+}
+
+async function desfazer({ A, B, ok }) {
+  await semearBase(A);
+  await B.semear({ pastas: [{ id: 'fB1', nome: 'Coisas do B' }], cards: [{ texto: 'Nota do B.', pasta: 'fB1', fotos: 1 }] });
+  const antes = await retrato(B), fotosAntes = await fotosDe(B);
+  ok(await conectar(A, B), 'encontro');
+  const r = await clonar(A, B);
+  ok(r.rA.ok, 'clone ok');
+  ok(Object.keys(await retrato(B)).length === 3, 'o destino ficou com os 3 mundos');
+  const naoPodeNaBase = await A.ver(id => VoxEsp.desfazer(id), r.rA.reciboId);
+  ok(!naoPodeNaBase.ok && naoPodeNaBase.motivo === 'base', 'na Base, o Desfazer não mexe em nada (' + naoPodeNaBase.motivo + ')');
+  const recarga = B.page.waitForEvent('load', { timeout: 60000 }).catch(() => null);
+  const d = await B.ver(id => VoxEsp.desfazer(id), r.resB.reciboId);
+  ok(d.ok, 'Desfazer no destino responde ok');
+  await recarga;
+  await B.page.waitForFunction(() => typeof addCard === 'function' && Array.isArray(_historyCache), null, { timeout: 30000 });
+  await B.page.waitForTimeout(1200);
+  const depois = await retrato(B), fotosDepois = await fotosDe(B);
+  ok(JSON.stringify(depois) === JSON.stringify(antes), 'o destino voltou exatamente como estava (mundos, cards, pastas)');
+  ok(JSON.stringify(fotosDepois) === JSON.stringify(fotosAntes), 'e as fotos que o clone trouxe foram embora (' + fotosDepois.length + ')');
+  const rec = await B.ver(() => VoxEsp.recibos()[0]);
+  ok(rec && rec.desfeito, 'o recibo fica marcado como desfeito');
+}
+
+async function naoCabe({ A, B, ok }) {
+  await semearBase(A);
+  const antes = await retrato(B);
+  ok(await conectar(A, B), 'encontro');
+  const r = await clonar(A, B, { outro: { cotaGB: 0.0001, usadoGB: 0.00009 } });
+  ok(r.plano.cabe === 'nao', 'planejar diz "não cabe"');
+  ok(!r.rA.ok && r.rA.motivo === 'espaco', 'clonar responde falhou/espaco');
+  const f = (await eventos(A)).find(e => e.tipo === 'falhou');
+  ok(f && f.motivo === 'espaco' && !f.podeRetomar, 'evento falhou/espaco sem retomada');
+  ok(JSON.stringify(await retrato(B)) === JSON.stringify(antes), 'o destino ficou intacto');
+}
+
+async function passarDoLimite({ A, B, ok }) {
+  await semearBase(A);
+  await B.ver(() => VOX_LS.set('vox_esp_familia', JSON.stringify([{ id: 'aoutro', nome: 'Tablet antigo', tipo: 'tablet', papel: 'base', jeito: 'tudo', vistoEm: 1, mudouEm: 1 }])));
+  const lim = await B.ver(() => VoxEsp.limite());
+  ok(lim.usados === 2 && lim.maximo === 2, 'o destino já está com 2 de 2');
+  const antes = await retrato(B);
+  ok(await conectar(A, B), 'encontro');
+  const r = await clonar(A, B);
+  ok(!r.rA.ok && r.rA.motivo === 'limite', 'na Base: falhou/limite (' + r.rA.motivo + ')');
+  ok(r.resB && !r.resB.ok && r.resB.motivo === 'limite', 'no destino: falhou/limite');
+  ok(JSON.stringify(await retrato(B)) === JSON.stringify(antes) && (await A.ver(() => VoxEsp.familia().length)) === 1, 'nada mudou, e ninguém entrou na família');
+}
+
+const TESTES_ESP = [
+  ['espelho: clone completo', cloneCompleto],
+  ['espelho: Wi-Fi caindo no meio', wifiCaindo],
+  ['espelho: mundo com senha', mundoComSenha],
+  ['espelho: destino já com cards', destinoComCards],
+  ['espelho: Desfazer', desfazer],
+  ['espelho: plano que não cabe', naoCabe],
+  ['espelho: passar do limite', passarDoLimite],
+];
+
+// WebKit (Playwright no Windows) não tem WebRTC: o canal não roda nele. Este
+// teste passa pelo motor sem o canal, para o WebKit conferir o que é dele:
+// IndexedDB, fotos, cofre, ponto de restauração e o "Antes da Base".
+async function motorSemCanal({ A, B, ok }) {
+  await semearBase(A);
+  const med = await A.ver(() => VoxEsp.medirAqui());
+  ok(med.aproximado && med.mundos === 3 && med.cards === 6 && med.fotos === 3 && med.trancados === 1, `medirAqui: ${med.mundos} mundos, ${med.cards} cards, ${med.fotos} fotos, ${med.trancados} trancado`);
+  const pl = await A.ver(m => [VoxEsp.planejar(m, { ...m, cotaGB: 100, usadoGB: 0, aparelho: { id: 'aX', tipo: 'celular' } }), VoxEsp.planejar(m, { ...m, cotaGB: 100, usadoGB: 0, aparelho: { id: 'aX', tipo: 'celular' } }, 'aqui')], med);
+  ok(pl[0].baseId === 'aX' && pl[1].baseId === 'aqui', 'planejar sugere o de mais memória e aceita a escolha');
+  const pac = await A.ver(async () => {
+    const ms = []; for (const m of _mundosLista()) ms.push(await _espMotor._espMundoPacote(m));
+    const fotos = [];
+    for (const k of await _espMotor._espFotosListar()) {
+      const f = await _espMotor._espFotoLer(k), u = new Uint8Array(f.buf); let s = '';
+      for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192));
+      fotos.push({ k, mime: f.mime, w: f.w, h: f.h, d: btoa(s) });
+    }
+    return { ms, fotos };
+  });
+  await B.semear({ pastas: [{ id: 'fB1', nome: 'Coisas do B' }], cards: [{ texto: 'Nota do B.', pasta: 'fB1', fotos: 1 }] });
+  const antes = await retrato(B), fotosAntes = await fotosDe(B);
+  const pontoId = await B.ver(async p => {
+    const id = await _espMotor._espPontoCriar();
+    for (const f of p.fotos) await _imgSalvarIndexedDB(f.k, Uint8Array.from(atob(f.d), c => c.charCodeAt(0)).buffer, f.mime, f.w, f.h);
+    window._espTravado = true;
+    await _espMotor._espAplicar(p.ms);
+    return id;
+  }, pac);
+  await B.page.reload(); await B.page.waitForFunction(() => typeof addCard === 'function' && Array.isArray(_historyCache), null, { timeout: 30000 }); await B.page.waitForTimeout(1500);
+  const dep = await retrato(B), a = await retrato(A);
+  ok(Object.keys(dep).length === 3 && JSON.stringify(dep.mEsp2.cards) === JSON.stringify(a.mEsp2.cards), 'os 3 mundos chegaram, com os mesmos cards');
+  ok(dep.m1.pastas.some(p => p[1] === 'Antes da Base') && dep.m1.cards.some(c => c[0] === 'Nota do B.'), 'a nota do B foi para "Antes da Base"');
+  const tx = await abrirTrancado(B);
+  ok(tx && tx[0] === 'Segredo guardado.', 'a mesma senha abre o mundo trancado');
+  const ks = pac.fotos.map(f => f.k);
+  ok(await bytesFotos(B, ks) === await bytesFotos(A, ks), 'as fotos guardadas no WebKit têm os mesmos bytes');
+  await B.ver(async o => { window._espTravado = true; await _espMotor._espPontoRestaurar(o.id); for (const k of o.ks) await imgApagar(k); }, { id: pontoId, ks });
+  await B.page.reload(); await B.page.waitForFunction(() => typeof addCard === 'function' && Array.isArray(_historyCache), null, { timeout: 30000 }); await B.page.waitForTimeout(1500);
+  ok(JSON.stringify(await retrato(B)) === JSON.stringify(antes) && JSON.stringify(await fotosDe(B)) === JSON.stringify(fotosAntes), 'o ponto de restauração devolve o destino exatamente como estava');
+}
+
+const TESTES = MOTOR === 'webkit' ? [
+  ['regressão pacote de mundo com fotos', regressaoPacoteMundo],
+  ['M1: id próprio de card', idCard],
+  ['webkit: motor do Espelho sem o canal', motorSemCanal],
+] : [
   ['wifi: canal vox entre dois aparelhos', canalWifi],
   ['wifi: regressão Transferir pasta', regressaoPastaWifi],
   ['regressão pacote de mundo com fotos', regressaoPacoteMundo],
   ['M1: id próprio de card', idCard],
-  ...PENDENTES_ESP,
+  ...TESTES_ESP,
 ];
 
 (async () => {
@@ -384,7 +673,7 @@ const TESTES = [
   // mDNS esconde o IP local nos candidatos; entre dois contextos da mesma
   // máquina isso às vezes não resolve. Desligado só aqui no banco.
   const browser = MOTOR === 'webkit' ? await webkit.launch() : await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
-  console.log('motor: ' + MOTOR);
+  console.log('motor: ' + MOTOR + (MOTOR === 'webkit' ? ' (sem WebRTC no Windows: os testes do canal só rodam no Chromium)' : ''));
   const t0 = Date.now();
   for (const [nome, fn] of TESTES) {
     if (FILTRO && !nome.includes(FILTRO)) continue;

@@ -13277,7 +13277,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.12.16';
+const VOX_VERSION='2026.12.12.17';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -66215,6 +66215,786 @@ html:not(.esp-on) .esp-so{display:none!important}
   window._espLigado=_espLigado;
   window._espLigar=_espLigar;
   window._espEmitir=_espEmitir;
+})();
+</script>
+<script>
+/* ── ESPELHO · Frente Motor (M2 a M10, Equipe Desktop, 12/12/2026) ──────────
+   Plano: vox-docs-privados/PLANO_DIRETOR/espelho/plano.md ("O contrato").
+   Pendura as funções de verdade em window._espReal (T0). O que está aqui:
+   - M2  família de aparelhos: quem sou eu, a lista, renomear, tornar Base, limite.
+   - M2b encontro: VoxEsp.esperarOutro() abre um código na ponte (/v1/sinal);
+         VoxEsp.chamarOutro(codigo) conecta. Canal WebRTC "vox". Mensagens
+         {esp:1,t:...}; as grandes vão em partes ('parte').
+   - M3  medirAqui (navigator.storage.estimate, sempre aproximado).
+   - M4  planejar (Base sugerida pela memória; a pessoa escolhe outra).
+   - M5  ponto de restauração do destino antes do clone (os 3 últimos).
+   - M6  todos os mundos vão inteiros pelo canal, cru: mundo trancado vai
+         cifrado e abre do outro lado com a mesma senha (o cofre não depende
+         do nome do mundo).
+   - M7  "Antes da Base": o que já havia no destino vai para essa pasta.
+   - M8  fotos em fatias de 64 KB, cada uma com 'recebi'; Wi-Fi caiu, quem
+         encontrar de novo e clonar continua de onde parou (foto que já
+         chegou não vem de novo).
+   - M9  tela acesa (Wake Lock) durante o clone.
+   - M10 recibos e desfazer (devolve o destino como estava).
+   O clone sempre copia da Base para o destino. Os dois aparelhos chamam
+   VoxEsp.clonar(conexao, plano); quem recebe o pedido primeiro ganha o
+   evento {tipo:'plano'} para mostrar e confirmar. No fim o destino
+   recarrega a página: o app inteiro nasce do carregamento. */
+(function(){
+  if(!window._espReal||typeof VOX_LS==='undefined')return;
+  var R=window._espReal, emitir=window._espEmitir, LS=VOX_LS;
+  var GB=1073741824, FATIA=65536;
+  function lsJ(k,d){try{var v=JSON.parse(LS.get(k)||'null');return v==null?d:v}catch(e){return d}}
+  function lsS(k,v){try{LS.set(k,JSON.stringify(v))}catch(e){}}
+  function r4(n){return Math.round((+n||0)*10000)/10000}
+  function sorte(){return Math.random().toString(36).slice(2,8)}
+  function dorme(ms){return new Promise(function(r){setTimeout(r,ms)})}
+  function erro(m){var e=new Error(m);e.motivo=m;return e}
+  function copia(o){return JSON.parse(JSON.stringify(o))}
+
+  /* ── M2 · família de aparelhos ── */
+  var ESP_LIMITES={gratis:2,pago:5};  /* decidir no fim (plano): vem daqui */
+  function _espPlano(){try{return (typeof voxPro==='function'&&voxPro())?'pago':'gratis'}catch(e){return 'gratis'}}
+  function _espTipoAqui(){
+    var ua=navigator.userAgent||'';
+    var ipad=/iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+    if(ipad||(/Android/.test(ua)&&!/Mobile/.test(ua)))return 'tablet';
+    if(/iPhone|iPod|Android|Mobile/.test(ua))return 'celular';
+    return 'computador';
+  }
+  function _espNavegador(){
+    var ua=navigator.userAgent||'';
+    if(/Edg\//.test(ua))return 'Edge';
+    if(/OPR\//.test(ua))return 'Opera';
+    if(/Firefox|FxiOS/.test(ua))return 'Firefox';
+    if(/Chrome|CriOS|Chromium/.test(ua))return 'Chrome';
+    if(/Safari/.test(ua))return 'Safari';
+    return t('Navegador');
+  }
+  function _espNomePadrao(tipo){
+    var ua=navigator.userAgent||'';
+    if(/iPhone/.test(ua))return 'iPhone';
+    if(/iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1))return 'iPad';
+    if(/Android/.test(ua))return tipo==='tablet'?t('Tablet Android'):t('Celular Android');
+    if(/Macintosh|Mac OS/.test(ua))return 'Mac';
+    if(/Windows/.test(ua))return t('Computador Windows');
+    if(/Linux/.test(ua))return t('Computador Linux');
+    return tipo==='celular'?t('Celular'):tipo==='tablet'?t('Tablet'):t('Computador');
+  }
+  function _espEu(){
+    var e=lsJ('vox_esp_eu',null);
+    if(!e||!e.id){
+      var tipo=_espTipoAqui();
+      e={id:'a'+_espNovoIdCard().slice(1),nome:_espNomePadrao(tipo),tipo:tipo};
+      lsS('vox_esp_eu',e);
+    }
+    return e;
+  }
+  function _jeitoPadrao(tipo){return tipo==='computador'?'tudo':'mini'}
+  function _espFamiliaLer(){
+    var eu=_espEu(), l=lsJ('vox_esp_familia',[]);
+    if(!Array.isArray(l))l=[];
+    l=l.filter(function(x){return x&&x.id});
+    var me=null;for(var i=0;i<l.length;i++)if(l[i].id===eu.id)me=l[i];
+    if(!me){
+      me={id:eu.id,nome:eu.nome,tipo:eu.tipo,papel:l.some(function(x){return x.papel==='base'})?'membro':'base',jeito:'tudo',vistoEm:Date.now(),mudouEm:0};
+      l.unshift(me);
+    }
+    me.nome=eu.nome;me.tipo=eu.tipo;me.vistoEm=Date.now();
+    return l;
+  }
+  function _espFamiliaGravar(l){lsS('vox_esp_familia',l)}
+  function _espContrato(x){return {id:x.id,nome:x.nome,tipo:x.tipo,papel:x.papel,jeito:x.jeito,vistoEm:x.vistoEm}}
+  R.familia=function(){return _espFamiliaLer().map(_espContrato)};
+  R.renomear=function(id,nome){
+    nome=String(nome||'').trim().slice(0,60);if(!nome)return false;
+    var l=_espFamiliaLer(),a=null;for(var i=0;i<l.length;i++)if(l[i].id===id)a=l[i];
+    if(!a)return false;
+    a.nome=nome;a.mudouEm=Date.now();_espFamiliaGravar(l);
+    if(id===_espEu().id){var e=_espEu();e.nome=nome;lsS('vox_esp_eu',e)}
+    return true;
+  };
+  R.tornarBase=function(id){
+    var l=_espFamiliaLer();if(!l.some(function(x){return x.id===id}))return false;
+    var ag=Date.now();
+    l.forEach(function(x){var p=x.id===id?'base':'membro';if(x.papel!==p){x.papel=p;x.mudouEm=ag}if(x.id===id&&x.jeito!=='tudo'){x.jeito='tudo';x.mudouEm=ag}});
+    _espFamiliaGravar(l);return true;
+  };
+  R.limite=function(){var p=_espPlano();return {usados:_espFamiliaLer().length,maximo:ESP_LIMITES[p]||2,plano:p}};
+  /* O que o outro aparelho sabe da família. Só atualiza quem já é da família
+     aqui (entrar na família é no clone, que respeita o limite); de cada um,
+     vale a mudança mais nova. */
+  function _espFamiliaMisturar(deLa){
+    if(!Array.isArray(deLa))return;
+    var l=_espFamiliaLer(),eu=_espEu(),mexeu=false;
+    deLa.forEach(function(o){
+      if(!o||!o.id)return;
+      var a=null;for(var i=0;i<l.length;i++)if(l[i].id===o.id)a=l[i];
+      if(!a||!((o.mudouEm||0)>(a.mudouEm||0)))return;
+      a.nome=String(o.nome||a.nome).slice(0,60);a.papel=o.papel==='base'?'base':'membro';
+      a.jeito=['tudo','mini','texto'].indexOf(o.jeito)>=0?o.jeito:a.jeito;a.mudouEm=o.mudouEm;mexeu=true;
+      if(a.id===eu.id&&a.nome!==eu.nome){eu.nome=a.nome;lsS('vox_esp_eu',eu)}
+    });
+    if(mexeu){
+      /* uma Base só: a mudança mais nova manda */
+      var bases=l.filter(function(x){return x.papel==='base'});
+      if(bases.length>1){bases.sort(function(a,b){return (b.mudouEm||0)-(a.mudouEm||0)});bases.slice(1).forEach(function(x){x.papel='membro'})}
+      _espFamiliaGravar(l);
+    }
+  }
+  /* Depois do clone: o outro entra na família e a Base fica sendo quem copiou. */
+  function _espFamiliaConhecer(outro,baseId){
+    var l=_espFamiliaLer(),a=null;for(var i=0;i<l.length;i++)if(l[i].id===outro.id)a=l[i];
+    if(!a){a={id:outro.id,nome:String(outro.nome||'').slice(0,60)||t('Aparelho'),tipo:outro.tipo||'computador',papel:'membro',jeito:_jeitoPadrao(outro.tipo),vistoEm:Date.now(),mudouEm:0};l.push(a)}
+    a.vistoEm=Date.now();
+    _espFamiliaGravar(l);
+    R.tornarBase(baseId);
+  }
+
+  /* ── M2b · o encontro e o canal ── */
+  var CX=null;
+  function _espCxNova(papel){
+    var cx={papel:papel,vivo:true,aberta:false,pc:null,dc:null,outro:null,esperando:[],caixa:[],partes:{},teto:60000};
+    cx.enviar=function(o){
+      if(!cx.dc||cx.dc.readyState!=='open')throw erro('rede');
+      o.esp=1;cx.dc.send(JSON.stringify(o));
+    };
+    /* Mensagem grande vai em partes (cada navegador tem um teto por mensagem). */
+    cx.enviarGrande=async function(o){
+      o.esp=1;var s=JSON.stringify(o);
+      if(s.length<=cx.teto){await _espVazao(cx);cx.dc.send(s);return}
+      var id=sorte()+sorte(),n=Math.ceil(s.length/cx.teto);
+      for(var i=0;i<n;i++){
+        await _espVazao(cx);
+        cx.dc.send(JSON.stringify({esp:1,t:'parte',id:id,i:i,n:n,d:s.slice(i*cx.teto,(i+1)*cx.teto)}));
+      }
+    };
+    /* Espera uma mensagem de um tipo. O que chegou antes de alguém esperar
+       fica na caixa. 'cancelar' e 'recusa' do outro lado derrubam a espera. */
+    cx.esperar=function(tipos,ms,filtro){
+      tipos=[].concat(tipos);
+      return new Promise(function(res,rej){
+        for(var i=0;i<cx.caixa.length;i++){
+          var m=cx.caixa[i];
+          if(tipos.indexOf(m.t)>=0&&(!filtro||filtro(m))){cx.caixa.splice(i,1);return res(m)}
+        }
+        if(!cx.vivo)return rej(erro('rede'));
+        var w={tipos:tipos,filtro:filtro,res:res,rej:rej};
+        w.tm=setTimeout(function(){cx.esperando=cx.esperando.filter(function(x){return x!==w});rej(erro('rede'))},ms||60000);
+        cx.esperando.push(w);
+      });
+    };
+    cx.derrubar=function(motivo){
+      var ws=cx.esperando;cx.esperando=[];
+      ws.forEach(function(w){clearTimeout(w.tm);w.rej(erro(motivo))});
+    };
+    cx.fechar=function(){
+      if(!cx.vivo)return;cx.vivo=false;cx.aberta=false;
+      cx.derrubar('rede');
+      try{cx.dc&&cx.dc.close()}catch(e){}try{cx.pc&&cx.pc.close()}catch(e){}
+      if(cx.sala&&cx.chave)_txwPonte('fechar',{sala:cx.sala,chave:cx.chave}).catch(function(){});
+      if(CX===cx)CX=null;
+    };
+    return cx;
+  }
+  async function _espVazao(cx){
+    while(cx.dc&&cx.dc.bufferedAmount>1048576){
+      if(!cx.vivo||cx.dc.readyState!=='open')throw erro('rede');
+      await dorme(20);
+    }
+    if(!cx.vivo||!cx.dc||cx.dc.readyState!=='open')throw erro('rede');
+  }
+  function _espEntregar(cx,m){
+    if(m.t==='cancelar'){if(ANDANDO&&ANDANDO.cx===cx)ANDANDO.cancelado=true;cx.derrubar('cancelado');return}
+    if(m.t==='recusa'){
+      var mo=['limite','espaco'].indexOf(m.motivo)>=0?m.motivo:'cancelado';
+      if(cx.esperando.length)cx.derrubar(mo);else cx.recusa=mo;   /* guarda para quem for clonar depois */
+      return;
+    }
+    for(var i=0;i<cx.esperando.length;i++){
+      var w=cx.esperando[i];
+      if(w.tipos.indexOf(m.t)>=0&&(!w.filtro||w.filtro(m))){cx.esperando.splice(i,1);clearTimeout(w.tm);w.res(m);return}
+    }
+    if(m.t==='ola'||m.t==='medida'){_espSocial(cx,m);return}
+    if(m.t==='clonar'&&!ANDANDO){
+      emitir({tipo:'plano',plano:_espPlanoDaqui(m.plano),outro:cx.outro?{id:cx.outro.id,nome:cx.outro.nome}:null});
+    }
+    cx.caixa.push(m);if(cx.caixa.length>2000)cx.caixa.shift();
+  }
+  function _espLigarCanal(cx,dc){
+    cx.dc=dc;
+    try{var mx=cx.pc.sctp&&cx.pc.sctp.maxMessageSize;if(mx&&isFinite(mx))cx.teto=Math.max(8000,Math.min(60000,mx-2048))}catch(e){}
+    dc.onmessage=function(ev){
+      var m;try{m=JSON.parse(ev.data)}catch(e){return}
+      if(!m||m.esp!==1||typeof m.t!=='string')return;
+      if(m.t==='parte'){
+        if(!(m.n>0&&m.i>=0&&m.i<m.n)||typeof m.d!=='string')return;
+        var p=cx.partes[m.id]||(cx.partes[m.id]={n:m.n,v:[],tem:0});
+        if(p.v[m.i]===undefined){p.v[m.i]=m.d;p.tem++}
+        if(p.tem<p.n)return;
+        delete cx.partes[m.id];
+        try{m=JSON.parse(p.v.join(''))}catch(e){return}
+        if(!m||m.esp!==1)return;
+      }
+      _espEntregar(cx,m);
+    };
+    dc.onclose=function(){if(cx.vivo){cx.fechar();emitir({tipo:'desconectado'})}};
+    cx.pc.addEventListener('connectionstatechange',function(){
+      if(['failed','closed','disconnected'].indexOf(cx.pc.connectionState)>=0&&cx.vivo){
+        /* 'disconnected' pode voltar sozinho: dá 4 s antes de desistir */
+        if(cx.pc.connectionState==='disconnected'){setTimeout(function(){if(cx.vivo&&cx.pc.connectionState!=='connected'){cx.fechar();emitir({tipo:'desconectado'})}},4000);return}
+        cx.fechar();emitir({tipo:'desconectado'});
+      }
+    });
+  }
+  /* Canal aberto: os dois se apresentam e já trocam a medida. */
+  async function _espAberto(cx){
+    cx.aberta=true;CX=cx;
+    var eu=_espEu();
+    cx.enviar({t:'ola',aparelho:{id:eu.id,nome:eu.nome,tipo:eu.tipo},familia:_espFamiliaLer()});
+    if(!cx.outro){var ola=await cx.esperar('ola',15000);if(!cx.outro)_espSocial(cx,ola)}
+    cx.medidaAqui=await R.medirAqui();
+    cx.enviar({t:'medida',medida:cx.medidaAqui});
+    if(cx.medidaOutro)emitir({tipo:'medida',aqui:cx.medidaAqui,outro:cx.medidaOutro});
+    return cx;
+  }
+  function _espSocial(cx,m){
+    if(m.t==='ola'){
+      var a=m.aparelho||{};
+      cx.outro={id:String(a.id||''),nome:String(a.nome||'').slice(0,60),tipo:['celular','tablet','computador'].indexOf(a.tipo)>=0?a.tipo:'computador'};
+      _espFamiliaMisturar(m.familia);
+      var l=_espFamiliaLer();l.forEach(function(x){if(x.id===cx.outro.id)x.vistoEm=Date.now()});_espFamiliaGravar(l);
+      emitir({tipo:'conectado',outro:{id:cx.outro.id,nome:cx.outro.nome,tipo:cx.outro.tipo}});
+    }else if(m.t==='medida'){
+      cx.medidaOutro=m.medida;
+      if(cx.medidaAqui)emitir({tipo:'medida',aqui:cx.medidaAqui,outro:cx.medidaOutro});
+    }
+  }
+  /* Este aparelho mostra um código e espera o outro chamar. */
+  function esperarOutro(){
+    if(CX)CX.fechar();
+    var cx=CX=_espCxNova('espera');
+    return _txwPonte('abrir').catch(function(){return null}).then(function(r){
+      if(!r||!r.ok){cx.fechar();throw erro('ponte')}
+      cx.sala=r.sala;cx.chave=r.chave;cx.vence=Date.now()+(r.vida||600000)-15000;
+      (async function(){
+        try{
+          var oferta=null;
+          while(cx.vivo&&!oferta){
+            if(Date.now()>cx.vence)throw erro('venceu');
+            var l=await _txwPonte('ler',{sala:cx.sala,chave:cx.chave}).catch(function(){return null});
+            if(!cx.vivo)return;
+            if(l&&l.ok&&l.oferta){oferta=l.oferta;break}
+            if(l&&!l.ok&&l.motivo==='sala')throw erro('venceu');
+            await dorme(1200);
+          }
+          var pc=cx.pc=new RTCPeerConnection({iceServers:TXW_ICE});
+          var aberto=new Promise(function(res){pc.ondatachannel=function(e){
+            _espLigarCanal(cx,e.channel);
+            if(e.channel.readyState==='open')res();else e.channel.onopen=function(){res()};
+          }});
+          await pc.setRemoteDescription({type:'offer',sdp:oferta});
+          await pc.setLocalDescription(await pc.createAnswer());
+          await _txwJuntarIce(pc);
+          var r2=await _txwPonte('resposta',{sala:cx.sala,chave:cx.chave,sdp:pc.localDescription.sdp});
+          if(!r2||!r2.ok)throw erro('rede');
+          cx.sala=null;/* a sala já cumpriu o papel */
+          await Promise.race([aberto,dorme(TXW_ABRIR_MS+20000).then(function(){throw erro('rede')})]);
+          await _espAberto(cx);
+        }catch(e){
+          if(cx.vivo){cx.fechar();emitir({tipo:'falhou',motivo:e&&e.motivo==='venceu'?'venceu':'rede',podeRetomar:true,noEncontro:true})}
+        }
+      })();
+      return {codigo:r.sala,vence:cx.vence};
+    });
+  }
+  /* Este aparelho digitou (ou leu) o código do outro. */
+  async function chamarOutro(codigo){
+    var sala=_txwCodigoLimpo(codigo);
+    if(CX)CX.fechar();
+    var cx=CX=_espCxNova('chama');
+    try{
+      var pc=cx.pc=new RTCPeerConnection({iceServers:TXW_ICE});
+      var dc=pc.createDataChannel('vox',{ordered:true});
+      _espLigarCanal(cx,dc);
+      await pc.setLocalDescription(await pc.createOffer());
+      await _txwJuntarIce(pc);
+      var r=await _txwPonte('oferta',{sala:sala,sdp:pc.localDescription.sdp}).catch(function(){return null});
+      if(!r||!r.ok)throw erro(r&&r.motivo?String(r.motivo):'codigo');
+      var resp=null,lim=Date.now()+TXW_ESPERA_MS+15000;
+      while(cx.vivo&&Date.now()<lim){
+        await dorme(900);
+        var l=await _txwPonte('ler',{sala:sala,chave:r.chave}).catch(function(){return null});
+        if(l&&l.ok&&l.resposta){resp=l.resposta;break}
+        if(l&&!l.ok&&l.motivo==='sala')break;
+      }
+      if(!resp)throw erro('rede');
+      await pc.setRemoteDescription({type:'answer',sdp:resp});
+      var abre=Date.now()+TXW_ABRIR_MS;
+      while(cx.vivo&&dc.readyState!=='open'&&Date.now()<abre&&pc.connectionState!=='failed')await dorme(120);
+      if(dc.readyState!=='open')throw erro('rede');
+      return await _espAberto(cx);
+    }catch(e){
+      cx.fechar();throw e&&e.motivo?e:erro('rede');
+    }
+  }
+
+  /* ── M3 · medirAqui ── */
+  function _espChave(id,k){return id===VOX_MUNDO_RAIZ?k:k+'__'+id}
+  function _espKv(){return _openIDB()}
+  function _espIdbChaves(store){
+    return _espKv().then(function(db){return new Promise(function(res){
+      try{var rq=db.transaction(store,'readonly').objectStore(store).getAllKeys();rq.onsuccess=function(){res((rq.result||[]).map(String))};rq.onerror=function(){res([])}}catch(e){res([])}
+    })}).catch(function(){return []});
+  }
+  function _espIdbApagar(k){
+    return _espKv().then(function(db){return new Promise(function(res){
+      try{var tx=db.transaction(IDB_STORE,'readwrite');tx.objectStore(IDB_STORE).delete(k);tx.oncomplete=function(){res()};tx.onerror=function(){res()}}catch(e){res()}
+    })});
+  }
+  /* Todas as fotos guardadas neste aparelho (as do cofre também, cifradas). */
+  async function _espFotosListar(){
+    var ks=new Set(await _espIdbChaves(IDB_IMG_STORE));
+    if(_temOpfs()){
+      try{
+        var raiz=await navigator.storage.getDirectory();
+        for await (var par of raiz.entries()){if(par[1].kind==='file'&&/^opfs_/.test(par[0]))ks.add(par[0])}
+      }catch(e){}
+    }
+    return Array.from(ks);
+  }
+  /* A foto crua (do jeito que está guardada: cifrada, se for de mundo trancado). */
+  async function _espFotoLer(k){
+    if(/^opfs_/.test(k)&&_temOpfs()){
+      try{
+        var f=await _opfsLer(k);
+        var m=await _idbGetBruto('opfsmeta_'+k).catch(function(){return null});
+        return {buf:await f.arrayBuffer(),mime:(m&&m.mime)||f.type||'',w:(m&&m.w)||0,h:(m&&m.h)||0};
+      }catch(e){}
+    }
+    var db=await _espKv();
+    var rec=await new Promise(function(res){try{var rq=db.transaction(IDB_IMG_STORE,'readonly').objectStore(IDB_IMG_STORE).get(k);rq.onsuccess=function(){res(rq.result)};rq.onerror=function(){res(null)}}catch(e){res(null)}});
+    if(!rec||!rec.buf)return null;
+    return {buf:rec.buf,mime:rec.mime||'',w:rec.w||0,h:rec.h||0};
+  }
+  R.medirAqui=async function(){
+    var est={usage:0,quota:0};
+    try{if(navigator.storage&&navigator.storage.estimate)est=await navigator.storage.estimate()}catch(e){}
+    var mundos=_mundosLista(),cards=0,trancados=0,textos=0;
+    for(var i=0;i<mundos.length;i++){
+      var v=await _idbGetBruto(_espChave(mundos[i].id,'vox_history')).catch(function(){return null});
+      if(Array.isArray(v)){cards+=v.filter(function(it){return it&&!it.del}).length;textos+=JSON.stringify(v).length}
+      else if(v&&v.__cofre){trancados++;textos+=String(v.c||'').length}
+    }
+    var fotos=(await _espFotosListar()).length;
+    var eu=_espEu(),uso=est.usage||0;
+    return {voxGB:r4(uso/GB),cotaGB:r4((est.quota||0)/GB),usadoGB:r4(uso/GB),mundos:mundos.length,cards:cards,fotos:fotos,
+      navegador:_espNavegador(),aproximado:true,
+      trancados:trancados,textosGB:r4(textos/GB),fotosGB:r4(Math.max(0,uso-textos)/GB),aparelho:{id:eu.id,nome:eu.nome,tipo:eu.tipo}};
+  };
+
+  /* ── M4 · planejar ── */
+  /* Plano que veio do outro aparelho, trazido para o ponto de vista daqui. */
+  function _espPlanoDaqui(p){
+    if(!p)return p;var eu=_espEu();p=copia(p);
+    if(p.baseAparelho){p.baseId=p.baseAparelho===eu.id?'aqui':p.baseAparelho;p.destinoId=p.destinoAparelho===eu.id?'aqui':p.destinoAparelho}
+    return p;
+  }
+  R.planejar=function(a,b,baseId){
+    a=a||(CX&&CX.medidaAqui);b=b||(CX&&CX.medidaOutro);
+    if(!a||!b)return null;
+    var euId=(a.aparelho&&a.aparelho.id)||_espEu().id, outroId=(b.aparelho&&b.aparelho.id)||(CX&&CX.outro&&CX.outro.id)||'outro';
+    var sugereAqui=(a.cotaGB||0)>(b.cotaGB||0)||((a.cotaGB||0)===(b.cotaGB||0)&&(a.aparelho&&a.aparelho.tipo)==='computador');
+    var aEhBase=baseId?(baseId==='aqui'||baseId===euId):sugereAqui;
+    var base=aEhBase?a:b,dest=aEhBase?b:a;
+    var livre=Math.max(0,(dest.cotaGB||0)-(dest.usadoGB||0));
+    var textosGB=r4(base.textosGB!=null?base.textosGB:(base.voxGB||0)*0.14);
+    var fotosGB=r4(base.fotosGB!=null?base.fotosGB:(base.voxGB||0)-textosGB);
+    var pontoGB=r4(dest.textosGB||0);
+    var precisa=textosGB+fotosGB+pontoGB;
+    var cabe=precisa<=livre*0.5?'folga':(precisa<=livre*0.9?'apertado':'nao');
+    return {
+      baseId:aEhBase?'aqui':outroId,destinoId:aEhBase?outroId:'aqui',cabe:cabe,
+      linhas:[
+        {texto:t('{m} mundos, {c} cards').replace('{m}',base.mundos||0).replace('{c}',base.cards||0),gb:textosGB,deGB:r4(livre)},
+        {texto:t('{f} fotos').replace('{f}',base.fotos||0),gb:fotosGB,deGB:r4(livre)},
+        {texto:t('Ponto de restauração do destino'),gb:pontoGB,deGB:r4(livre)}
+      ],
+      antesDaBase:{cards:dest.cards||0,mundos:dest.mundos||0},
+      sugeridaId:sugereAqui?'aqui':outroId,
+      baseAparelho:aEhBase?euId:outroId,destinoAparelho:aEhBase?outroId:euId
+    };
+  };
+
+  /* ── M5 · ponto de restauração ── */
+  function _espDeMundo(k){
+    if(!k)return false;
+    if(k==='vox_mundos'||k==='vox_mundo_ativo'||/^vox_cofre__/.test(k))return true;
+    return VOX_MUNDO_KEYS.has(k.split('__')[0]);
+  }
+  function _espLsChaves(){var l=[];try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k!=null)l.push(k)}}catch(e){}return l}
+  async function _espPontoCriar(){
+    var id='p'+Date.now().toString(36)+sorte(),ls={},idb={};
+    _espLsChaves().forEach(function(k){if(_espDeMundo(k)){var v=LS.get(k);if(v!=null)ls[k]=v}});
+    var ks=(await _espIdbChaves(IDB_STORE)).filter(_espDeMundo);
+    for(var i=0;i<ks.length;i++){var v=await _idbGetBruto(ks[i]).catch(function(){return undefined});if(v!==undefined)idb[ks[i]]=v}
+    await _idbSetBruto('vox_esp_ponto_'+id,{id:id,quando:Date.now(),ls:ls,idb:idb});
+    var l=lsJ('vox_esp_pontos',[]);if(!Array.isArray(l))l=[];
+    l.unshift(id);
+    /* guarda os 3 últimos, e nunca apaga o de um clone que ainda está andando */
+    var andando=lsJ('vox_esp_andando',null);
+    var fica=l.slice(0,3);
+    l.slice(3).forEach(function(x){if(andando&&andando.pontoId===x)fica.push(x);else _espIdbApagar('vox_esp_ponto_'+x)});
+    lsS('vox_esp_pontos',fica);
+    return id;
+  }
+  async function _espPontoExiste(id){return !!(id&&await _idbGetBruto('vox_esp_ponto_'+id).catch(function(){return null}))}
+  async function _espPontoRestaurar(id){
+    var p=await _idbGetBruto('vox_esp_ponto_'+id).catch(function(){return null});
+    if(!p)return false;
+    _espLsChaves().forEach(function(k){if(_espDeMundo(k)&&!(k in p.ls))LS.rem(k)});
+    Object.keys(p.ls).forEach(function(k){LS.set(k,p.ls[k])});
+    var ks=(await _espIdbChaves(IDB_STORE)).filter(_espDeMundo);
+    for(var i=0;i<ks.length;i++)if(!(ks[i] in p.idb))await _espIdbApagar(ks[i]);
+    var ki=Object.keys(p.idb);
+    for(var j=0;j<ki.length;j++)await _idbSetBruto(ki[j],p.idb[ki[j]]);
+    return true;
+  }
+
+  /* ── M6 · um mundo inteiro, cru ── */
+  async function _espMundoPacote(m){
+    var id=m.id,ls={},idb={};
+    var ks=Array.from(VOX_MUNDO_KEYS);
+    for(var i=0;i<ks.length;i++){
+      var ck=_espChave(id,ks[i]);
+      var v=LS.get(ck);if(v!=null)ls[ks[i]]=v;
+      var iv=await _idbGetBruto(ck).catch(function(){return undefined});
+      if(iv!==undefined)idb[ks[i]]=iv;
+    }
+    return {id:id,meta:m,cofre:_cofreDe(id),ls:ls,idb:idb};
+  }
+  function _espCardsDe(pac){var h=pac&&pac.idb&&pac.idb.vox_history;return Array.isArray(h)?h.filter(function(it){return it&&!it.del}).length:0}
+  async function _espMundoLimpar(id){
+    var ks=Array.from(VOX_MUNDO_KEYS);
+    for(var i=0;i<ks.length;i++){var ck=_espChave(id,ks[i]);LS.rem(ck);await _espIdbApagar(ck)}
+    LS.rem('vox_cofre__'+id);
+  }
+  async function _espMundoEscrever(id,pac){
+    await _espMundoLimpar(id);
+    Object.keys(pac.ls||{}).forEach(function(k){if(VOX_MUNDO_KEYS.has(k))LS.set(_espChave(id,k),pac.ls[k])});
+    var ki=Object.keys(pac.idb||{});
+    for(var i=0;i<ki.length;i++)if(VOX_MUNDO_KEYS.has(ki[i]))await _idbSetBruto(_espChave(id,ki[i]),pac.idb[ki[i]]);
+    if(pac.cofre)LS.set('vox_cofre__'+id,JSON.stringify(pac.cofre));
+  }
+  /* ── M7 · "Antes da Base" ──
+     Mundo que existe dos dois lados: o do destino não some.
+     - aberto dos dois lados: os cards e pastas do destino vão para a pasta
+       "Antes da Base" dentro do mesmo mundo (card igual ao da Base, mesmo
+       eid, data e texto, não entra duas vezes);
+     - trancado de algum lado (não dá para juntar sem a senha): o mundo do
+       destino muda de endereço e ganha "(antes da Base)" no nome. */
+  async function _espAplicar(mundos){
+    var meus=_mundosLista(),lista=[],usados=new Set();
+    var ativo=_mundoAtivo;
+    for(var i=0;i<mundos.length;i++){
+      var pac=mundos[i];if(!pac||!pac.id)continue;
+      var meu=null;for(var j=0;j<meus.length;j++)if(meus[j].id===pac.id)meu=meus[j];
+      usados.add(pac.id);
+      if(!meu){await _espMundoEscrever(pac.id,pac);lista.push(pac.meta);continue}
+      var meuPac=await _espMundoPacote(meu);
+      var meuHist=meuPac.idb.vox_history;
+      var meuVazio=!meuPac.cofre&&(!meuHist||(Array.isArray(meuHist)&&!meuHist.length))&&!_espPastasDe(meuPac).length;
+      if(meuVazio){await _espMundoEscrever(pac.id,pac);lista.push(pac.meta);continue}
+      if(meuPac.cofre||pac.cofre||!Array.isArray(meuHist)||!Array.isArray(pac.idb.vox_history||[])){
+        var novo='m'+Date.now().toString(36)+sorte();
+        await _espMundoEscrever(novo,meuPac);
+        var nm=Object.assign({},meu,{id:novo,nome:(meu.nome||t('Mundo'))+' ('+t('antes da Base')+')'});
+        await _espMundoEscrever(pac.id,pac);
+        lista.push(pac.meta);lista.push(nm);usados.add(novo);
+        if(ativo===pac.id)ativo=novo;
+        continue;
+      }
+      await _espMundoEscrever(pac.id,_espJuntar(pac,meuPac));
+      lista.push(pac.meta);
+    }
+    meus.forEach(function(m){if(!usados.has(m.id))lista.push(m)});
+    lsS('vox_mundos',lista);
+    if(!lista.some(function(m){return m.id===ativo}))ativo=VOX_MUNDO_RAIZ;
+    try{LS.set('vox_mundo_ativo',ativo)}catch(e){}
+  }
+  function _espPastasDe(pac){try{var f=JSON.parse(pac.ls.vox_folders||'[]');return Array.isArray(f)?f:[]}catch(e){return []}}
+  function _espJuntar(pac,meuPac){
+    var baseHist=pac.idb.vox_history||[],baseF=_espPastasDe(pac),meuHist=meuPac.idb.vox_history||[],meuF=_espPastasDe(meuPac);
+    var doBase={};baseHist.forEach(function(it){if(it&&it.eid)doBase[it.eid]=it});
+    var pastaBase={};baseF.forEach(function(f){pastaBase[f.id]=f});
+    /* pasta igual à da Base (mesmo id e nome, veio de um clone anterior) não
+       é "do destino": não vai de novo para "Antes da Base" */
+    var iguais=new Set(meuF.filter(function(f){return pastaBase[f.id]&&pastaBase[f.id].name===f.name}).map(function(f){return f.id}));
+    /* um "Antes da Base" que já existe na raiz é reaproveitado (não aninha) */
+    var abVelha=null;meuF.forEach(function(f){if(!abVelha&&/^fab/.test(f.id)&&!f.parentId&&!pastaBase[f.id])abVelha=f});
+    var ab=abVelha?Object.assign({},abVelha):{id:'fab'+Date.now().toString(36)+sorte(),name:t('Antes da Base'),parentId:null};
+    var remap={};
+    meuF.forEach(function(f){if(pastaBase[f.id]&&!iguais.has(f.id))remap[f.id]='f'+Date.now().toString(36)+sorte()});
+    var mf=meuF.filter(function(f){return !iguais.has(f.id)&&f.id!==ab.id}).map(function(f){
+      var g=Object.assign({},f);g.id=remap[f.id]||f.id;
+      g.parentId=(!f.parentId||iguais.has(f.parentId)||f.parentId===ab.id)?ab.id:(remap[f.parentId]||f.parentId);
+      return g;
+    });
+    var idsMeus=new Set(mf.map(function(f){return f.id}));idsMeus.add(ab.id);
+    mf.forEach(function(f){if(!idsMeus.has(f.parentId))f.parentId=ab.id});
+    var vistos=new Set(baseHist.map(function(it){return it&&it.eid}));
+    var mh=[];
+    meuHist.forEach(function(it){
+      if(!it)return;
+      var b=it.eid&&doBase[it.eid];
+      if(b&&b.dt===it.dt&&b.text===it.text)return;   /* igual ao da Base: já está lá */
+      var c=Object.assign({},it);
+      c.folder=(!c.folder||iguais.has(c.folder))?ab.id:(remap[c.folder]||c.folder);
+      if(!idsMeus.has(c.folder))c.folder=ab.id;
+      if(!c.eid||vistos.has(c.eid))c.eid=_espNovoIdCard();
+      vistos.add(c.eid);mh.push(c);
+    });
+    var r=copia({id:pac.id,meta:pac.meta,cofre:null,ls:pac.ls,idb:pac.idb});
+    if(!mh.length&&!mf.length&&!abVelha)return r;
+    r.ls.vox_folders=JSON.stringify(baseF.concat([ab],mf));
+    r.idb.vox_history=baseHist.concat(mh);
+    return r;
+  }
+
+  /* ── M9 · tela acesa ── */
+  var WL=null;
+  async function _espTelaAcesa(on){
+    try{
+      if(on){
+        document.addEventListener('visibilitychange',_espTelaVolta);
+        if('wakeLock' in navigator&&document.visibilityState==='visible'&&!WL){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',function(){WL=null})}
+      }else{
+        document.removeEventListener('visibilitychange',_espTelaVolta);
+        if(WL){var w=WL;WL=null;await w.release()}
+      }
+    }catch(e){}
+  }
+  function _espTelaVolta(){if(ANDANDO&&document.visibilityState==='visible')_espTelaAcesa(true)}
+
+  /* ── base64 ── */
+  function b64(u8){var s='';for(var i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s)}
+  function deB64(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+
+  /* ── o clone ── */
+  var ANDANDO=null;
+  function _espTravar(){
+    /* daqui até recarregar, o app (com a tela velha) não grava por cima */
+    window._espTravado=true;
+    try{_voxLote=1e9}catch(e){}
+  }
+  ['saveHistory','saveFolders'].forEach(function(n){
+    var f=window[n];if(typeof f!=='function')return;
+    window[n]=function(){if(window._espTravado)return;return f.apply(this,arguments)};
+  });
+  function _espProgresso(C,etapa,extra){
+    var d=Object.assign({tipo:'progresso',etapa:etapa,mundoId:null,mundosProntos:C.mp||0,mundosTotal:C.mt||0,fotosProntas:C.fp||0,fotosTotal:C.ft||0},extra||{});
+    emitir(d);
+  }
+  function _espChecar(C){if(C.cancelado)throw erro('cancelado');if(!C.cx.vivo)throw erro('rede')}
+  R.clonar=function(conexao,plano){return _espClonar(conexao||CX,plano)};
+  async function _espClonar(cx,plano){
+    if(ANDANDO)throw new Error('já tem um clone andando');
+    function falha(m){
+      emitir({tipo:'falhou',motivo:m,podeRetomar:m==='rede'||m==='cancelado'});
+      try{if(cx&&cx.vivo&&(m==='limite'||m==='espaco'))cx.enviar({t:'recusa',motivo:m})}catch(e){}
+      return {ok:false,motivo:m};
+    }
+    if(!cx||!cx.aberta||!cx.outro)return falha('rede');
+    plano=plano?_espPlanoDaqui(plano):R.planejar();
+    if(!plano)return falha('rede');
+    if(plano.cabe==='nao')return falha('espaco');
+    var eu=_espEu();
+    var base=plano.baseAparelho||(plano.baseId==='aqui'?eu.id:cx.outro.id);
+    var fam=_espFamiliaLer(),lim=R.limite();
+    if(!fam.some(function(x){return x.id===cx.outro.id})&&lim.usados>=lim.maximo)return falha('limite');
+    var C=ANDANDO={cx:cx,cancelado:false,base:base,souBase:base===eu.id,mp:0,mt:0,fp:0,ft:0};
+    _espTelaAcesa(true);
+    try{
+      cx.enviar({t:'clonar',base:base,plano:Object.assign({},plano,{baseAparelho:base,destinoAparelho:base===eu.id?cx.outro.id:eu.id})});
+      if(cx.recusa){var mr=cx.recusa;cx.recusa=null;throw erro(mr)}
+      var pedido=await cx.esperar('clonar',300000);
+      if(pedido.base!==base)throw erro('cancelado');
+      var r=C.souBase?await _espComoBase(C):await _espComoDestino(C);
+      _espFamiliaConhecer(cx.outro,base);
+      emitir({tipo:'pronto',reciboId:r.id});
+      if(!C.souBase)setTimeout(function(){location.reload()},1500);
+      return {ok:true,reciboId:r.id};
+    }catch(e){
+      var m=C.cancelado?'cancelado':(e&&e.motivo)||'rede';
+      if(['rede','cancelado','limite','espaco'].indexOf(m)<0)m='rede';
+      emitir({tipo:'falhou',motivo:m,podeRetomar:m==='rede'||m==='cancelado'});
+      if(window._espTravado&&!C.souBase)setTimeout(function(){location.reload()},300);
+      return {ok:false,motivo:m};
+    }finally{ANDANDO=null;_espTelaAcesa(false)}
+  }
+  R.cancelar=function(){
+    if(!ANDANDO)return false;
+    ANDANDO.cancelado=true;
+    try{ANDANDO.cx.enviar({t:'cancelar'})}catch(e){}
+    ANDANDO.cx.derrubar('cancelado');
+    return true;
+  };
+  async function _espComoBase(C){
+    var cx=C.cx;
+    try{if(typeof saveHistory==='function')saveHistory();if(typeof saveFolders==='function')saveFolders()}catch(e){}
+    _espProgresso(C,'copia');
+    await cx.esperar('pronto-textos',300000);
+    var lista=_mundosLista(),cards=0;C.mt=lista.length;
+    for(var i=0;i<lista.length;i++){
+      _espChecar(C);
+      var pac=await _espMundoPacote(lista[i]);cards+=_espCardsDe(pac);
+      await cx.enviarGrande({t:'textos',i:i,n:lista.length,mundo:pac});
+      await cx.esperar('recebi-mundo',120000,function(m){return m.i===i});
+      C.mp=i+1;_espProgresso(C,'textos',{mundoId:pac.id});
+    }
+    _espProgresso(C,'miniaturas');
+    var ks=await _espFotosListar();
+    await cx.enviarGrande({t:'fotos-lista',ks:ks});
+    var quero=((await cx.esperar('quero',120000)).ks||[]).filter(function(k){return ks.indexOf(k)>=0});
+    C.ft=quero.length;C.fp=0;_espProgresso(C,'fotos');
+    for(var q=0;q<quero.length;q++){
+      _espChecar(C);
+      await _espMandarFoto(cx,quero[q]);
+      C.fp=q+1;_espProgresso(C,'fotos');
+    }
+    _espProgresso(C,'conferindo');
+    cx.enviar({t:'copia-pronta'});
+    var cf=await cx.esperar('conferido',300000);
+    var r={id:String(cf.reciboId||('r'+Date.now().toString(36))),quando:Date.now(),de:'aqui',para:cx.outro.nome,mundos:lista.length,cards:cards,fotos:ks.length,conferido:!!cf.ok,papel:'base'};
+    _espReciboGuardar(r);
+    return r;
+  }
+  async function _espMandarFoto(cx,k){
+    var f=await _espFotoLer(k).catch(function(){return null});
+    if(!f){cx.enviar({t:'foto-falta',k:k});await cx.esperar('recebi',60000,function(m){return m.k===k});return}
+    var u8=new Uint8Array(f.buf),n=Math.max(1,Math.ceil(u8.length/FATIA)),pend=[];
+    for(var i=0;i<n;i++){
+      await cx.enviarGrande({t:'foto-fatia',k:k,i:i,n:n,mime:f.mime,w:f.w,h:f.h,d:b64(u8.subarray(i*FATIA,(i+1)*FATIA))});
+      (function(i){pend.push(cx.esperar('recebi',60000,function(m){return m.k===k&&m.i===i}))})(i);
+      if(pend.length>=4)await pend.shift();
+    }
+    await Promise.all(pend);
+  }
+  async function _espComoDestino(C){
+    var cx=C.cx;
+    _espProgresso(C,'copia');
+    /* retomada: mesmo par, ponto ainda guardado = continua o mesmo clone */
+    var st=lsJ('vox_esp_andando',null);
+    if(!st||st.de!==cx.outro.id||!(await _espPontoExiste(st.pontoId))){
+      st={de:cx.outro.id,reciboId:'r'+Date.now().toString(36)+sorte(),fotosNovas:[],pontoId:null};
+      lsS('vox_esp_andando',st);
+      st.pontoId=await _espPontoCriar();
+      lsS('vox_esp_andando',st);
+    }
+    cx.enviar({t:'pronto-textos'});
+    var mundos=[],chegaram=0,n=1;
+    while(chegaram<n){
+      _espChecar(C);
+      var m=await cx.esperar('textos',300000);
+      n=m.n;if(!mundos[m.i]){mundos[m.i]=m.mundo;chegaram++}
+      cx.enviar({t:'recebi-mundo',i:m.i});
+      C.mt=n;C.mp=chegaram;_espProgresso(C,'textos',{mundoId:m.mundo&&m.mundo.id});
+    }
+    _espProgresso(C,'miniaturas');
+    var fl=await cx.esperar('fotos-lista',300000);
+    var todas=fl.ks||[],tenho=new Set(await _espFotosListar());
+    var quero=todas.filter(function(k){return !tenho.has(k)});
+    await cx.enviarGrande({t:'quero',ks:quero});
+    C.ft=quero.length;C.fp=0;_espProgresso(C,'fotos');
+    var buf={};
+    while(C.fp<C.ft){
+      _espChecar(C);
+      var f=await cx.esperar(['foto-fatia','foto-falta','copia-pronta'],120000);
+      if(f.t==='copia-pronta'){cx.caixa.unshift(f);break}
+      if(f.t==='foto-falta'){C.fp++;cx.enviar({t:'recebi',k:f.k});_espProgresso(C,'fotos');continue}
+      if(quero.indexOf(f.k)<0)continue;
+      var b=buf[f.k]||(buf[f.k]={n:f.n,v:[],tem:0,mime:f.mime,w:f.w,h:f.h});
+      if(!b.v[f.i]){b.v[f.i]=deB64(f.d);b.tem++}
+      cx.enviar({t:'recebi',k:f.k,i:f.i});
+      if(b.tem<b.n)continue;
+      var tam=0;b.v.forEach(function(p){tam+=p.length});
+      var tudo=new Uint8Array(tam),pos=0;b.v.forEach(function(p){tudo.set(p,pos);pos+=p.length});
+      delete buf[f.k];
+      await _imgSalvarIndexedDB(f.k,tudo.buffer,b.mime||'',b.w||0,b.h||0);
+      st.fotosNovas.push(f.k);lsS('vox_esp_andando',st);
+      C.fp++;_espProgresso(C,'fotos');
+    }
+    await cx.esperar('copia-pronta',300000);
+    _espChecar(C);
+    _espProgresso(C,'conferindo');
+    _espTravar();
+    await _espAplicar(mundos);
+    var agora=new Set(await _espFotosListar());
+    var faltam=todas.filter(function(k){return !agora.has(k)}).length;
+    var cards=0;mundos.forEach(function(p){cards+=_espCardsDe(p)});
+    var r={id:st.reciboId,quando:Date.now(),de:cx.outro.nome,para:'aqui',mundos:mundos.length,cards:cards,fotos:todas.length-faltam,conferido:faltam===0,papel:'destino',pontoId:st.pontoId};
+    await _idbSetBruto('vox_esp_recibo_fotos_'+r.id,st.fotosNovas.slice());
+    _espReciboGuardar(r);
+    LS.rem('vox_esp_andando');
+    try{LS.set('vox_esp_recibo_novo',r.id)}catch(e){}
+    cx.enviar({t:'conferido',ok:r.conferido,reciboId:r.id,mundos:r.mundos,cards:cards,fotos:r.fotos});
+    return r;
+  }
+
+  /* ── M10 · recibos e desfazer ── */
+  function _espRecibosLer(){var l=lsJ('vox_esp_recibos',[]);return Array.isArray(l)?l:[]}
+  function _espReciboGuardar(r){
+    var l=_espRecibosLer().filter(function(x){return x.id!==r.id});
+    l.unshift(r);
+    l.slice(20).forEach(function(x){_espIdbApagar('vox_esp_recibo_fotos_'+x.id)});
+    lsS('vox_esp_recibos',l.slice(0,20));
+  }
+  R.recibos=function(){return copia(_espRecibosLer())};
+  /* Desfazer = o destino volta a ser o que era antes do clone: o ponto de
+     restauração volta inteiro e as fotos que o clone trouxe vão embora.
+     Só o clone mais novo que chegou aqui (desfazer um antigo por cima de um
+     novo apagaria o novo). Recarrega a página no fim. */
+  R.desfazer=async function(reciboId,opc){
+    var l=_espRecibosLer(),r=null;
+    for(var i=0;i<l.length;i++)if(l[i].id===reciboId)r=l[i];
+    if(!r)return {ok:false,motivo:'nao_achei'};
+    if(r.papel!=='destino')return {ok:false,motivo:'base'};
+    if(r.desfeito)return {ok:false,motivo:'ja_desfeito'};
+    var mais=l.filter(function(x){return x.papel==='destino'&&!x.desfeito})[0];
+    if(!mais||mais.id!==r.id)return {ok:false,motivo:'mais_novo'};
+    if(ANDANDO)return {ok:false,motivo:'clone_andando'};
+    if(!(await _espPontoExiste(r.pontoId)))return {ok:false,motivo:'sem_ponto'};
+    _espTravar();
+    var ok=await _espPontoRestaurar(r.pontoId);
+    if(!ok)return {ok:false,motivo:'sem_ponto'};
+    var fotos=await _idbGetBruto('vox_esp_recibo_fotos_'+r.id).catch(function(){return null})||[];
+    for(var j=0;j<fotos.length;j++)await imgApagar(fotos[j]).catch(function(){});
+    r.desfeito=Date.now();
+    lsS('vox_esp_recibos',l);
+    if(!(opc&&opc.semRecarregar))setTimeout(function(){location.reload()},400);
+    return {ok:true};
+  };
+
+  /* ── fora do contrato (para as telas do encontro, T2) ── */
+  var V=window.VoxEsp;
+  if(V){
+    V.esperarOutro=esperarOutro;
+    V.chamarOutro=chamarOutro;
+    V.conexao=function(){return CX};
+    V.desligar=function(){if(CX)CX.fechar();return true};
+    V.eu=function(){var e=_espEu();return {id:e.id,nome:e.nome,tipo:e.tipo}};
+    V.andando=function(){return !!ANDANDO};
+  }
+  window._espMotor={_espFotoLer:_espFotoLer,_espFamiliaLer:_espFamiliaLer,_espPontoCriar:_espPontoCriar,_espPontoRestaurar:_espPontoRestaurar,_espFotosListar:_espFotosListar,_espAplicar:_espAplicar,_espMundoPacote:_espMundoPacote,ESP_LIMITES:ESP_LIMITES};
+  try{Object.assign(I18N_EN,{
+    'Navegador':'Browser','Tablet Android':'Android tablet','Celular Android':'Android phone',
+    'Computador Windows':'Windows computer','Computador Linux':'Linux computer',
+    'Celular':'Phone','Tablet':'Tablet','Computador':'Computer','Aparelho':'Device','Mundo':'World',
+    '{m} mundos, {c} cards':'{m} worlds, {c} cards','{f} fotos':'{f} photos',
+    'Ponto de restauração do destino':'Restore point on the receiving device',
+    'Antes da Base':'Before the Base','antes da Base':'before the Base'
+  })}catch(e){}
 })();
 </script>
 <style>
