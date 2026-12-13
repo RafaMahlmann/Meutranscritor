@@ -13277,7 +13277,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.13.1';
+const VOX_VERSION='2026.12.13.2';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -68051,6 +68051,153 @@ html:not(.esp-on) .esp-so{display:none!important}
     'O Wi-Fi não deixou os dois conversarem. Pode ser que:':'The Wi-Fi didn’t let them talk. It may be that:','O código venceu':'The code expired',
     'Não deu para conectar':'Couldn’t connect','Tentar de novo':'Try again','O outro aparelho saiu.':'The other device left.',
     'O clone continua. Toque no Espelho para ver como está indo.':'The clone continues. Tap Mirror to see how it’s going.'
+  });
+})();
+</script>
+<style>
+/* ── ESPELHO · T3: família de aparelhos (lista, renomear, tornar Base, limite) ── */
+.esp-fam{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.esp-fam-it{display:flex;align-items:center;gap:12px;border:1px solid var(--border);background:var(--bg-card);border-radius:14px;padding:10px 12px;animation:espFamBrota 340ms cubic-bezier(.34,1.56,.64,1) backwards;animation-delay:calc(var(--i,0) * 50ms)}
+@keyframes espFamBrota{from{transform:scale(.92) translateY(6px);opacity:0}}
+.esp-fam-it.base{border-color:rgba(201,138,0,.45);background:linear-gradient(180deg,rgba(255,196,107,.10),transparent 70%),var(--bg-card)}
+.esp-fam-ic{position:relative;display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:var(--bg-input);color:var(--text2);flex:none}
+.esp-fam-ic svg{width:22px;height:22px}
+.esp-fam-cr{position:absolute;top:-9px;right:-7px;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#ffc46b;color:#4a3000;box-shadow:0 2px 8px rgba(201,138,0,.45)}
+.esp-fam-cr svg{width:13px;height:13px}
+.esp-fam-tx{flex:1;min-width:0}
+.esp-fam-nome{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;color:var(--text);min-width:0}
+.esp-fam-nome span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.esp-fam-eu{flex:none;font-size:10.5px;font-weight:700;color:var(--accent);background:var(--accent-glow);border-radius:999px;padding:1px 7px}
+.esp-fam-d{font-size:12px;color:var(--text3);margin-top:1px}
+.esp-fam-ac{display:flex;gap:4px;flex:none}
+.esp-fam-b{border:0;background:var(--bg-input);color:var(--text2);border-radius:10px;min-width:36px;height:36px;padding:0 9px;display:inline-flex;align-items:center;justify-content:center;gap:5px;font:600 12px var(--font);cursor:pointer;transition:transform 260ms cubic-bezier(.34,1.56,.64,1)}
+.esp-fam-b:active{transform:scale(.92);transition-duration:80ms}
+.esp-fam-b svg{width:15px;height:15px}
+.esp-fam-in{width:100%;font:700 14px var(--font);border:1.5px solid var(--accent);border-radius:9px;padding:5px 8px;background:var(--bg-card);color:var(--text)}
+.esp-lim{margin:12px 0 0}
+.esp-lim-t{display:flex;justify-content:space-between;font-size:12.5px;color:var(--text2);margin-bottom:5px}
+.esp-lim-t b{color:var(--text)}
+.esp-lim-bar{display:flex;gap:4px}
+.esp-lim-bar i{flex:1;height:8px;border-radius:4px;background:var(--bg-input)}
+.esp-lim-bar i.on{background:var(--accent);animation:espLimEnche 420ms cubic-bezier(.34,1.56,.64,1) backwards;animation-delay:calc(var(--i) * 60ms)}
+.esp-lim.cheio .esp-lim-bar i.on{background:#e08a00}
+@keyframes espLimEnche{from{transform:scaleX(0)}}
+.esp-voa-coroa{position:fixed;z-index:10003;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#ffc46b;color:#4a3000;pointer-events:none;box-shadow:0 4px 14px rgba(201,138,0,.6)}
+.esp-voa-coroa svg{width:13px;height:13px}
+@media (max-width:420px){.esp-fam-b span{display:none}.esp-fam-it{gap:10px;padding:10px}}
+@media (prefers-reduced-motion:reduce){.esp-fam-it,.esp-lim-bar i.on{animation:none!important}}
+</style>
+<script>
+/* ── ESPELHO · T3: família de aparelhos ──────────────────────────────────────
+   Tela 'familia' na janela do Espelho (_espFluxo). Abre pelo planetoide
+   ("Seus aparelhos") ou por window._espAbrirFamilia(). Usa VoxEsp.familia,
+   renomear, tornarBase e limite; "este aparelho" vem de VoxEsp.eu().
+   Também ensina a tela 'deixar' (T2) a avisar quando a família está cheia. */
+(function(){
+  var X=window._espFluxo,V=window.VoxEsp;if(!X||!V)return;
+  var E=function(s){return escHtml(s==null?'':String(s))};
+  function ic(p){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>'}
+  var I={lapis:ic('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>'),coroa:X.I.coroa,ok:ic('<path d="M5 12.5l4.5 4.5L19 7.5"/>')};
+  var editando=null;
+  function eu(){try{return X.chama('eu')||{}}catch(e){return {}}}
+  function quando(ms){
+    if(!ms)return t('ainda não visto');
+    var d=Date.now()-ms,m=60000,h=60*m,dia=24*h;
+    if(d<2*m)return t('visto agora');
+    if(d<h)return t('visto há {n} min').replace('{n}',Math.round(d/m));
+    if(d<dia)return t('visto há {n} h').replace('{n}',Math.round(d/h));
+    return t('visto há {n} dias').replace('{n}',Math.round(d/dia));
+  }
+  var JEITO={tudo:'leva tudo',mini:'texto e fotos em miniatura',texto:'só texto'};
+  function lista(){try{return V.familia()||[]}catch(e){return []}}
+  function lim(){try{return V.limite()||{usados:0,maximo:0}}catch(e){return {usados:0,maximo:0}}}
+
+  X.telas.familia=function(d){
+    var l=lista(),me=eu().id,L=lim(),cheio=L.maximo&&L.usados>=L.maximo;
+    l.sort(function(a,b){return (b.papel==='base')-(a.papel==='base')||(b.id===me)-(a.id===me)});
+    var h='<div class="tx-title">'+E(t('Seus aparelhos'))+'</div><p class="esp-fx-sub">'+E(t('A Base guarda tudo. Os outros levam o que você escolher.'))+'</p><ul class="esp-fam">';
+    l.forEach(function(a,i){
+      var base=a.papel==='base';
+      h+='<li class="esp-fam-it'+(base?' base':'')+'" style="--i:'+i+'" data-esp-ap="'+E(a.id)+'"><span class="esp-fam-ic">'+(X.I[a.tipo]||X.I.computador)+(base?'<span class="esp-fam-cr" title="'+E(t('Base'))+'">'+I.coroa+'</span>':'')+'</span><div class="esp-fam-tx">';
+      if(editando===a.id)h+='<input class="esp-fam-in" id="espFamNome" maxlength="60" value="'+E(a.nome)+'" aria-label="'+E(t('Nome do aparelho'))+'" data-esp-foco>';
+      else h+='<div class="esp-fam-nome"><span>'+E(a.nome)+'</span>'+(a.id===me?'<em class="esp-fam-eu">'+E(t('este'))+'</em>':'')+'</div>';
+      h+='<div class="esp-fam-d">'+E(base?t('Base · guarda tudo'):t(JEITO[a.jeito]||JEITO.mini))+' · '+E(a.id===me?t('aberto agora'):quando(a.vistoEm))+'</div></div><div class="esp-fam-ac">';
+      if(editando===a.id)h+='<button type="button" class="esp-fam-b" data-esp-fx="famsalva" aria-label="'+E(t('Salvar o nome'))+'">'+I.ok+'</button>';
+      else{
+        h+='<button type="button" class="esp-fam-b" data-esp-fx="famrenomeia" data-id="'+E(a.id)+'" aria-label="'+E(t('Renomear {n}').replace('{n}',a.nome))+'">'+I.lapis+'</button>';
+        if(!base)h+='<button type="button" class="esp-fam-b" data-esp-fx="fambase" data-id="'+E(a.id)+'" aria-label="'+E(t('Tornar {n} a Base').replace('{n}',a.nome))+'">'+I.coroa+'<span>'+E(t('Base'))+'</span></button>';
+      }
+      h+='</div></li>';
+    });
+    h+='</ul>';
+    if(L.maximo){
+      h+='<div class="esp-lim'+(cheio?' cheio':'')+'"><div class="esp-lim-t"><span>'+E(t('Aparelhos na família'))+'</span><b>'+E(t('{a} de {b}').replace('{a}',L.usados).replace('{b}',L.maximo))+'</b></div><div class="esp-lim-bar">';
+      for(var k=0;k<L.maximo;k++)h+='<i class="'+(k<L.usados?'on':'')+'" style="--i:'+k+'"></i>';
+      h+='</div></div>';
+      if(cheio)h+=X.carteiro(E(t('A família está cheia. Para pôr outro aparelho, mude de plano ou use um que já está aqui.')),'erro');
+    }
+    if(d.aviso)h+=X.carteiro(E(d.aviso),'erro');
+    h+='<div class="tx-row"><button type="button" class="tx-btn primary" data-esp-fx="clonar">'+E(t('Clonar para outro aparelho'))+'</button></div>';
+    return {html:h,depois:function(el){
+      var i=el.querySelector('#espFamNome');
+      if(i){i.select();i.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();X.acoes.famsalva()}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();editando=null;X.tela_('familia')}})}
+      if(d.voo)voaCoroa(d.voo,el);
+    }};
+  };
+  X.acoes.famrenomeia=function(b){editando=b.getAttribute('data-id');X.tela_('familia')};
+  X.acoes.famsalva=function(){
+    var i=document.getElementById('espFamNome'),id=editando;editando=null;
+    var n=i&&i.value.trim();
+    if(n&&id){try{V.renomear(id,n)}catch(e){}}
+    X.tela_('familia');
+    var li=document.querySelector('#espFluxo [data-esp-ap="'+(window.CSS&&CSS.escape?CSS.escape(id):id)+'"]');
+    if(li&&li.animate)li.animate([{transform:'scale(1.03)'},{transform:'none'}],{duration:320,easing:'cubic-bezier(.34,1.56,.64,1)'});
+  };
+  X.acoes.fambase=function(b){
+    var id=b.getAttribute('data-id'),a=lista().filter(function(x){return x.id===id})[0];if(!a)return;
+    var de=document.querySelector('#espFluxo .esp-fam-cr');var r=de&&de.getBoundingClientRect();
+    try{V.tornarBase(id)}catch(e){}
+    var aviso=(a.tipo==='celular'||a.tipo==='tablet')?t('Num celular ou tablet, o navegador pode apagar os dados de um site pouco usado. Uma Base num computador é mais segura.'):'';
+    X.tela_('familia',{voo:r?{x:r.left,y:r.top,id:id}:null,aviso:aviso});
+    toast(t('{n} agora é a Base.').replace('{n}',a.nome));
+  };
+  X.acoes.clonar=function(){X.tela_('inicio')};
+  function voaCoroa(v,el){
+    var alvo=el.querySelector('[data-esp-ap="'+(window.CSS&&CSS.escape?CSS.escape(v.id):v.id)+'"] .esp-fam-cr');if(!alvo)return;
+    var reduz=false;try{reduz=matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){}
+    if(reduz||!document.body.animate)return;
+    var r=alvo.getBoundingClientRect(),c=document.createElement('span');c.className='esp-voa-coroa';c.innerHTML=I.coroa;c.style.left=v.x+'px';c.style.top=v.y+'px';document.body.appendChild(c);
+    alvo.style.visibility='hidden';
+    var dx=r.left-v.x,dy=r.top-v.y;
+    c.animate([{transform:'translate(0,0) scale(1)'},{transform:'translate('+dx*.5+'px,'+(dy*.5-40)+'px) scale(1.5) rotate(-15deg)',offset:.5},{transform:'translate('+dx+'px,'+dy+'px) scale(1)'}],{duration:560,easing:'cubic-bezier(.45,0,.25,1)'}).onfinish=function(){c.remove();alvo.style.visibility='';alvo.animate&&alvo.animate([{transform:'scale(1.4)'},{transform:'none'}],{duration:300,easing:'cubic-bezier(.34,1.56,.64,1)'})};
+  }
+
+  /* "Deixar entrar?" com a família cheia: avisa em vez de deixar */
+  var deixarT2=X.telas.deixar;
+  X.telas.deixar=function(d){
+    var L=lim(),o=d.outro||{},n=lista().filter(function(x){return x.id!==o.id}).length;
+    if(L.maximo&&n>=L.maximo){
+      L={usados:n,maximo:L.maximo};
+      return {html:'<div class="tx-title">'+E(t('A família está cheia'))+'</div><div class="esp-fx-par">'+X.apHtml(eu())+'<span class="esp-fx-fio"></span>'+X.apHtml(o,'novo')+'</div>'+
+        X.carteiro(E(t('O “{n}” quer entrar, mas já são {a} de {b} aparelhos no seu plano.').replace('{n}',o.nome||t('Outro aparelho')).replace('{a}',L.usados).replace('{b}',L.maximo)),'erro')+
+        '<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="naodeixar">'+E(t('Agora não'))+'</button><button type="button" class="tx-btn primary" data-esp-fx="verfamilia">'+E(t('Ver os aparelhos'))+'</button></div>'};
+    }
+    return deixarT2(d);
+  };
+  X.acoes.verfamilia=function(){try{X.chama('desligar')}catch(e){}X.tela_('familia')};
+
+  window._espAbrirFamilia=function(){if(!V.ligado())return false;editando=null;X.tela_('familia');return true};
+
+  (function(o){for(var k in o)if(!(k in I18N_EN))I18N_EN[k]=o[k]})({
+    'ainda não visto':'not seen yet','visto agora':'seen just now','visto há {n} min':'seen {n} min ago','visto há {n} h':'seen {n} h ago','visto há {n} dias':'seen {n} days ago',
+    'leva tudo':'carries everything','texto e fotos em miniatura':'text and thumbnail photos','só texto':'text only',
+    'A Base guarda tudo. Os outros levam o que você escolher.':'The Base keeps everything. The others carry what you choose.',
+    'Nome do aparelho':'Device name','este':'this one','Base · guarda tudo':'Base · keeps everything','aberto agora':'open now',
+    'Salvar o nome':'Save the name','Renomear {n}':'Rename {n}','Tornar {n} a Base':'Make {n} the Base','Aparelhos na família':'Devices in the family','{a} de {b}':'{a} of {b}',
+    'A família está cheia. Para pôr outro aparelho, mude de plano ou use um que já está aqui.':'The family is full. To add another device, change plan or use one that’s already here.',
+    'Num celular ou tablet, o navegador pode apagar os dados de um site pouco usado. Uma Base num computador é mais segura.':'On a phone or tablet, the browser may erase data from a rarely used site. A Base on a computer is safer.',
+    '{n} agora é a Base.':'{n} is now the Base.','A família está cheia':'The family is full',
+    'O “{n}” quer entrar, mas já são {a} de {b} aparelhos no seu plano.':'“{n}” wants to join, but your plan already has {a} of {b} devices.','Ver os aparelhos':'See the devices'
   });
 })();
 </script>
