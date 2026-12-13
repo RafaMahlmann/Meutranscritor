@@ -13277,7 +13277,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.13.9';
+const VOX_VERSION='2026.12.13.10';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -70450,6 +70450,154 @@ body.esp-rc-body .ibar{display:none!important}
     'Como tudo chega no {n}':'How everything arrives on {n}','sugerido':'suggested','Escolher o que vai':'Choose what goes','Não deu para mudar agora.':'Couldn’t change right now.',
     'O {n} recebe tudo: fotos e áudio inteiros.':'{n} gets everything: full photos and audio.','O {n} recebe as fotos leves; o áudio fica na Base.':'{n} gets light photos; audio stays on the Base.',
     'O {n} recebe só o texto.':'{n} gets text only.'
+  });
+})();
+</script>
+<style>
+/* ── ESPELHO · T11: card e planeta fantasma ── */
+.card[data-fantasma="1"]{position:relative;border-style:dashed!important;border-width:1.5px!important;background:transparent!important;box-shadow:none!important;cursor:pointer}
+.card[data-fantasma="1"] textarea,.card[data-fantasma="1"] .card-text{opacity:.62}
+.card[data-fantasma="1"]::after{content:attr(data-esp-selo);position:absolute;right:10px;top:40px;z-index:3;padding:3px 9px;border-radius:999px;background:var(--accent-glow);color:var(--accent);font:800 10.5px var(--font);letter-spacing:.02em;pointer-events:none}
+.card[data-fantasma="1"].esp-trazendo{animation:espFtBrilha 1.1s ease-in-out infinite}
+@keyframes espFtBrilha{50%{box-shadow:0 0 0 3px var(--accent-glow)!important}}
+.card[data-fantasma="1"].esp-nao{animation:espFtNao 420ms cubic-bezier(.36,.07,.19,.97)}
+@keyframes espFtNao{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.card.esp-chegou{animation:espFtChegou 900ms cubic-bezier(.22,1,.36,1)}
+@keyframes espFtChegou{0%{transform:scale(.96);box-shadow:0 0 0 0 var(--accent-glow)}35%{transform:scale(1.015);box-shadow:0 0 0 8px var(--accent-glow)}100%{transform:none;box-shadow:0 0 0 0 transparent}}
+.esp-ft-pop{position:fixed;z-index:3000;width:min(300px,calc(100vw - 24px));padding:12px 14px;border-radius:14px;background:var(--bg-card);border:1px solid var(--border);box-shadow:0 14px 36px -12px rgba(0,0,0,.4);font-size:13px;color:var(--text2);animation:espFtPop 260ms cubic-bezier(.34,1.56,.64,1)}
+@keyframes espFtPop{from{transform:scale(.88);opacity:0}}
+.esp-ft-pop b{display:block;color:var(--text);font-size:13.5px;margin-bottom:4px}
+.esp-ft-pop .tx-row{margin-top:10px;display:flex;gap:8px;justify-content:flex-end}
+.esp-ft-pop .tx-btn{padding:7px 12px;min-height:0;font-size:12.5px}
+[data-img-k].esp-mini{position:relative}
+[data-img-k].esp-mini::before{content:attr(data-esp-mini);position:absolute;left:4px;bottom:4px;z-index:2;padding:1px 6px;border-radius:6px;background:rgba(0,0,0,.6);color:#fff;font:800 9.5px var(--font)}
+.esp-fant .esfera{opacity:.5}
+.esp-fant::after{content:'';position:absolute;inset:-6px;border-radius:50%;border:1.6px dashed rgba(255,255,255,.55);pointer-events:none;animation:espFtGira 18s linear infinite}
+@keyframes espFtGira{to{transform:rotate(360deg)}}
+.esp-fant-rot{display:block;font-size:10px;font-weight:700;color:rgba(255,255,255,.62);letter-spacing:.03em;margin-top:2px}
+@media (prefers-reduced-motion:reduce){.card[data-fantasma="1"].esp-trazendo,.card[data-fantasma="1"].esp-nao,.card.esp-chegou,.esp-ft-pop,.esp-fant::after{animation:none!important}}
+</style>
+<script>
+/* ── ESPELHO · T11: card e planeta fantasma ──────────────────────────────────
+   Card fantasma (motor M12: data-fantasma="1", só a 1ª linha): pontilhado,
+   selo "Na Base · toque para trazer", não edita. Tocar → VoxEsp.trazer({eid}).
+   Base fechada: o card balança e explica, com "Conectar agora". Chegou: o
+   card novo brilha. Foto em miniatura (VoxEsp.ehMiniatura): selo "leve";
+   tocar traz a inteira. Planeta: mundo que ficou todo fora do recorte
+   (fantasma:1 na lista de mundos) fica pontilhado no céu, "na Base". */
+(function(){
+  var V=window.VoxEsp;if(!V)return;
+  var SELO=t('Na Base · toque para trazer'),MINI=t('leve');
+  function pintaCard(c){
+    if(c.dataset.fantasma!=='1')return;
+    if(c.dataset.espSelo!==SELO)c.dataset.espSelo=SELO;
+    c.querySelectorAll('textarea').forEach(function(ta){if(!ta.readOnly){ta.readOnly=true;ta.dataset.espRo='1'}});
+    if(!c.hasAttribute('aria-label'))c.setAttribute('aria-label',t('Card que ficou na Base. Toque para trazer.'));
+  }
+  function pintaFotos(raiz){
+    if(typeof V.ehMiniatura!=='function')return;
+    (raiz||document).querySelectorAll('[data-img-k]').forEach(function(el){
+      var mini=false;try{mini=!!V.ehMiniatura(el.dataset.imgK)}catch(e){}
+      el.classList.toggle('esp-mini',mini);if(mini)el.dataset.espMini=MINI;
+    });
+  }
+  function pinta(){document.querySelectorAll('.card[data-fantasma="1"]').forEach(pintaCard);pintaFotos()}
+  var agendado=0;
+  function depois(){if(agendado)return;agendado=requestAnimationFrame(function(){agendado=0;try{pinta()}catch(e){}})}
+  function liga(){
+    var l=document.getElementById('cardsList');if(!l)return setTimeout(liga,800);
+    new MutationObserver(depois).observe(l,{childList:true,subtree:true,attributes:true,attributeFilter:['data-fantasma','data-img-k']});
+    pinta();
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',liga);else liga();
+
+  function fechaPop(){var p=document.querySelector('.esp-ft-pop');if(p)p.remove();document.removeEventListener('pointerdown',fora,true)}
+  function fora(e){var p=document.querySelector('.esp-ft-pop');if(p&&!p.contains(e.target))fechaPop()}
+  function nomeBase(){try{var b=(V.familia()||[]).filter(function(a){return a.papel==='base'})[0];return b?b.nome:''}catch(e){return ''}}
+  function explica(perto,tit,txt){
+    fechaPop();
+    var p=document.createElement('div');p.className='esp-ft-pop';p.setAttribute('role','dialog');p.setAttribute('aria-label',tit);
+    var pode=V.ligado&&V.ligado()&&typeof window._espAbrirEncontro==='function';
+    p.innerHTML='<b>'+escHtml(tit)+'</b>'+escHtml(txt)+'<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-ft="ok">'+escHtml(t('Entendi'))+'</button>'+(pode?'<button type="button" class="tx-btn primary" data-esp-ft="conectar">'+escHtml(t('Conectar agora'))+'</button>':'')+'</div>';
+    document.body.appendChild(p);
+    var r=perto.getBoundingClientRect(),pr=p.getBoundingClientRect();
+    p.style.left=Math.max(12,Math.min(innerWidth-pr.width-12,r.left+r.width/2-pr.width/2))+'px';
+    p.style.top=(r.bottom+pr.height+12<innerHeight?r.bottom+8:Math.max(12,r.top-pr.height-8))+'px';
+    p.addEventListener('click',function(e){var b=e.target.closest('[data-esp-ft]');if(!b)return;fechaPop();if(b.dataset.espFt==='conectar')window._espAbrirEncontro()});
+    var bt=p.querySelector('.tx-btn.primary')||p.querySelector('.tx-btn');if(bt)bt.focus({preventScroll:true});
+    setTimeout(function(){document.addEventListener('pointerdown',fora,true)},0);
+  }
+  function balanca(el){el.classList.remove('esp-nao');void el.offsetWidth;el.classList.add('esp-nao');try{navigator.vibrate&&navigator.vibrate([12,40,12])}catch(e){}}
+  function trazerCard(c){
+    if(c.classList.contains('esp-trazendo'))return;
+    var eid=c.dataset.eid;if(!eid){balanca(c);return}
+    c.classList.add('esp-trazendo');
+    Promise.resolve(V.trazer({eid:eid,mundoId:typeof _mundoAtivo!=='undefined'?_mundoAtivo:undefined})).then(function(r){
+      c.classList.remove('esp-trazendo');
+      if(r&&r.ok){
+        var novo=document.querySelector('#cardsList .card[data-eid="'+String(eid).replace(/"/g,'')+'"]');
+        if(novo){pintaCard(novo);novo.classList.remove('esp-chegou');void novo.offsetWidth;novo.classList.add('esp-chegou')}
+        toast(t('Chegou inteiro da Base.'));
+      }else{
+        balanca(c);var nb=nomeBase();
+        explica(c,t('Este card está inteiro só na Base'),nb?t('Abra o Vox no {n} e conecte os dois aparelhos (Espelho → Clonar): aí é só tocar de novo.').replace('{n}',nb):t('Abra o Vox na Base e conecte os dois aparelhos (Espelho → Clonar): aí é só tocar de novo.'));
+      }
+    },function(){c.classList.remove('esp-trazendo');balanca(c)});
+  }
+  function trazerFoto(el){
+    if(el.classList.contains('esp-trazendo'))return;
+    el.classList.add('esp-trazendo');
+    Promise.resolve(V.trazer({k:el.dataset.imgK})).then(function(r){
+      el.classList.remove('esp-trazendo');
+      if(r&&r.ok){el.classList.remove('esp-mini');toast(t('A foto inteira chegou.'));try{if(typeof _cardsCarregarMiniaturas==='function')_cardsCarregarMiniaturas()}catch(e){}}
+      else{balanca(el);explica(el,t('Esta é a foto leve'),t('A foto inteira está na Base. Conecte os dois aparelhos (Espelho → Clonar) e toque de novo.'))}
+    },function(){el.classList.remove('esp-trazendo')});
+  }
+  /* tocar: antes de qualquer outro clique do card (não edita o fantasma) */
+  document.addEventListener('click',function(e){
+    if(!e.target.closest)return;
+    var c=e.target.closest('#cardsList .card[data-fantasma="1"]');
+    if(c){
+      if(e.target.closest('.card-menu,.menu,[role="menu"],.ck-sel,input[type="checkbox"]'))return;
+      e.preventDefault();e.stopPropagation();trazerCard(c);return;
+    }
+    var f=e.target.closest('[data-img-k].esp-mini');
+    if(f){e.preventDefault();e.stopPropagation();trazerFoto(f)}
+  },true);
+  document.addEventListener('keydown',function(e){
+    if((e.key==='Enter'||e.key===' ')&&e.target.closest&&e.target.closest('#cardsList .card[data-fantasma="1"]')&&e.target.tagName==='TEXTAREA'){e.preventDefault();trazerCard(e.target.closest('.card'))}
+  },true);
+  window.addEventListener('vox-esp',function(e){var d=e.detail||{};if(d.tipo==='trouxe'||d.tipo==='pronto')depois()});
+
+  /* planeta fantasma no céu */
+  function mundosFantasma(){var s=new Set();try{(_mundosLista()||[]).forEach(function(m){if(m&&m.fantasma)s.add(m.id)})}catch(e){}return s}
+  function pintaCeu(){
+    var g=document.getElementById('galaxia');if(!g)return;
+    var f=mundosFantasma();
+    g.querySelectorAll('.pw[data-id]').forEach(function(pw){
+      var pin=pw.querySelector('.pin');if(!pin||pin.classList.contains('fantasma'))return;
+      var sim=f.has(pw.getAttribute('data-id'));pin.classList.toggle('esp-fant',sim);
+      var nm=pin.querySelector('.pnome'),rot=pin.querySelector('.esp-fant-rot');
+      if(sim&&!rot&&nm){rot=document.createElement('small');rot.className='esp-fant-rot';rot.textContent=t('na Base');nm.appendChild(rot)}
+      if(!sim&&rot)rot.remove();
+    });
+  }
+  (function vigiaCeu(){
+    var g=document.getElementById('galaxia');if(!g)return setTimeout(vigiaCeu,1500);
+    var pend=0;new MutationObserver(function(){if(pend)return;pend=requestAnimationFrame(function(){pend=0;try{pintaCeu()}catch(e){}})}).observe(g,{childList:true,subtree:true});
+    pintaCeu();
+  })();
+  window._espPintarFantasmas=function(){pinta();pintaCeu()};
+
+  (function(o){for(var k in o)if(!(k in I18N_EN))I18N_EN[k]=o[k]})({
+    'Na Base · toque para trazer':'On the Base · tap to bring','leve':'light','Card que ficou na Base. Toque para trazer.':'Card kept on the Base. Tap to bring it.',
+    'Entendi':'Got it','Conectar agora':'Connect now','Chegou inteiro da Base.':'It arrived whole from the Base.',
+    'Este card está inteiro só na Base':'This card is whole only on the Base',
+    'Abra o Vox no {n} e conecte os dois aparelhos (Espelho → Clonar): aí é só tocar de novo.':'Open Vox on {n} and connect both devices (Mirror → Clone), then tap again.',
+    'Abra o Vox na Base e conecte os dois aparelhos (Espelho → Clonar): aí é só tocar de novo.':'Open Vox on the Base and connect both devices (Mirror → Clone), then tap again.',
+    'A foto inteira chegou.':'The full photo arrived.','Esta é a foto leve':'This is the light photo',
+    'A foto inteira está na Base. Conecte os dois aparelhos (Espelho → Clonar) e toque de novo.':'The full photo is on the Base. Connect both devices (Mirror → Clone) and tap again.',
+    'na Base':'on the Base'
   });
 })();
 </script>
