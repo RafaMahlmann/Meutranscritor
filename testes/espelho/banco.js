@@ -825,7 +825,16 @@ async function telasClone({ A, B, ok }) {
   await B.page.waitForFunction(() => typeof addCard === 'function' && Array.isArray(_historyCache), null, { timeout: 30000 }); await B.page.waitForTimeout(1500);
   const depB = await retrato(B);
   ok(Object.keys(antesA).every(id => depB[id]) && JSON.stringify(depB.m1.cards) === JSON.stringify(antesA.m1.cards), 'os mundos do A chegaram no B pelas telas');
-  globalThis.__telasCloneA = A; globalThis.__telasCloneB = B;
+  ok(await esperar(() => A.ver(() => _espFluxo.estado().tela === 'recibo'), 8000), 'A (Base): o recibo aparece no fim');
+  ok(await esperar(() => B.ver(() => _espFluxo.estado().tela === 'recibo' && !!document.querySelector('#espFluxo [data-esp-hold]')), 15000), 'B (destino): depois de recarregar, o recibo aparece sozinho, com "Segure para desfazer"');
+  const recarga2 = B.page.waitForEvent('load', { timeout: 60000 }).catch(() => null);
+  const bx = await B.page.locator('#espFluxo [data-esp-hold]').boundingBox();
+  await B.page.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await B.page.mouse.down(); await B.page.waitForTimeout(1500); await B.page.mouse.up();
+  ok(!!(await recarga2), 'B: segurar Desfazer desfaz e recarrega');
+  await B.page.waitForFunction(() => typeof addCard === 'function' && Array.isArray(_historyCache), null, { timeout: 30000 }); await B.page.waitForTimeout(1500);
+  const volta = await retrato(B);
+  ok(!volta.mEsp2 && !volta.mEspT, 'B: os mundos do clone saíram, o aparelho voltou a ser como era');
+  ok(await B.ver(() => VoxEsp.recibos()[0].desfeito > 0), 'B: o recibo ficou marcado como desfeito');
 }
 
 const TESTES_ESP = [

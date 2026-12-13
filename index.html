@@ -13277,7 +13277,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.13.5';
+const VOX_VERSION='2026.12.13.6';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -69822,6 +69822,143 @@ async function _vxCadTrancarMundo(){
     'Clonando':'Cloning','Deixe o Vox aberto nos dois aparelhos. A tela fica acesa sozinha.':'Keep Vox open on both devices. The screen stays on by itself.',
     'Mundos chegando':'Worlds arriving','Tudo chegou':'Everything arrived','{a} de {b} mundos':'{a} of {b} worlds','{a} de {b} fotos':'{a} of {b} photos',
     'As fotos já estavam lá.':'The photos were already there.'
+  });
+})();
+</script>
+<style>
+/* ── ESPELHO · T6: recibo e Desfazer ── */
+.esp-rc{position:relative;margin:18px 0 4px;padding:14px 16px 12px;border-radius:14px;background:var(--bg-input);border:1px dashed var(--border2);animation:espRcSobe 460ms cubic-bezier(.22,1,.36,1) backwards}
+@keyframes espRcSobe{from{transform:translateY(18px);opacity:0}}
+.esp-rc-de{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--text);margin-bottom:8px;flex-wrap:wrap}
+.esp-rc-de svg{width:15px;height:15px;color:var(--accent);flex:none}
+.esp-rc-q{font-size:11.5px;color:var(--text3);margin:-4px 0 10px}
+.esp-rc-n{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}
+.esp-rc-n div{padding:8px 2px;border-radius:10px;background:var(--bg-card,rgba(255,255,255,.6))}
+[data-theme="dark"] .esp-rc-n div{background:rgba(255,255,255,.04)}
+.esp-rc-n b{display:block;font-size:19px;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums}
+.esp-rc-n span{font-size:11.5px;color:var(--text3)}
+.esp-rc-selo{position:absolute;top:-12px;right:12px;padding:3px 9px;background:var(--bg-input);border:2px solid var(--accent);border-radius:8px;color:var(--accent);font-size:11px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;transform:rotate(-8deg);animation:espRcSelo 480ms cubic-bezier(.34,1.56,.64,1) backwards .35s}
+.esp-rc-selo.falta{border-color:#d98a00;color:#b26f00}
+.esp-rc-selo.desf{border-color:var(--text3);color:var(--text3)}
+@keyframes espRcSelo{0%{transform:scale(2.4) rotate(-20deg);opacity:0}70%{transform:scale(.92) rotate(-8deg);opacity:1}100%{transform:scale(1) rotate(-8deg)}}
+.esp-hold{position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.esp-hold::before{content:'';position:absolute;inset:0;background:rgba(214,69,69,.2);transform:scaleX(0);transform-origin:left;pointer-events:none}
+.esp-hold.segurando::before{transform:scaleX(1);transition:transform 1200ms linear}
+.esp-hold span{position:relative}
+.esp-rcl{list-style:none;margin:10px 0 0;padding:0;max-height:46vh;overflow:auto}
+.esp-rcl li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 4px;border-bottom:1px solid var(--border);font-size:13px;color:var(--text2)}
+.esp-rcl li button{all:unset;cursor:pointer;flex:1;min-width:0}
+.esp-rcl li b{display:block;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.esp-rcl li small{color:var(--text3);font-size:11.5px}
+.esp-rcl li i{font-style:normal;font-size:11px;font-weight:800;color:var(--accent);white-space:nowrap}
+.esp-rcl li i.desf{color:var(--text3)}
+.esp-rc-link{all:unset;cursor:pointer;display:block;margin:10px auto 0;font-size:12.5px;font-weight:700;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+@media (prefers-reduced-motion:reduce){.esp-rc,.esp-rc-selo{animation:none!important}.esp-hold.segurando::before{transition:none}}
+</style>
+<script>
+/* ── ESPELHO · T6: recibo e Desfazer ─────────────────────────────────────────
+   Tela 'recibo' (no fim do clone, na Base; e depois de recarregar, no destino,
+   lendo 'vox_esp_recibo_novo'), tela 'recibos' (a lista) e o Desfazer, que
+   só existe no aparelho que recebeu, no clone mais novo. Desfazer é "segure
+   para desfazer" (1,2 s), sem janelinha do navegador. */
+(function(){
+  var X=window._espFluxo,V=window.VoxEsp;if(!X||!V)return;
+  var E=function(s){return escHtml(s==null?'':String(s))};
+  var I={ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    seta:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M14 6l6 6-6 6"/></svg>'};
+  var DESFEITO=null;
+  function recibos(){try{return V.recibos()||[]}catch(e){return []}}
+  function acha(id){var l=recibos();for(var i=0;i<l.length;i++)if(l[i].id===id)return l[i];return l[0]||null}
+  function papel(r){return r.papel||(r.para==='aqui'?'destino':'base')}
+  function nomeDe(x){return x==='aqui'?((X.chama('eu')||{}).nome||t('Este aparelho')):(x||t('Outro aparelho'))}
+  function quando(ms){try{return new Date(ms).toLocaleString(typeof getLocale==='function'?getLocale():'pt-BR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}}
+  function podeDesfazer(r){
+    if(!r||papel(r)!=='destino'||r.desfeito)return false;
+    var mais=recibos().filter(function(x){return papel(x)==='destino'&&!x.desfeito})[0];
+    return !!mais&&mais.id===r.id;
+  }
+  X.telas.recibo=function(d){
+    var r=acha(d&&d.reciboId);
+    if(!r)return {html:'<div class="tx-title">'+E(t('Recibos'))+'</div>'+X.carteiro(E(t('Ainda não há nenhum clone por aqui.')))+'<div class="tx-row"><button type="button" class="tx-btn primary" data-esp-fx="fechar">'+E(t('Fechar'))+'</button></div>'};
+    var dest=papel(r)==='destino',de=nomeDe(r.de),para=nomeDe(r.para);
+    var selo=r.desfeito?['desf',t('Desfeito')]:(r.conferido?['',t('Conferido')]:['falta',t('Incompleto')]);
+    var h='<div class="tx-title">'+E(r.desfeito?t('Clone desfeito'):(dest?t('Chegou tudo do {n}').replace('{n}',de):t('Pronto. O {n} está igual a este.').replace('{n}',para)))+'</div>'+
+      '<div class="esp-rc" role="group" aria-label="'+E(t('Recibo do clone'))+'"><span class="esp-rc-selo '+selo[0]+'">'+E(selo[1])+'</span>'+
+      '<div class="esp-rc-de">'+E(de)+' '+I.seta+' '+E(para)+'</div><div class="esp-rc-q">'+E(quando(r.quando))+'</div>'+
+      '<div class="esp-rc-n"><div><b>'+(r.mundos||0)+'</b><span>'+E(t('mundos'))+'</span></div><div><b>'+(r.cards||0)+'</b><span>'+E(t('cards'))+'</span></div><div><b>'+(r.fotos||0)+'</b><span>'+E(t('fotos'))+'</span></div></div></div>';
+    if(!r.conferido&&!r.desfeito)h+=X.carteiro(E(t('Algumas fotos não chegaram. Encontre os aparelhos de novo e clone: vem só o que faltou.')),'erro');
+    if(r.desfeito)h+=X.carteiro(E(t('Este aparelho voltou a ser exatamente como era antes do clone.')));
+    else if(dest)h+=X.carteiro(E(t('O que havia aqui antes está na pasta “Antes da Base”. Se quiser voltar atrás, segure Desfazer.')),'ok');
+    else h+='<p class="esp-pl-nota">'+E(t('Se precisar voltar atrás, o Desfazer fica no {n}.').replace('{n}',para))+'</p>';
+    h+='<div class="tx-row">'+(podeDesfazer(r)?'<button type="button" class="tx-btn ghost esp-hold" data-esp-hold="'+E(r.id)+'"><span>'+E(t('Segure para desfazer'))+'</span></button>':'')+
+      '<button type="button" class="tx-btn primary" data-esp-fx="fechar">'+E(t('Pronto'))+'</button></div>'+
+      (recibos().length>1?'<button type="button" class="esp-rc-link" data-esp-fx="rclista">'+E(t('Ver todos os recibos'))+'</button>':'');
+    return {html:h,depois:function(el){var b=el.querySelector('[data-esp-hold]');if(b)segurar(b,function(){desfazer(b.getAttribute('data-esp-hold'),b)})}};
+  };
+  X.telas.recibos=function(){
+    var l=recibos();
+    var h='<div class="tx-title">'+E(t('Recibos'))+'</div><p class="esp-fx-sub">'+E(t('Cada clone deixa um recibo. Os mais novos primeiro.'))+'</p>';
+    if(!l.length)h+=X.carteiro(E(t('Ainda não há nenhum clone por aqui.')));
+    else h+='<ul class="esp-rcl">'+l.map(function(r){
+      var tag=r.desfeito?'<i class="desf">'+E(t('Desfeito'))+'</i>':(r.conferido?'<i>'+E(t('Conferido'))+'</i>':'<i class="desf">'+E(t('Incompleto'))+'</i>');
+      return '<li><button type="button" data-esp-fx="rcver" data-id="'+E(r.id)+'"><b>'+E(nomeDe(r.de))+' → '+E(nomeDe(r.para))+'</b><small>'+E(quando(r.quando))+' · '+E(t('{c} cards').replace('{c}',r.cards||0))+'</small></button>'+tag+'</li>'}).join('')+'</ul>';
+    h+='<div class="tx-row"><button type="button" class="tx-btn primary" data-esp-fx="fechar">'+E(t('Fechar'))+'</button></div>';
+    return {html:h};
+  };
+  X.acoes.rclista=function(){X.tela_('recibos')};
+  X.acoes.rcver=function(b){X.tela_('recibo',{reciboId:b&&b.getAttribute('data-id')})};
+
+  /* segure para confirmar: 1,2 s; soltar antes desiste. Teclado: segure Enter ou Espaço. */
+  function segurar(b,feito){
+    var tm=null;
+    function vai(e){if(b.disabled)return;if(e&&e.type==='keydown'){if(e.repeat||(e.key!=='Enter'&&e.key!==' '))return;e.preventDefault()}
+      b.classList.add('segurando');clearTimeout(tm);
+      var ms=matchMedia('(prefers-reduced-motion: reduce)').matches?600:1200;
+      tm=setTimeout(function(){b.classList.remove('segurando');try{navigator.vibrate&&navigator.vibrate(30)}catch(x){}feito()},ms)}
+    function solta(e){if(e&&e.type==='keyup'&&e.key!=='Enter'&&e.key!==' ')return;if(!tm)return;clearTimeout(tm);tm=null;
+      if(b.classList.contains('segurando')){b.classList.remove('segurando');if(e&&e.type!=='pointerleave')toast(t('Segure até a barra encher.'))}}
+    b.addEventListener('pointerdown',vai);b.addEventListener('pointerup',solta);b.addEventListener('pointerleave',solta);b.addEventListener('pointercancel',solta);
+    b.addEventListener('keydown',vai);b.addEventListener('keyup',solta);
+    b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation()});
+  }
+  function desfazer(id,b){
+    if(b){b.disabled=true;b.querySelector('span').textContent=t('Desfazendo…')}
+    Promise.resolve(V.desfazer(id)).then(function(res){
+      if(res&&res.ok){DESFEITO=id;toast(t('Desfeito. O aparelho voltou a ser como era.'));X.tela_('recibo',{reciboId:id})}
+      else{
+        var m=(res&&res.motivo)||'';
+        var txt={mais_novo:t('Só dá para desfazer o clone mais novo.'),base:t('O Desfazer fica no aparelho que recebeu.'),ja_desfeito:t('Este clone já foi desfeito.'),
+          clone_andando:t('Espere o clone que está andando terminar.'),sem_ponto:t('O ponto de restauração deste clone não existe mais.')}[m]||t('Não deu para desfazer agora.');
+        toast(txt);if(b){b.disabled=false;b.querySelector('span').textContent=t('Segure para desfazer')}X.treme&&X.treme(b);
+      }
+    },function(){toast(t('Não deu para desfazer agora.'));if(b){b.disabled=false;b.querySelector('span').textContent=t('Segure para desfazer')}});
+  }
+  window._espAbrirRecibos=function(id){if(!V.ligado())return false;X.tela_(id?'recibo':'recibos',id?{reciboId:id}:{});return true};
+
+  /* no destino: o clone termina e a página recarrega; o recibo aparece aqui */
+  (function(){
+    var LS=typeof VOX_LS!=='undefined'?VOX_LS:null;if(!LS)return;
+    var id=null;try{id=LS.get('vox_esp_recibo_novo')}catch(e){}
+    if(!id)return;
+    try{LS.rem('vox_esp_recibo_novo')}catch(e){}
+    if(!V.ligado())return;
+    function mostra(){try{if(typeof closeIntroVideo==='function')closeIntroVideo()}catch(e){}X.tela_('recibo',{reciboId:id})}
+    if(document.readyState==='complete')setTimeout(mostra,900);else window.addEventListener('load',function(){setTimeout(mostra,900)});
+  })();
+
+  (function(o){for(var k in o)if(!(k in I18N_EN))I18N_EN[k]=o[k]})({
+    'Recibos':'Receipts','Ainda não há nenhum clone por aqui.':'No clones here yet.','Fechar':'Close','Este aparelho':'This device','Outro aparelho':'Other device',
+    'Desfeito':'Undone','Conferido':'Checked','Incompleto':'Incomplete','Clone desfeito':'Clone undone','Chegou tudo do {n}':'Everything arrived from {n}',
+    'Pronto. O {n} está igual a este.':'Done. {n} now matches this one.','Recibo do clone':'Clone receipt','mundos':'worlds','cards':'cards','fotos':'photos',
+    'Algumas fotos não chegaram. Encontre os aparelhos de novo e clone: vem só o que faltou.':'Some photos didn’t arrive. Connect the devices again and clone: only what’s missing comes.',
+    'Este aparelho voltou a ser exatamente como era antes do clone.':'This device is back exactly as it was before the clone.',
+    'O que havia aqui antes está na pasta “Antes da Base”. Se quiser voltar atrás, segure Desfazer.':'What was here before is in the “Before the Base” folder. To go back, hold Undo.',
+    'Se precisar voltar atrás, o Desfazer fica no {n}.':'If you need to go back, Undo is on {n}.','Segure para desfazer':'Hold to undo','Pronto':'Done',
+    'Ver todos os recibos':'See all receipts','Cada clone deixa um recibo. Os mais novos primeiro.':'Every clone leaves a receipt. Newest first.','{c} cards':'{c} cards',
+    'Segure até a barra encher.':'Hold until the bar fills.','Desfazendo…':'Undoing…','Desfeito. O aparelho voltou a ser como era.':'Undone. The device is back as it was.',
+    'Só dá para desfazer o clone mais novo.':'Only the newest clone can be undone.','O Desfazer fica no aparelho que recebeu.':'Undo is on the device that received.',
+    'Este clone já foi desfeito.':'This clone was already undone.','Espere o clone que está andando terminar.':'Wait for the running clone to finish.',
+    'O ponto de restauração deste clone não existe mais.':'This clone’s restore point no longer exists.','Não deu para desfazer agora.':'Couldn’t undo right now.'
   });
 })();
 </script>
