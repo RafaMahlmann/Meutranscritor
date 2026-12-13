@@ -67427,9 +67427,10 @@ html:not(.esp-on) .esp-so{display:none!important}
   function _espConflitoPor(eid){return _espConflitos().filter(function(c){return c.eid===eid})[0]||null}
   function _espHora(ms){try{return ms?new Date(+ms).toLocaleString(getLocale(),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}catch(e){return ''}}
   function _espLado(dev,item){return {id:dev.id,nome:dev.nome,curto:dev.nome,tipo:dev.tipo||'computador',hora:_espHora(item&&item.em)}}
-  /* ?espelho=comparar (demonstração da T13): sem conflito de verdade, mostra o exemplo */
+  /* Sem conflito de verdade, abrir o Comparar sem dizer o card (menu da T1,
+     ?espelho=comparar) mostra o exemplo da T13, como antes do Motor. */
   var F=window._espFalso;
-  function _espDemo(eid){return F&&typeof F.comparar==='function'&&(eid==='esp_exemplo'||(!eid&&window._espPedido==='comparar'))}
+  function _espDemo(eid){return F&&typeof F.comparar==='function'&&(eid==='esp_exemplo'||!eid)}
   async function comparar(eid){
     var c=eid?_espConflitoPor(eid):(_espConflitos().filter(function(x){return x.mundo===_mundoAtivo})[0]||_espConflitos()[0]);
     if(!c&&_espDemo(eid))return F.comparar();
@@ -67447,7 +67448,7 @@ html:not(.esp-on) .esp-so{display:none!important}
       partes:p.partes.filter(function(x){return x.k!=='igual'||x.t!==''||p.partes.length===1})};
   }
   async function juntar(eid,escolhas){
-    if(eid==='esp_exemplo'&&F&&F.juntar)return F.juntar(eid,escolhas);
+    if(eid==='esp_exemplo'&&F&&F.juntar){var era=F._dados&&F._dados.espera;if(F._dados)F._dados.espera=0;var rj=await F.juntar(eid,escolhas);if(!(rj&&rj.ok)&&F._dados)F._dados.espera=era;return rj}
     var c=_espConflitoPor(eid),cmp=await comparar(eid);
     if(!c||!cmp)return {ok:false,motivo:'nao_achei'};
     var r=window._espJuntarLocal?window._espJuntarLocal(cmp,escolhas||[]):null;
@@ -67468,7 +67469,7 @@ html:not(.esp-on) .esp-so{display:none!important}
     return {ok:true,juncaoId:jid,resultado:r.resultado,guardados:r.guardados};
   }
   async function desfazerJuncao(id){
-    if(/^esp_j_/.test(String(id))&&F&&F.desfazerJuncao)return F.desfazerJuncao(id);
+    if(/^esp_j_/.test(String(id))&&F&&F.desfazerJuncao){var era2=F._dados&&F._dados.espera;if(F._dados)F._dados.espera=1;var rd=await F.desfazerJuncao(id);if(!(rd&&rd.ok)&&F._dados)F._dados.espera=era2;return rd}
     var js=lsJ('vox_esp_juncoes',[]),j=(Array.isArray(js)?js:[]).filter(function(x){return x.id===id})[0];
     if(!j)return {ok:false};
     NAO_CONTAR.add(j.eid);
@@ -67827,6 +67828,13 @@ html:not(.esp-on) .esp-so{display:none!important}
     return false;
   });
   R.comparar=comparar;R.juntar=juntar;R.desfazerJuncao=desfazerJuncao;
+  /* T1 (planetoide): quantos cards esperam a pessoa. Sem conflito de verdade,
+     vale o exemplo (é ele que o Comparar mostra nesse caso). */
+  R.estado=function(){
+    var n=_espConflitos().length;
+    if(!n&&F&&typeof F.estado==='function')return F.estado();
+    return {emDia:n===0,espera:n};
+  };
 
   var V=window.VoxEsp;
   if(V){
