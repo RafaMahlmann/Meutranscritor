@@ -66727,13 +66727,22 @@ html:not(.esp-on) .esp-so{display:none!important}
   function _espJuntar(pac,meuPac){
     var baseHist=pac.idb.vox_history||[],baseF=_espPastasDe(pac),meuHist=meuPac.idb.vox_history||[],meuF=_espPastasDe(meuPac);
     var doBase={};baseHist.forEach(function(it){if(it&&it.eid)doBase[it.eid]=it});
-    var idsBase=new Set(baseF.map(function(f){return f.id}));
-    var ab={id:'fab'+Date.now().toString(36)+sorte(),name:t('Antes da Base'),parentId:null};
+    var pastaBase={};baseF.forEach(function(f){pastaBase[f.id]=f});
+    /* pasta igual à da Base (mesmo id e nome, veio de um clone anterior) não
+       é "do destino": não vai de novo para "Antes da Base" */
+    var iguais=new Set(meuF.filter(function(f){return pastaBase[f.id]&&pastaBase[f.id].name===f.name}).map(function(f){return f.id}));
+    /* um "Antes da Base" que já existe na raiz é reaproveitado (não aninha) */
+    var abVelha=null;meuF.forEach(function(f){if(!abVelha&&/^fab/.test(f.id)&&!f.parentId&&!pastaBase[f.id])abVelha=f});
+    var ab=abVelha?Object.assign({},abVelha):{id:'fab'+Date.now().toString(36)+sorte(),name:t('Antes da Base'),parentId:null};
     var remap={};
-    meuF.forEach(function(f){if(idsBase.has(f.id))remap[f.id]='f'+Date.now().toString(36)+sorte()});
-    var mf=meuF.map(function(f){var g=Object.assign({},f);g.id=remap[f.id]||f.id;g.parentId=f.parentId?(remap[f.parentId]||f.parentId):ab.id;return g});
-    var idsMeus=new Set(mf.map(function(f){return f.id}));
-    mf.forEach(function(f){if(f.parentId!==ab.id&&!idsMeus.has(f.parentId))f.parentId=ab.id});
+    meuF.forEach(function(f){if(pastaBase[f.id]&&!iguais.has(f.id))remap[f.id]='f'+Date.now().toString(36)+sorte()});
+    var mf=meuF.filter(function(f){return !iguais.has(f.id)&&f.id!==ab.id}).map(function(f){
+      var g=Object.assign({},f);g.id=remap[f.id]||f.id;
+      g.parentId=(!f.parentId||iguais.has(f.parentId)||f.parentId===ab.id)?ab.id:(remap[f.parentId]||f.parentId);
+      return g;
+    });
+    var idsMeus=new Set(mf.map(function(f){return f.id}));idsMeus.add(ab.id);
+    mf.forEach(function(f){if(!idsMeus.has(f.parentId))f.parentId=ab.id});
     var vistos=new Set(baseHist.map(function(it){return it&&it.eid}));
     var mh=[];
     meuHist.forEach(function(it){
@@ -66741,13 +66750,13 @@ html:not(.esp-on) .esp-so{display:none!important}
       var b=it.eid&&doBase[it.eid];
       if(b&&b.dt===it.dt&&b.text===it.text)return;   /* igual ao da Base: já está lá */
       var c=Object.assign({},it);
-      c.folder=c.folder?(remap[c.folder]||c.folder):ab.id;
-      if(c.folder!==ab.id&&!idsMeus.has(c.folder))c.folder=ab.id;
+      c.folder=(!c.folder||iguais.has(c.folder))?ab.id:(remap[c.folder]||c.folder);
+      if(!idsMeus.has(c.folder))c.folder=ab.id;
       if(!c.eid||vistos.has(c.eid))c.eid=_espNovoIdCard();
       vistos.add(c.eid);mh.push(c);
     });
     var r=copia({id:pac.id,meta:pac.meta,cofre:null,ls:pac.ls,idb:pac.idb});
-    if(!mh.length&&!mf.length)return r;
+    if(!mh.length&&!mf.length&&!abVelha)return r;
     r.ls.vox_folders=JSON.stringify(baseF.concat([ab],mf));
     r.idb.vox_history=baseHist.concat(mh);
     return r;

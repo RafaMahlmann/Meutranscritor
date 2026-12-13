@@ -365,8 +365,9 @@ async function idCard({ A, B, ok }) {
 // Registra os eventos 'vox-esp' numa lista da página (e no sessionStorage, que
 // sobrevive ao recarregar do destino no fim do clone).
 const ouvir = X => X.ver(() => {
-  if (window.__esp) return;
-  window.__esp = [];
+  if (!window.__esp) window.__esp = [];
+  if (window.__espOuvindo) return;
+  window.__espOuvindo = 1;
   window.addEventListener('vox-esp', e => { window.__esp.push(e.detail); try { sessionStorage.setItem('__esp', JSON.stringify(window.__esp)); } catch (_) {} });
 });
 const eventos = X => X.ver(() => window.__esp || []);
@@ -551,7 +552,8 @@ async function destinoComCards({ A, B, ok }) {
   ok(await conectar(A, B), 'encontro de novo');
   const r2 = await clonar(A, B);
   const b2 = (await retrato(B)).m1;
-  ok(r2.rA.ok && b2.cards.filter(c => c[0] === 'Falar com o pedreiro sobre a laje na segunda.').length === 1, 'clonar de novo não repete as notas da Base');
+  ok(r2.rA.ok && a.m1.cards.every(c => b2.cards.filter(x => x[1] === c[1]).length === 1) && b2.cards.length === b.cards.length, `clonar de novo não repete nenhuma nota (${b2.cards.length} = ${b.cards.length})`);
+  ok(b2.pastas.filter(p => p[1] === 'Antes da Base').length === 1 && b2.pastas.length === b.pastas.length, `nem pasta: "Antes da Base" continua uma só (${b2.pastas.length} = ${b.pastas.length})`);
 }
 
 async function desfazer({ A, B, ok }) {
