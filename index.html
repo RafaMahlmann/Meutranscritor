@@ -31085,6 +31085,10 @@ function _restaurarEtiqueta(id,it){
   const el=document.getElementById(id);
   if(el&&it.consent){el.dataset.consent=String(it.consent);_consRender(el)}
   if(el&&_espIdValido(it.eid))el.dataset.eid=it.eid; // Espelho M1
+  // Espelho M15 (versões por aparelho), M12 (card fantasma) e a data da última edição
+  if(el&&it.ver&&typeof it.ver==='object'&&!Array.isArray(it.ver))el.dataset.ver=JSON.stringify(it.ver);
+  if(el&&it.em)el.dataset.em=String(+it.em||0);
+  if(el&&it.fantasma)el.dataset.fantasma='1';
   if(it.tc!==undefined&&it.tc!==null){
     const n=parseInt(it.tc);
     if(!isNaN(n)&&n>=0&&n<TAG_CORES.length)el?.setAttribute('data-tc',String(n));
@@ -38654,6 +38658,7 @@ function saveHistory(){
   if(_mundoTrancado(_mundoAtivo)&&!_cofreChave)return;
   const items=[];
   const _eidsVistos=new Set(); // Espelho M1: eid único dentro do mundo
+  const _espEls=[];            // Espelho M15: o card de cada item, para a versão
   const dio=_mundoEhDiario();
   if(_dioCara()){clearTimeout(_dioTopoT);_dioTopoT=setTimeout(()=>{try{_dioTopoPintar()}catch(e){}},400)}
   document.querySelectorAll('.card:not(.proc-card)').forEach(c=>{
@@ -38720,12 +38725,16 @@ function saveHistory(){
       ...(c.dataset.encontro?{encontro:(()=>{try{return JSON.parse(c.dataset.encontro)}catch(e){return undefined}})()}:{}),
       ...(c.dataset.depende?{depende:(()=>{try{const a=JSON.parse(c.dataset.depende);return Array.isArray(a)?a:[]}catch(e){return []}})()}:{})
     };
+    _espEls.push(c);
     if(c.dataset.diarized==='true'){
       items.push({...base,diarized:true,utterances:c.dataset.utterances||'[]',speakers:c.dataset.speakers||'{}',view:c.dataset.view||'roteiro',chatHistory:c.dataset.chatHistory||'[]',text:ta.value});
     }else{
       items.push({...base,chatHistory:c.dataset.chatHistory||'[]',text:ta.value});
     }
   });
+  // Espelho M15/M17: conta a edição deste aparelho em cada card que mudou e
+  // anota o que sumiu de vez (o motor mora no bloco "ESPELHO · Frente Motor").
+  if(typeof window._espVersionar==='function')try{window._espVersionar(items,_espEls,_historyCache)}catch(e){console.warn('Espelho: versão',e)}
   // Continua síncrona pra fora (os ~40 lugares que chamam saveHistory() não
   // precisam virar async) — atualiza a cópia em memória na hora e grava no
   // IndexedDB em segundo plano.
@@ -66353,7 +66362,7 @@ html:not(.esp-on) .esp-so{display:none!important}
   }
 
   /* ── M2b · o encontro e o canal ── */
-  var CX=null;
+  var CX=null,OUVINTES=[];   /* OUVINTES: M13/M16 atendem pedidos do outro lado */
   function _espCxNova(papel){
     var cx={papel:papel,vivo:true,aberta:false,pc:null,dc:null,outro:null,esperando:[],caixa:[],partes:{},teto:60000};
     cx.enviar=function(o){
@@ -66416,6 +66425,7 @@ html:not(.esp-on) .esp-so{display:none!important}
       var w=cx.esperando[i];
       if(w.tipos.indexOf(m.t)>=0&&(!w.filtro||w.filtro(m))){cx.esperando.splice(i,1);clearTimeout(w.tm);w.res(m);return}
     }
+    for(var oi=0;oi<OUVINTES.length;oi++)if(OUVINTES[oi](cx,m))return;
     if(m.t==='ola'||m.t==='medida'){_espSocial(cx,m);return}
     if(m.t==='clonar'&&!ANDANDO){
       emitir({tipo:'plano',plano:_espPlanoDaqui(m.plano),outro:cx.outro?{id:cx.outro.id,nome:cx.outro.nome}:null});
@@ -66562,7 +66572,7 @@ html:not(.esp-on) .esp-so{display:none!important}
         for await (var par of raiz.entries()){if(par[1].kind==='file'&&/^opfs_/.test(par[0]))ks.add(par[0])}
       }catch(e){}
     }
-    return Array.from(ks);
+    return Array.from(ks).filter(function(k){return !/^espmini_/.test(k)});   /* miniatura (M11) não é foto da pessoa */
   }
   /* A foto crua (do jeito que está guardada: cifrada, se for de mundo trancado). */
   async function _espFotoLer(k){
@@ -66844,30 +66854,34 @@ html:not(.esp-on) .esp-so{display:none!important}
     var cx=C.cx;
     try{if(typeof saveHistory==='function')saveHistory();if(typeof saveFolders==='function')saveFolders()}catch(e){}
     _espProgresso(C,'copia');
-    await cx.esperar('pronto-textos',300000);
+    /* M12: o destino diz o recorte e o jeito dele (aparelho antigo não diz: vai tudo) */
+    var pt=await cx.esperar('pronto-textos',300000),rec=_espRecorteOk(pt.recorte),jeito=['tudo','mini','texto'].indexOf(pt.jeito)>=0?pt.jeito:'tudo',partes=[];
     var lista=_mundosLista(),cards=0;C.mt=lista.length;
     for(var i=0;i<lista.length;i++){
       _espChecar(C);
-      var pac=await _espMundoPacote(lista[i]);cards+=_espCardsDe(pac);
+      var part=_espRecortar(await _espMundoPacote(lista[i]),rec),pac=part.pac;partes.push(part);cards+=_espCardsDe(pac);
       await cx.enviarGrande({t:'textos',i:i,n:lista.length,mundo:pac});
       await cx.esperar('recebi-mundo',120000,function(m){return m.i===i});
       C.mp=i+1;_espProgresso(C,'textos',{mundoId:pac.id});
     }
     _espProgresso(C,'miniaturas');
-    var ks=await _espFotosListar();
-    await cx.enviarGrande({t:'fotos-lista',ks:ks});
+    var todas=await _espFotosListar(),modos={},ks;
+    if(!rec&&jeito==='tudo'){ks=todas;ks.forEach(function(k){modos[k]='cheia'})}
+    else{var mm=_espFotosDoRecorte(partes,jeito,todas),tem=new Set(todas);ks=[];mm.forEach(function(v,k){if(tem.has(k)){ks.push(k);modos[k]=v}})}
+    await cx.enviarGrande({t:'fotos-lista',ks:ks,modos:modos});
     var quero=((await cx.esperar('quero',120000)).ks||[]).filter(function(k){return ks.indexOf(k)>=0});
     C.ft=quero.length;C.fp=0;_espProgresso(C,'fotos');
     for(var q=0;q<quero.length;q++){
       _espChecar(C);
-      await _espMandarFoto(cx,quero[q]);
+      await _espMandarFoto2(cx,quero[q],modos[quero[q]]==='mini');
       C.fp=q+1;_espProgresso(C,'fotos');
     }
     _espProgresso(C,'conferindo');
     cx.enviar({t:'copia-pronta'});
     var cf=await cx.esperar('conferido',300000);
-    var r={id:String(cf.reciboId||('r'+Date.now().toString(36))),quando:Date.now(),de:'aqui',para:cx.outro.nome,mundos:lista.length,cards:cards,fotos:ks.length,conferido:!!cf.ok,papel:'base'};
+    var r={id:String(cf.reciboId||('r'+Date.now().toString(36))),quando:Date.now(),de:'aqui',para:cx.outro.nome,mundos:lista.length,cards:cards,fotos:ks.length,conferido:!!cf.ok,papel:'base',jeito:jeito,recorte:!!rec};
     _espReciboGuardar(r);
+    await _espAncDoClone(cx.outro.id,partes.map(function(p){return p.pac})).catch(function(){});
     return r;
   }
   async function _espMandarFoto(cx,k){
@@ -66892,7 +66906,7 @@ html:not(.esp-on) .esp-so{display:none!important}
       st.pontoId=await _espPontoCriar();
       lsS('vox_esp_andando',st);
     }
-    cx.enviar({t:'pronto-textos'});
+    cx.enviar({t:'pronto-textos',recorte:_espMeuRecorte(),jeito:_espMeuJeito()});
     var mundos=[],chegaram=0,n=1;
     while(chegaram<n){
       _espChecar(C);
@@ -66903,8 +66917,9 @@ html:not(.esp-on) .esp-so{display:none!important}
     }
     _espProgresso(C,'miniaturas');
     var fl=await cx.esperar('fotos-lista',300000);
-    var todas=fl.ks||[],tenho=new Set(await _espFotosListar());
-    var quero=todas.filter(function(k){return !tenho.has(k)});
+    var todas=fl.ks||[],tenho=new Set(await _espFotosListar()),oferta=new Map();
+    todas.forEach(function(k){oferta.set(k,fl.modos&&fl.modos[k]==='mini'?'mini':'cheia')});
+    var quero=_espQueFalta(oferta,tenho),minis=_espMinisLer();
     await cx.enviarGrande({t:'quero',ks:quero});
     C.ft=quero.length;C.fp=0;_espProgresso(C,'fotos');
     var buf={};
@@ -66914,7 +66929,7 @@ html:not(.esp-on) .esp-so{display:none!important}
       if(f.t==='copia-pronta'){cx.caixa.unshift(f);break}
       if(f.t==='foto-falta'){C.fp++;cx.enviar({t:'recebi',k:f.k});_espProgresso(C,'fotos');continue}
       if(quero.indexOf(f.k)<0)continue;
-      var b=buf[f.k]||(buf[f.k]={n:f.n,v:[],tem:0,mime:f.mime,w:f.w,h:f.h});
+      var b=buf[f.k]||(buf[f.k]={n:f.n,v:[],tem:0,mime:f.mime,w:f.w,h:f.h,mini:f.mini});
       if(!b.v[f.i]){b.v[f.i]=deB64(f.d);b.tem++}
       cx.enviar({t:'recebi',k:f.k,i:f.i});
       if(b.tem<b.n)continue;
@@ -66922,7 +66937,9 @@ html:not(.esp-on) .esp-so{display:none!important}
       var tudo=new Uint8Array(tam),pos=0;b.v.forEach(function(p){tudo.set(p,pos);pos+=p.length});
       delete buf[f.k];
       await _imgSalvarIndexedDB(f.k,tudo.buffer,b.mime||'',b.w||0,b.h||0);
-      st.fotosNovas.push(f.k);lsS('vox_esp_andando',st);
+      if(b.mini)minis.add(f.k);else minis.delete(f.k);
+      _espMinisGravar(minis);
+      if(!tenho.has(f.k))st.fotosNovas.push(f.k);lsS('vox_esp_andando',st);
       C.fp++;_espProgresso(C,'fotos');
     }
     await cx.esperar('copia-pronta',300000);
@@ -66930,6 +66947,7 @@ html:not(.esp-on) .esp-so{display:none!important}
     _espProgresso(C,'conferindo');
     _espTravar();
     await _espAplicar(mundos);
+    await _espAncDoClone(cx.outro.id,mundos).catch(function(){});
     var agora=new Set(await _espFotosListar());
     var faltam=todas.filter(function(k){return !agora.has(k)}).length;
     var cards=0;mundos.forEach(function(p){cards+=_espCardsDe(p)});
@@ -66977,6 +66995,833 @@ html:not(.esp-on) .esp-so{display:none!important}
   };
 
   /* ── fora do contrato (para as telas do encontro, T2) ── */
+  /* ══ FASES 2 a 4 (M11 a M20, Equipe Desktop, 13/12/2026) ═══════════════════
+     Só funções para as telas da Code chamarem (T7–T16) e a sincronização entre
+     dois aparelhos da família. Nada daqui roda sozinho, menos a contagem de
+     versões e as lápides, que nascem no saveHistory (_espVersionar). */
+  var MINI_LADO=320,MINI_ALVO=25000;
+  async function _espFotoLerIdb(k){
+    var db=await _espKv();
+    var rec=await new Promise(function(res){try{var rq=db.transaction(IDB_IMG_STORE,'readonly').objectStore(IDB_IMG_STORE).get(k);rq.onsuccess=function(){res(rq.result)};rq.onerror=function(){res(null)}}catch(e){res(null)}});
+    return rec&&rec.buf?{buf:rec.buf,mime:rec.mime||'',w:rec.w||0,h:rec.h||0}:null;
+  }
+  function _espMinisLer(){var l=lsJ('vox_esp_minis',[]);return new Set(Array.isArray(l)?l:[])}
+  function _espMinisGravar(s){lsS('vox_esp_minis',Array.from(s))}
+  /* JSON com as chaves em ordem: o mesmo card, escrito em ordens diferentes,
+     dá a mesma "impressão digital". */
+  function _espCanon(v){
+    if(v===undefined)return 'u';
+    if(v===null||typeof v!=='object')return JSON.stringify(v);
+    if(Array.isArray(v))return '['+v.map(_espCanon).join(',')+']';
+    return '{'+Object.keys(v).sort().filter(function(k){return v[k]!==undefined}).map(function(k){return JSON.stringify(k)+':'+_espCanon(v[k])}).join(',')+'}';
+  }
+  function _espFp(it){var o={};for(var k in it)if(k!=='ver'&&k!=='em'&&k!=='eid')o[k]=it[k];return _espCanon(o)}
+  function _espHist(id){
+    if(id===_mundoAtivo&&Array.isArray(_historyCache)&&!_cofreDe(id))return Promise.resolve(_historyCache);
+    return _idbGetBruto(_espChave(id,'vox_history')).catch(function(){return null});
+  }
+  function _espPastasMundo(id){
+    if(id===_mundoAtivo&&typeof folders!=='undefined'&&Array.isArray(folders))return copia(folders);
+    return _espPastasDe({ls:{vox_folders:LS.get(_espChave(id,'vox_folders'))}});
+  }
+
+  /* ── M11 · miniatura leve: ~320 px, ~25 KB, gerada na Base, guardada como
+     espmini_<chave> (fora da lista de fotos). Foto cifrada (mundo trancado)
+     não vira miniatura: a miniatura sairia em claro. ── */
+  async function _espMiniatura(k){
+    var ck='espmini_'+k;
+    var feita=await _espFotoLerIdb(ck);if(feita){feita.mini=true;return feita}
+    var cru=await _espFotoLer(k).catch(function(){return null});if(!cru)return null;
+    var cab=new Uint8Array(cru.buf.slice(0,5)),cifrada=typeof COFRE_MAGICA!=='undefined';
+    for(var i=0;cifrada&&i<COFRE_MAGICA.length;i++)if(cab[i]!==COFRE_MAGICA[i])cifrada=false;
+    if(cifrada)return null;
+    var bmp;try{bmp=await createImageBitmap(new Blob([cru.buf],{type:cru.mime||''}))}catch(e){return null}
+    /* foto que já é pequena vai como está (não é miniatura: não precisa trazer depois) */
+    if(cru.buf.byteLength<=MINI_ALVO&&Math.max(bmp.width,bmp.height)<=MINI_LADO){try{bmp.close()}catch(e){}cru.mini=false;return cru}
+    var esc=Math.min(1,MINI_LADO/Math.max(bmp.width,bmp.height)),w=Math.max(1,Math.round(bmp.width*esc)),h=Math.max(1,Math.round(bmp.height*esc));
+    var cv=document.createElement('canvas');cv.width=w;cv.height=h;
+    var g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(bmp,0,0,w,h);try{bmp.close()}catch(e){}
+    var q=0.72,out=null;
+    for(var n=0;n<5;n++){out=await new Promise(function(r){cv.toBlob(r,'image/jpeg',q)});if(!out||out.size<=MINI_ALVO)break;q-=0.14}
+    if(!out)return null;
+    var buf=await out.arrayBuffer();
+    await _imgSalvarIndexedDB(ck,buf,'image/jpeg',w,h);
+    return {buf:buf,mime:'image/jpeg',w:w,h:h,mini:true};
+  }
+
+  /* ── M14 · medição por pasta (para a barra da memória e os blocos) ── */
+  async function _espTamanhos(){
+    var m=new Map(),db=await _espKv();
+    await new Promise(function(res){try{
+      var rq=db.transaction(IDB_IMG_STORE,'readonly').objectStore(IDB_IMG_STORE).openCursor();
+      rq.onsuccess=function(){var c=rq.result;if(!c)return res();var v=c.value;m.set(String(c.key),v&&v.buf?v.buf.byteLength:0);c.continue()};
+      rq.onerror=function(){res()};
+    }catch(e){res()}});
+    if(_temOpfs()){try{var raiz=await navigator.storage.getDirectory();for await (var par of raiz.entries()){if(par[1].kind==='file'&&/^opfs_/.test(par[0])){try{m.set(par[0],(await par[1].getFile()).size)}catch(e){}}}}catch(e){}}
+    return m;
+  }
+  async function medirPastas(mundoId){
+    mundoId=mundoId||_mundoAtivo;
+    var h=await _espHist(mundoId);
+    if(!Array.isArray(h))return {mundoId:mundoId,trancado:!!h,pastas:[],semPasta:null,total:null};
+    var pastas=_espPastasMundo(mundoId),tam=await _espTamanhos(),por={},vazio=function(){return {cards:0,fotos:0,bytesTexto:0,bytesFotos:0}};
+    pastas.forEach(function(f){por[f.id]=Object.assign({id:f.id,nome:f.name,parentId:f.parentId||null},vazio())});
+    var sem=vazio(),total=vazio();
+    h.forEach(function(it){
+      if(!it||it.del)return;
+      var alvo=(it.folder&&por[it.folder])||sem,bt=JSON.stringify(it).length,ks=(it.images||[]).map(function(i){return i&&i.k}).filter(Boolean);
+      if(it.vozK)ks.push(it.vozK);
+      var bf=0;ks.forEach(function(k){bf+=tam.get(k)||0});
+      [alvo,total].forEach(function(x){x.cards++;x.fotos+=(it.images||[]).length;x.bytesTexto+=bt;x.bytesFotos+=bf});
+    });
+    /* com as filhas: soma de baixo para cima */
+    var filhos={};pastas.forEach(function(f){if(f.parentId&&por[f.parentId])(filhos[f.parentId]=filhos[f.parentId]||[]).push(f.id)});
+    function soma(id,vistos){
+      if(vistos[id])return vazio();vistos[id]=1;
+      var p=por[id],s={cards:p.cards,fotos:p.fotos,bytesTexto:p.bytesTexto,bytesFotos:p.bytesFotos};
+      (filhos[id]||[]).forEach(function(c){var x=soma(c,vistos);s.cards+=x.cards;s.fotos+=x.fotos;s.bytesTexto+=x.bytesTexto;s.bytesFotos+=x.bytesFotos});
+      return s;
+    }
+    var lista=pastas.map(function(f){var p=por[f.id];p.comFilhas=soma(f.id,{});return p});
+    return {mundoId:mundoId,trancado:false,pastas:lista,semPasta:sem,total:total};
+  }
+
+  /* ── M12 · recorte e jeito ──
+     recorte = null (tudo) ou {mundos:{<id>:'tudo' | {pastas:[ids]}}}; '' na
+     lista de pastas = as notas soltas. Mundo fora do recorte chega como
+     fantasma. jeito: 'tudo' (fotos e áudio), 'mini' (miniaturas, sem áudio),
+     'texto' (sem fotos). Sem escolha da pessoa, 'tudo' (como na fase 1);
+     a tela T8 sugere 'mini' para celular e chama definirJeito. */
+  function _espMeuJeito(){var me=_espFamiliaLer().filter(function(x){return x.id===_espEu().id})[0];return (me&&['tudo','mini','texto'].indexOf(me.jeito)>=0)?me.jeito:'tudo'}
+  function _espMeuRecorte(){var me=_espFamiliaLer().filter(function(x){return x.id===_espEu().id})[0];return (me&&me.recorte)||null}
+  function _espRecorteOk(r){
+    if(!r)return null;if(typeof r!=='object'||!r.mundos||typeof r.mundos!=='object')return null;
+    var o={mundos:{}};Object.keys(r.mundos).forEach(function(id){var v=r.mundos[id];if(v==='tudo'||v===true)o.mundos[id]='tudo';else if(v&&Array.isArray(v.pastas))o.mundos[id]={pastas:v.pastas.map(String)}});
+    return o;
+  }
+  function _espSelecao(recorte,id){
+    if(!recorte||!recorte.mundos)return 'tudo';
+    var r=recorte.mundos[id];if(r==='tudo')return 'tudo';
+    return r&&Array.isArray(r.pastas)?r:null;
+  }
+  function _espDentro(sel,pastas){
+    var dentro=new Set(sel.pastas),mudou=true;
+    while(mudou){mudou=false;pastas.forEach(function(f){if(f.parentId&&dentro.has(f.parentId)&&!dentro.has(f.id)){dentro.add(f.id);mudou=true}})}
+    return dentro;
+  }
+  function _espFantasma(it){
+    var f={eid:it.eid,dt:it.dt,folder:it.folder||'',tags:it.tags||[],type:'texto',prov:it.prov||'',cost:0,ci:it.ci||0,
+      text:String(it.diarized?(it.sessionName||''):(it.text||'')).split('\n')[0].slice(0,120),fantasma:1,chatHistory:'[]'};
+    ['tc','del','delAt','arch','archAt','sessionName','ver','em'].forEach(function(k){if(it[k]!==undefined)f[k]=it[k]});
+    if(it.images&&it.images[0])f.images=[it.images[0]];
+    return f;
+  }
+  /* O que vai de um mundo, recortado: os cards de dentro inteiros, os de fora
+     como fantasma. Mundo trancado não se recorta por dentro (sem a senha). */
+  function _espRecortar(pac,recorte){
+    var sel=_espSelecao(recorte,pac.id),h=pac.idb&&pac.idb.vox_history;
+    if(sel==='tudo')return {pac:pac,cheios:Array.isArray(h)?h:[],fantasmas:[],trancadoInteiro:!!h&&!Array.isArray(h)};
+    if(!Array.isArray(h))return {pac:pac,cheios:[],fantasmas:[],trancadoInteiro:!!h};   /* trancado vai inteiro (é pouco texto, cifrado) */
+    var dentro=sel?_espDentro(sel,_espPastasDe(pac)):new Set(),cheios=[],fant=[],nova=[];
+    h.forEach(function(it){if(!it)return;if(sel&&dentro.has(it.folder||'')){cheios.push(it);nova.push(it)}else{fant.push(it);nova.push(_espFantasma(it))}});
+    var p2=Object.assign({},pac,{idb:Object.assign({},pac.idb,{vox_history:nova})});
+    if(!sel)p2.meta=Object.assign({},pac.meta,{fantasma:1});
+    return {pac:p2,cheios:cheios,fantasmas:fant};
+  }
+  /* Que fotos vão, e como: Map chave → 'cheia' | 'mini'. */
+  function _espFotosDoRecorte(partes,jeito,todas){
+    var m=new Map(),conhecidas=new Set(),trancado=false;
+    partes.forEach(function(p){
+      if(p.trancadoInteiro)trancado=true;
+      p.cheios.concat(p.fantasmas).forEach(function(it){(it.images||[]).forEach(function(i){if(i&&i.k)conhecidas.add(i.k)});if(it.vozK)conhecidas.add(it.vozK)});
+    });
+    if(jeito==='texto')return m;
+    partes.forEach(function(p){
+      p.cheios.forEach(function(it){
+        (it.images||[]).forEach(function(i){if(i&&i.k)m.set(i.k,jeito==='tudo'?'cheia':'mini')});
+        if(it.vozK&&jeito==='tudo')m.set(it.vozK,'cheia');
+      });
+      p.fantasmas.forEach(function(it){var i=it.images&&it.images[0];if(i&&i.k&&!m.has(i.k))m.set(i.k,'mini')});
+    });
+    /* mundo trancado inteiro: as fotos dele não se sabem (estão cifradas);
+       vão as que nenhum mundo aberto usa */
+    if(trancado)todas.forEach(function(k){if(!conhecidas.has(k)&&!m.has(k))m.set(k,'cheia')});
+    return m;
+  }
+  function definirJeito(id,jeito){
+    if(['tudo','mini','texto'].indexOf(jeito)<0)return false;
+    var l=_espFamiliaLer(),a=l.filter(function(x){return x.id===id})[0];if(!a)return false;
+    a.jeito=jeito;a.jeitoEscolhido=true;a.mudouEm=Date.now();_espFamiliaGravar(l);return true;
+  }
+  function definirRecorte(id,recorte){
+    var l=_espFamiliaLer(),a=l.filter(function(x){return x.id===id})[0];if(!a)return false;
+    a.recorte=_espRecorteOk(recorte);a.mudouEm=Date.now();_espFamiliaGravar(l);return true;
+  }
+
+  /* ── a mesma foto pode ir inteira ou em miniatura ── */
+  async function _espMandarFoto2(cx,k,mini){
+    var f=null;
+    if(mini)f=await _espMiniatura(k).catch(function(){return null});
+    if(f)mini=!!f.mini;else{f=await _espFotoLer(k).catch(function(){return null});mini=false}
+    if(!f){cx.enviar({t:'foto-falta',k:k});await cx.esperar('recebi',60000,function(m){return m.k===k});return}
+    var u8=new Uint8Array(f.buf),n=Math.max(1,Math.ceil(u8.length/FATIA)),pend=[];
+    for(var i=0;i<n;i++){
+      await cx.enviarGrande({t:'foto-fatia',k:k,i:i,n:n,mime:f.mime,w:f.w,h:f.h,mini:mini?1:0,d:b64(u8.subarray(i*FATIA,(i+1)*FATIA))});
+      (function(i){pend.push(cx.esperar('recebi',60000,function(m){return m.k===k&&m.i===i}))})(i);
+      if(pend.length>=4)await pend.shift();
+    }
+    await Promise.all(pend);
+  }
+  /* Recebe as fotos pedidas; cada uma que chega inteira vai para quemChegou(k). */
+  async function _espReceberFotos(cx,C,quero,quemChegou,progresso){
+    var buf={},prontas=0,minis=_espMinisLer();
+    while(prontas<quero.length){
+      _espChecar(C);
+      var f=await cx.esperar(['foto-fatia','foto-falta'],120000);
+      if(f.t==='foto-falta'){prontas++;cx.enviar({t:'recebi',k:f.k});if(progresso)progresso(prontas);continue}
+      if(quero.indexOf(f.k)<0)continue;
+      var b=buf[f.k]||(buf[f.k]={n:f.n,v:[],tem:0,mime:f.mime,w:f.w,h:f.h,mini:f.mini});
+      if(!b.v[f.i]){b.v[f.i]=deB64(f.d);b.tem++}
+      cx.enviar({t:'recebi',k:f.k,i:f.i});
+      if(b.tem<b.n)continue;
+      var tam=0;b.v.forEach(function(p){tam+=p.length});
+      var tudo=new Uint8Array(tam),pos=0;b.v.forEach(function(p){tudo.set(p,pos);pos+=p.length});
+      delete buf[f.k];
+      await _imgSalvarIndexedDB(f.k,tudo.buffer,b.mime||'',b.w||0,b.h||0);
+      if(b.mini)minis.add(f.k);else minis.delete(f.k);
+      _espMinisGravar(minis);
+      if(quemChegou)quemChegou(f.k);
+      prontas++;if(progresso)progresso(prontas);
+    }
+  }
+  /* O que falta aqui, dado o que o outro oferece (Map k → 'cheia'|'mini'). */
+  function _espQueFalta(oferta,tenho){
+    var minis=_espMinisLer(),q=[];
+    oferta.forEach(function(modo,k){if(!tenho.has(k)||(modo==='cheia'&&minis.has(k)))q.push(k)});
+    return q;
+  }
+
+  /* ── M13 · trazer ao tocar: pede à Base aberta o card ou a foto inteira ── */
+  var PEDIDOS={};
+  async function trazer(o){
+    o=o||{};
+    var cx=CX,base=(_espFamiliaLer().filter(function(x){return x.papel==='base'})[0]||{}).id;
+    if(!cx||!cx.aberta||!cx.outro||(base&&cx.outro.id!==base))return {ok:false,motivo:'base_fechada'};
+    var id=sorte()+sorte(),cards=[],fotos=[];
+    if(o.eid)cards.push({mundo:o.mundoId||_mundoAtivo,eid:String(o.eid)});
+    if(o.k)fotos.push(String(o.k));
+    (o.cards||[]).forEach(function(c){cards.push({mundo:c.mundoId||_mundoAtivo,eid:String(c.eid)})});
+    try{
+      cx.enviar({t:'pedir',id:id,cards:cards,fotos:fotos});
+      var r=await cx.esperar('trazido',120000,function(m){return m.id===id});
+      var minis=_espMinisLer();
+      for(var i=0;i<(r.fotos||[]).length;i++){var f=r.fotos[i];await _imgSalvarIndexedDB(f.k,deB64(f.d).buffer,f.mime||'',f.w||0,f.h||0);minis.delete(f.k)}
+      _espMinisGravar(minis);
+      var porMundo={};(r.itens||[]).forEach(function(x){(porMundo[x.mundo]=porMundo[x.mundo]||[]).push(x.item)});
+      for(var mu in porMundo)await _espGravarItens(mu,porMundo[mu],{deFora:true});
+      var res={ok:true,eids:(r.itens||[]).map(function(x){return x.item.eid}),fotos:(r.fotos||[]).map(function(f){return f.k})};
+      emitir({tipo:'trouxe',eids:res.eids,fotos:res.fotos});
+      return res;
+    }catch(e){return {ok:false,motivo:'base_fechada'}}
+  }
+  /* Na Base: alguém pediu um card ou uma foto inteira. */
+  async function _espAtenderPedido(cx,m){
+    var itens=[],ks=new Set(m.fotos||[]);
+    for(var i=0;i<(m.cards||[]).length;i++){
+      var c=m.cards[i],h=await _espHist(c.mundo);
+      if(!Array.isArray(h))continue;
+      var it=h.filter(function(x){return x&&x.eid===c.eid})[0];
+      if(!it||it.fantasma)continue;
+      itens.push({mundo:c.mundo,item:it});
+      (it.images||[]).forEach(function(x){if(x&&x.k)ks.add(x.k)});
+    }
+    var fotos=[];
+    for(var k of ks){var f=await _espFotoLer(k).catch(function(){return null});if(f)fotos.push({k:k,mime:f.mime,w:f.w,h:f.h,d:b64(new Uint8Array(f.buf))})}
+    await cx.enviarGrande({t:'trazido',id:m.id,itens:itens,fotos:fotos});
+  }
+
+  /* ── gravar cards que chegaram (do outro aparelho, do trazer, de uma junção) ──
+     Mundo aberto agora: troca o card na tela (o app grava pelo caminho de
+     sempre); outro mundo: direto no armazenamento. opc.deFora = a edição não
+     é deste aparelho (a versão não conta). */
+  var NAO_CONTAR=new Set();
+  function _espMontarCard(it){
+    var nid=it.diarized
+      ?addDiarCard(JSON.parse(it.utterances||'[]'),JSON.parse(it.speakers||'{}'),it.cost,it.prov,false,it.ci,it.dt,it.tags||[],it.sessionName||'',it.mode||'livre',it.pinned||false,it.view||'roteiro',it.folder||'',it.chatHistory||'[]')
+      :addCard(it.text,null,it.cost,it.type,it.prov,false,it.ci,it.dt,it.tags||[],it.sessionName||'',it.mode||'livre',it.pinned||false,it.folder||'',it.chatHistory||'[]',it.images||[],it.links||[],it.textosImagem||{});
+    _restaurarEtiqueta(nid,it);
+    var el=document.getElementById(nid);
+    if(el&&!it.fantasma)delete el.dataset.fantasma;
+    return el;
+  }
+  async function _espGravarItens(mundo,itens,opc){
+    opc=opc||{};
+    if(mundo===_mundoAtivo&&!window._espTravado){
+      if(_cofreDe(mundo)&&!_cofreChave)return;
+      itens.forEach(function(it){
+        var velho=document.querySelector('#cardsList .card[data-eid="'+String(it.eid).replace(/"/g,'')+'"]');
+        if(velho)velho.remove();
+        if(opc.deFora)NAO_CONTAR.add(it.eid);
+        _espMontarCard(it);
+      });
+      try{saveHistory();if(typeof applyFolderFilter==='function')applyFolderFilter();if(typeof updateRecencyBadges==='function')updateRecencyBadges()}catch(e){}
+      return;
+    }
+    var h=await _idbGetBruto(_espChave(mundo,'vox_history')).catch(function(){return null});
+    if(h&&!Array.isArray(h))return;
+    h=h||[];
+    itens.forEach(function(it){
+      var i=h.findIndex(function(x){return x&&x.eid===it.eid});
+      var novo=copia(it);
+      if(!opc.deFora){var eu=_espEu().id;novo.ver=Object.assign({},novo.ver||{});novo.ver[eu]=(+novo.ver[eu]||0)+1;novo.em=Date.now()}
+      if(i>=0)h[i]=novo;else h.unshift(novo);
+    });
+    await _idbSetBruto(_espChave(mundo,'vox_history'),h);
+  }
+
+  /* ── M15 · versões: cada aparelho conta as edições dele em cada card ──
+     Chamado pelo saveHistory com os itens novos, o card de cada um e a lista
+     de antes. Também anota as lápides (M17): card que sumiu de vez. */
+  var ULTIMO={};
+  document.addEventListener('input',function(e){var c=e.target&&e.target.closest&&e.target.closest('.card');if(c&&c.dataset.eid)ULTIMO[c.dataset.eid]=Date.now()},true);
+  window._espVersionar=function(items,els,antes){
+    var eu=_espEu().id,porEid=new Map(),agora=Date.now(),vivos=new Set();
+    (antes||[]).forEach(function(it){if(it&&it.eid)porEid.set(it.eid,it)});
+    for(var i=0;i<items.length;i++){
+      var it=items[i],el=els[i];if(!it||!it.eid||!el)continue;
+      vivos.add(it.eid);
+      var ver={};try{ver=JSON.parse(el.dataset.ver||'{}')||{}}catch(e){ver={}}
+      var em=+el.dataset.em||0;
+      if(el.dataset.fantasma==='1')it.fantasma=1;
+      var velho=porEid.get(it.eid);
+      if(NAO_CONTAR.has(it.eid))NAO_CONTAR.delete(it.eid);
+      else if(!velho){if(!Object.keys(ver).length){ver[eu]=1;em=em||agora}}
+      else if(_espFp(velho)!==_espFp(it)){ver[eu]=(+ver[eu]||0)+1;em=agora}
+      it.ver=ver;if(em)it.em=em;
+      el.dataset.ver=JSON.stringify(ver);if(em)el.dataset.em=String(em);
+    }
+    var foram=[];porEid.forEach(function(it,eid){if(!vivos.has(eid))foram.push({eid:eid,em:agora,ver:it.ver||{}})});
+    _espLapides(_mundoAtivo,foram,vivos);
+  };
+  /* ── M17 · lápides: o que foi apagado de vez aqui, para ir à lixeira do outro ── */
+  function _espLapides(mundo,novas,vivos){
+    var k='vox_esp_lapides__'+mundo,l=lsJ(k,[]),antes=l.length;
+    if(!Array.isArray(l))l=[];
+    if(vivos)l=l.filter(function(x){return !vivos.has(x.eid)});
+    var tem=new Set(l.map(function(x){return x.eid}));
+    (novas||[]).forEach(function(x){if(!tem.has(x.eid)){l.unshift(x);tem.add(x.eid)}});
+    if(l.length>3000)l=l.slice(0,3000);
+    if(l.length!==antes||(novas&&novas.length))lsS(k,l);
+  }
+
+  /* ── M16 · juntar por parte ── */
+  function _espCmpVer(a,b){
+    a=a||{};b=b||{};var A=false,B=false;
+    Object.keys(a).concat(Object.keys(b)).forEach(function(k){var x=+a[k]||0,y=+b[k]||0;if(x>y)A=true;else if(y>x)B=true});
+    return A&&B?'dois':A?'a':B?'b':'igual';
+  }
+  function _espMaxVer(a,b){var r=Object.assign({},a||{});Object.keys(b||{}).forEach(function(k){r[k]=Math.max(+r[k]||0,+b[k]||0)});return r}
+  function _espLcs(a,b){
+    var n=a.length,m=b.length;if(n*m>4000000)return null;
+    var d=[];for(var i=0;i<=n;i++){d.push(new Uint16Array(m+1))}
+    for(i=n-1;i>=0;i--)for(var j=m-1;j>=0;j--)d[i][j]=a[i]===b[j]?d[i+1][j+1]+1:Math.max(d[i+1][j],d[i][j+1]);
+    var r=[];i=0;j=0;
+    while(i<n&&j<m){if(a[i]===b[j]){r.push([i,j]);i++;j++}else if(d[i+1][j]>=d[i][j+1])i++;else j++}
+    return r;
+  }
+  /* Partes de um texto em linhas. Com o ancestral (o que os dois tinham no
+     último encontro): igual / mudou só em a / só em b / mudou nos dois.
+     Sem ancestral: o que é de um lado só entra sozinho. */
+  function _espPartes(o,a,b){
+    var A=String(a).split('\n'),B=String(b).split('\n'),partes=[],saida=[],ok=true;
+    function bloco(co,ca,cb){
+      var so=co===null?null:co.join('\n'),sa=ca.join('\n'),sb=cb.join('\n');
+      if((co===null||!co.length)&&!ca.length&&!cb.length)return;
+      if(sa===sb){if(ca.length){saida.push.apply(saida,ca);partes.push({k:'igual',t:sa})}return}
+      if(co!==null&&sa===so){saida.push.apply(saida,cb);partes.push(so?{k:'b',t:sb,antes:so}:{k:'b',t:sb});return}
+      if(co!==null&&sb===so){saida.push.apply(saida,ca);partes.push(so?{k:'a',t:sa,antes:so}:{k:'a',t:sa});return}
+      if(co===null&&!cb.length){saida.push.apply(saida,ca);partes.push({k:'a',t:sa});return}
+      if(co===null&&!ca.length){saida.push.apply(saida,cb);partes.push({k:'b',t:sb});return}
+      ok=false;partes.push({k:'dois',a:sa,b:sb});saida.push.apply(saida,ca);
+    }
+    if(o===undefined||o===null){
+      var l=_espLcs(A,B);if(!l)return {ok:false,texto:a,partes:[{k:'dois',a:a,b:b}]};
+      var ia=0,ib=0;
+      l.concat([[A.length,B.length]]).forEach(function(p){
+        bloco(null,A.slice(ia,p[0]),B.slice(ib,p[1]));
+        if(p[0]<A.length){saida.push(A[p[0]]);partes.push({k:'igual',t:A[p[0]]})}
+        ia=p[0]+1;ib=p[1]+1;
+      });
+    }else{
+      var O=String(o).split('\n'),ma=_espLcs(O,A),mb=_espLcs(O,B);
+      if(!ma||!mb)return {ok:false,texto:a,partes:[{k:'dois',a:a,b:b}]};
+      var pa={},pb={};ma.forEach(function(p){pa[p[0]]=p[1]});mb.forEach(function(p){pb[p[0]]=p[1]});
+      var io=0,ja=0,jb=0;
+      for(var i=0;i<=O.length;i++){
+        var fim=i===O.length;
+        if(!fim&&(pa[i]===undefined||pb[i]===undefined))continue;
+        var xa=fim?A.length:pa[i],xb=fim?B.length:pb[i];
+        if(xa<ja||xb<jb)continue;
+        bloco(O.slice(io,i),A.slice(ja,xa),B.slice(jb,xb));
+        if(!fim){saida.push(O[i]);partes.push({k:'igual',t:O[i]})}
+        io=i+1;ja=xa+1;jb=xb+1;
+      }
+    }
+    /* junta as partes iguais vizinhas (a tela mostra um parágrafo por parte) */
+    var j=[];partes.forEach(function(p){var u=j[j.length-1];if(u&&u.k==='igual'&&p.k==='igual')u.t+='\n'+p.t;else j.push(p)});
+    return {ok:ok,texto:saida.join('\n'),partes:j};
+  }
+  function _espTitulo(tx){return String(tx||'').split('\n')[0]}
+  function _espCorpo(tx){var l=String(tx||'').split('\n');l.shift();return l.join('\n')}
+  /* Junta duas versões do mesmo card. Campo que mudou de um lado só entra;
+     tags que mudaram nos dois somam; o resto que mudou nos dois tem um
+     desempate fixo (o mesmo nos dois aparelhos). Texto: título e corpo por
+     linhas; se as duas mexeram na mesma linha, é conflito (vai para o
+     Comparar, T13). */
+  function _espJuntarItens(L,R,anc,euId,outroId){
+    var res=Object.assign({},L),ganhaLa=String(outroId)>String(euId);
+    var ks={};Object.keys(L).concat(Object.keys(R)).forEach(function(k){ks[k]=1});
+    ['eid','ver','em','text','fantasma'].forEach(function(k){delete ks[k]});
+    Object.keys(ks).forEach(function(k){
+      var l=_espCanon(L[k]),r=_espCanon(R[k]),a=anc?_espCanon(anc[k]):null;
+      if(l===r)return;
+      var poeR=function(){if(R[k]===undefined)delete res[k];else res[k]=copia(R[k])};
+      if(anc&&l===a)return poeR();
+      if(anc&&r===a)return;
+      if(k==='tags'){var u=(L.tags||[]).slice();(R.tags||[]).forEach(function(x){if(u.indexOf(x)<0)u.push(x)});res.tags=u;return}
+      if(ganhaLa)poeR();
+    });
+    var tl=String(L.text||''),tr=String(R.text||''),ta=anc&&anc.text!==undefined?String(anc.text):undefined,conflito=false;
+    if(tl!==tr){
+      if(ta!==undefined&&tl===ta)res.text=tr;
+      else if(ta!==undefined&&tr===ta)res.text=tl;
+      else{
+        var t1=_espTitulo(tl),t2=_espTitulo(tr),t0=ta!==undefined?_espTitulo(ta):undefined,tit;
+        if(t1===t2)tit=t1;else if(t0!==undefined&&t1===t0)tit=t2;else if(t0!==undefined&&t2===t0)tit=t1;else{conflito=true;tit=t1}
+        var c=_espPartes(ta!==undefined?_espCorpo(ta):undefined,_espCorpo(tl),_espCorpo(tr));
+        if(!c.ok||ta===undefined)conflito=conflito||!c.ok||(ta===undefined);
+        res.text=conflito?tl:(c.texto?tit+'\n'+c.texto:tit);
+      }
+    }
+    res.ver=conflito?(L.ver||{}):_espMaxVer(L.ver,R.ver);
+    var em=Math.max(+L.em||0,+R.em||0);if(em)res.em=em;
+    delete res.fantasma;
+    return {item:res,conflito:conflito};
+  }
+  /* Ancestral = como o card estava nos dois no último encontro deste par. */
+  function _espAncChave(outroId,mundo){return 'vox_esp_anc__'+outroId+'__'+mundo}
+  async function _espAncLer(outroId,mundo){var v=await _idbGetBruto(_espAncChave(outroId,mundo)).catch(function(){return null});return v&&typeof v==='object'?v:{}}
+  async function _espAncGravar(outroId,mundo,itens,junto){
+    var a=junto?await _espAncLer(outroId,mundo):{};
+    itens.forEach(function(it){if(it&&it.eid&&!it.fantasma){var c={};for(var k in it)if(k!=='ver'&&k!=='em')c[k]=it[k];a[it.eid]=c}});
+    await _idbSetBruto(_espAncChave(outroId,mundo),a);
+  }
+  /* depois do clone, os dois guardam o que ficou igual como ancestral */
+  async function _espAncDoClone(outroId,pacs){
+    for(var i=0;i<pacs.length;i++){var h=pacs[i]&&pacs[i].idb&&pacs[i].idb.vox_history;if(Array.isArray(h))await _espAncGravar(outroId,pacs[i].id,h,false)}
+  }
+
+  /* ── conflitos, guardados e junções (para o Comparar da T13) ── */
+  function _espConflitos(){var l=lsJ('vox_esp_conflitos',[]);return Array.isArray(l)?l:[]}
+  function _espConflitosGravar(l){lsS('vox_esp_conflitos',l.slice(0,100))}
+  function _espConflitoPor(eid){return _espConflitos().filter(function(c){return c.eid===eid})[0]||null}
+  function _espHora(ms){try{return ms?new Date(+ms).toLocaleString(getLocale(),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}catch(e){return ''}}
+  function _espLado(dev,item){return {id:dev.id,nome:dev.nome,curto:dev.nome,tipo:dev.tipo||'computador',hora:_espHora(item&&item.em)}}
+  async function comparar(eid){
+    var c=eid?_espConflitoPor(eid):(_espConflitos().filter(function(x){return x.mundo===_mundoAtivo})[0]||_espConflitos()[0]);
+    if(!c)return null;
+    var eu=_espEu(),L=c.local,R=c.remoto,o=c.anc;
+    var t1=_espTitulo(L.text),t2=_espTitulo(R.text),t0=o!=null?_espTitulo(o):undefined,titulo;
+    if(t1===t2)titulo={k:'igual',t:t1};
+    else if(t0!==undefined&&t1===t0)titulo={k:'b',t:t2,antes:t0};
+    else if(t0!==undefined&&t2===t0)titulo={k:'a',t:t1,antes:t0};
+    else titulo={k:'dois',a:t1,b:t2};
+    var p=_espPartes(o!=null?_espCorpo(o):undefined,_espCorpo(L.text),_espCorpo(R.text));
+    var ta=L.tags||[],tb=R.tags||[];
+    return {eid:c.eid,mundoId:c.mundo,rascunho:!!c.rascunho,a:_espLado(eu,L),b:_espLado(c.outro,R),titulo:titulo,
+      tags:{comuns:ta.filter(function(x){return tb.indexOf(x)>=0}),a:ta.filter(function(x){return tb.indexOf(x)<0}),b:tb.filter(function(x){return ta.indexOf(x)<0})},
+      partes:p.partes.filter(function(x){return x.k!=='igual'||x.t!==''||p.partes.length===1})};
+  }
+  async function juntar(eid,escolhas){
+    var c=_espConflitoPor(eid),cmp=await comparar(eid);
+    if(!c||!cmp)return {ok:false,motivo:'nao_achei'};
+    var r=window._espJuntarLocal?window._espJuntarLocal(cmp,escolhas||[]):null;
+    if(!r)return {ok:false,motivo:'sem_tela'};
+    if(r.faltam)return {ok:false,motivo:'falta-escolher',faltam:r.faltam};
+    var corpo=r.resultado.partes.filter(function(p){return p.k==='igual'||p.t!==''}).map(function(p){return p.t});
+    var texto=r.resultado.titulo+(corpo.length?'\n'+corpo.join('\n'):'');
+    var novo=Object.assign({},c.local,{text:texto,tags:r.resultado.tags,ver:_espMaxVer(c.local.ver,c.remoto.ver)});
+    var jid='j'+Date.now().toString(36)+sorte(),ag=Date.now();
+    var gs=lsJ('vox_esp_guardados',[]);if(!Array.isArray(gs))gs=[];
+    var meus=r.guardados.map(function(g,i){return {id:jid+'_'+i,juncaoId:jid,eid:eid,mundo:c.mundo,de:g.de==='a'?_espEu().nome:c.outro.nome,t:g.t,em:ag}});
+    lsS('vox_esp_guardados',meus.concat(gs).slice(0,500));
+    var js=lsJ('vox_esp_juncoes',[]);if(!Array.isArray(js))js=[];
+    js.unshift({id:jid,eid:eid,mundo:c.mundo,antes:c.local,conflito:c,em:ag});lsS('vox_esp_juncoes',js.slice(0,30));
+    _espConflitosGravar(_espConflitos().filter(function(x){return x.eid!==eid}));
+    await _espGravarItens(c.mundo,[novo],{deFora:false});
+    emitir({tipo:'juntado',eid:eid,juncaoId:jid});
+    return {ok:true,juncaoId:jid,resultado:r.resultado,guardados:r.guardados};
+  }
+  async function desfazerJuncao(id){
+    var js=lsJ('vox_esp_juncoes',[]),j=(Array.isArray(js)?js:[]).filter(function(x){return x.id===id})[0];
+    if(!j)return {ok:false};
+    NAO_CONTAR.add(j.eid);
+    await _espGravarItens(j.mundo,[j.antes],{deFora:true});
+    var l=_espConflitos().filter(function(x){return x.eid!==j.eid});l.unshift(j.conflito);_espConflitosGravar(l);
+    lsS('vox_esp_guardados',lsJ('vox_esp_guardados',[]).filter(function(g){return g.juncaoId!==id}));
+    lsS('vox_esp_juncoes',js.filter(function(x){return x.id!==id}));
+    emitir({tipo:'desfeito',juncaoId:id});
+    return {ok:true};
+  }
+
+  /* ── M16/M17/M18 · Atualizar entre dois aparelhos da família ──
+     Os dois trocam o estado (todos os mundos abertos, só texto), cada um
+     calcula o relatório igual, as fotos que faltam vão nos dois sentidos e
+     cada um grava o que é dele. Mundo trancado fica de fora (sem a senha não
+     dá para juntar card por card). */
+  async function _espEstadoSinc(){
+    try{if(!window._espTravado&&typeof saveHistory==='function')saveHistory()}catch(e){}
+    var mundos=[],tranc=[];
+    var lista=_mundosLista();
+    for(var i=0;i<lista.length;i++){
+      var m=lista[i];
+      if(_cofreDe(m.id)){tranc.push(m.nome);continue}
+      var h=await _espHist(m.id);
+      if(h!=null&&!Array.isArray(h)){tranc.push(m.nome);continue}
+      mundos.push({id:m.id,meta:m,itens:h||[],pastas:_espPastasMundo(m.id),lapides:lsJ('vox_esp_lapides__'+m.id,[])});
+    }
+    return {mundos:mundos,trancados:tranc,fotos:await _espFotosListar(),minis:Array.from(_espMinisLer()),aparelho:_espEu(),recorte:_espMeuRecorte(),jeito:_espMeuJeito()};
+  }
+  async function _espTrocarEstado(cx){
+    if(cx.sincEu&&cx.sincOutro&&Date.now()-cx.sincEm<120000)return;
+    cx.sincEnviando=true;
+    try{
+      cx.sincEu=await _espEstadoSinc();cx.sincEm=Date.now();
+      await cx.enviarGrande({t:'sinc-estado',estado:cx.sincEu});
+      if(!cx.sincOutro||Date.now()-(cx.sincOutroEm||0)>120000){var m=await cx.esperar('sinc-estado',120000);cx.sincOutro=m.estado;cx.sincOutroEm=Date.now()}
+    }finally{cx.sincEnviando=false}
+  }
+  function _espVazioRel(){return {iguais:0,novos:{aqui:0,la:0},maisNovos:{aqui:0,la:0},mudaramNosDois:0,precisamDeVoce:0,apagados:{aqui:0,la:0}}}
+  /* O cálculo: o que muda AQUI, e o relatório (igual nos dois lados, cada um
+     do seu ponto de vista: "aqui" é este aparelho). */
+  async function _espCalcular(cx){
+    var eu=cx.sincEu,la=cx.sincOutro,euId=eu.aparelho.id,laId=la.aparelho.id;
+    var meuRec=_espMeuRecorte(),meuJeito=_espMeuJeito();
+    var porId={};la.mundos.forEach(function(m){porId[m.id]=m});
+    var meus={};eu.mundos.forEach(function(m){meus[m.id]=m});
+    var rel={mundos:[],total:_espVazioRel(),fotos:{vemPraCa:0,vaoPraLa:0},trancados:eu.trancados.concat(la.trancados.filter(function(n){return eu.trancados.indexOf(n)<0}))};
+    var plano=[],querFotos=new Map(),tenho=new Set(eu.fotos);
+    var ids=Object.keys(meus).concat(Object.keys(porId).filter(function(id){return !meus[id]}));
+    for(var x=0;x<ids.length;x++){
+      var id=ids[x],M=meus[id],O=porId[id];
+      var r=Object.assign({id:id,nome:(M||O).meta.nome},_espVazioRel());
+      var p={mundo:id,meta:(M||O).meta,novoMundo:!M,itens:[],pastasNovas:[],conflitos:[],ancestrais:[]};
+      if(M&&!O&&la.trancados.indexOf(M.meta.nome)>=0){rel.mundos.push(r);continue}
+      if(!M&&eu.trancados.indexOf(O.meta.nome)>=0){rel.mundos.push(r);continue}
+      var anc=await _espAncLer(laId,id);
+      var L={},R={};(M?M.itens:[]).forEach(function(it){if(it&&it.eid)L[it.eid]=it});(O?O.itens:[]).forEach(function(it){if(it&&it.eid)R[it.eid]=it});
+      var lapL=new Set((M?M.lapides:[]).map(function(z){return z.eid})),lapR=new Set((O?O.lapides:[]).map(function(z){return z.eid}));
+      var sel=_espSelecao(meuRec,id),dentro=sel&&sel!=='tudo'?_espDentro(sel,(O||M).pastas):null;
+      var noRecorte=function(it){return sel==='tudo'||(dentro&&dentro.has(it.folder||''))};
+      var eids=Object.keys(L).concat(Object.keys(R).filter(function(e){return !L[e]}));
+      eids.forEach(function(e){
+        var l=L[e],o=R[e];
+        if(l&&!o){
+          if(lapR.has(e)&&!l.del){r.apagados.aqui++;p.itens.push(Object.assign({},l,{del:1,delAt:new Date().toISOString()}))}
+          else if(!l.fantasma&&!(O&&O.lapides&&lapR.has(e)))r.novos.aqui++;
+          return;
+        }
+        if(!l&&o){
+          if(lapL.has(e)){if(!o.del)r.apagados.la++;return}
+          if(o.fantasma)return;
+          r.novos.la++;
+          var vem=noRecorte(o)?o:_espFantasma(o);
+          p.itens.push(vem);if(!vem.fantasma)p.ancestrais.push(o);
+          return;
+        }
+        if(o.fantasma&&l.fantasma)return;
+        if(o.fantasma)return;
+        if(l.fantasma){
+          if(_espFp(l)===_espFp(_espFantasma(o)))return;
+          var vf=noRecorte(o)?o:_espFantasma(o);p.itens.push(vf);if(!vf.fantasma)p.ancestrais.push(o);r.maisNovos.la++;return;
+        }
+        if(_espFp(l)===_espFp(o)){r.iguais++;p.ancestrais.push(l);return}
+        var cmp=_espCmpVer(l.ver,o.ver);
+        if(cmp==='igual'){r.iguais++;return}   /* mesma versão escrita de outro jeito */
+        if(cmp==='a'){r.maisNovos.aqui++;return}
+        if(cmp==='b'){r.maisNovos.la++;p.itens.push(o);p.ancestrais.push(o);return}
+        r.mudaramNosDois++;
+        var j=_espJuntarItens(l,o,anc[e],euId,laId);
+        if(j.conflito){r.precisamDeVoce++;p.conflitos.push({eid:e,mundo:id,outro:{id:laId,nome:la.aparelho.nome,tipo:la.aparelho.tipo},quando:Date.now(),local:j.item,remoto:o,anc:anc[e]?anc[e].text:null});if(_espFp(j.item)!==_espFp(l))p.itens.push(j.item)}
+        else{p.itens.push(j.item);p.ancestrais.push(j.item)}
+      });
+      /* pastas que só existem lá */
+      if(O){var tem={};(M?M.pastas:[]).forEach(function(f){tem[f.id]=1});O.pastas.forEach(function(f){if(!tem[f.id])p.pastasNovas.push(f)})}
+      /* fotos que este aparelho precisa, no jeito dele */
+      if(meuJeito!=='texto')p.itens.forEach(function(it){
+        (it.fantasma?(it.images||[]).slice(0,1):(it.images||[])).forEach(function(i){if(i&&i.k){var modo=(it.fantasma||meuJeito==='mini')?'mini':'cheia';if(!querFotos.has(i.k)||modo==='cheia')querFotos.set(i.k,modo)}});
+        if(it.vozK&&meuJeito==='tudo'&&!it.fantasma)querFotos.set(it.vozK,'cheia');
+      });
+      rel.mundos.push(r);plano.push(p);
+      ['iguais','mudaramNosDois','precisamDeVoce'].forEach(function(k){rel.total[k]+=r[k]});
+      ['novos','maisNovos','apagados'].forEach(function(k){rel.total[k].aqui+=r[k].aqui;rel.total[k].la+=r[k].la});
+    }
+    var laTem=new Set(la.fotos),oferta=new Map();
+    querFotos.forEach(function(modo,k){if(laTem.has(k))oferta.set(k,modo)});
+    var quero=_espQueFalta(oferta,tenho);
+    rel.fotos.vemPraCa=quero.length;
+    return {relatorio:rel,plano:plano,quero:quero,modos:oferta};
+  }
+  async function relatorio(cx){
+    cx=cx||CX;if(!cx||!cx.aberta)return null;
+    await _espTrocarEstado(cx);
+    var c=await _espCalcular(cx);
+    /* o que vai para lá é o que o outro vai pedir: conta do ponto de vista dele */
+    return c.relatorio;
+  }
+  async function atualizar(cx){
+    cx=cx||CX;
+    if(ANDANDO)throw new Error('já tem um clone andando');
+    if(!cx||!cx.aberta||!cx.outro){emitir({tipo:'falhou',motivo:'rede',podeRetomar:true});return {ok:false,motivo:'rede'}}
+    var C=ANDANDO={cx:cx,cancelado:false,sinc:true,mp:0,mt:0,fp:0,ft:0};
+    _espTelaAcesa(true);
+    try{
+      cx.enviar({t:'sinc-pedido'});
+      await cx.esperar('sinc-pedido',300000);
+      cx.sincEu=null;cx.sincOutro=null;
+      await _espTrocarEstado(cx);
+      var calc=await _espCalcular(cx);
+      /* as fotos vão nos dois sentidos ao mesmo tempo */
+      var modos=calc.modos;
+      await Promise.all([
+        (async function(){
+          var q=await cx.esperar('sinc-quero',300000),ks=q.ks||[];
+          for(var i=0;i<ks.length;i++){_espChecar(C);await _espMandarFoto2(cx,ks[i].k,ks[i].mini)}
+        })(),
+        (async function(){
+          await cx.enviarGrande({t:'sinc-quero',ks:calc.quero.map(function(k){return {k:k,mini:modos.get(k)==='mini'}})});
+          C.ft=calc.quero.length;
+          await _espReceberFotos(cx,C,calc.quero,null,function(n){C.fp=n;_espProgresso(C,'fotos')});
+        })()
+      ]);
+      cx.enviar({t:'sinc-fotos-ok'});
+      await cx.esperar('sinc-fotos-ok',300000);
+      var r=await _espSincAplicar(cx,calc);
+      cx.sincEu=null;cx.sincOutro=null;
+      _espFamiliaConhecerSem(cx.outro);
+      emitir({tipo:'atualizado',relatorio:calc.relatorio,conflitos:r.conflitos,rascunhos:r.rascunhos});
+      return {ok:true,relatorio:calc.relatorio,conflitos:r.conflitos,rascunhos:r.rascunhos};
+    }catch(e){
+      var m=C.cancelado?'cancelado':(e&&e.motivo)||'rede';
+      if(['rede','cancelado'].indexOf(m)<0)m='rede';
+      emitir({tipo:'falhou',motivo:m,podeRetomar:true});
+      return {ok:false,motivo:m};
+    }finally{ANDANDO=null;_espTelaAcesa(false)}
+  }
+  function _espFamiliaConhecerSem(outro){var l=_espFamiliaLer();l.forEach(function(x){if(x.id===outro.id)x.vistoEm=Date.now()});_espFamiliaGravar(l)}
+  async function _espSincAplicar(cx,calc){
+    var laId=cx.outro.id,conflitos=[],rascunhos=[];
+    var lista=_mundosLista(),mudouLista=false;
+    for(var i=0;i<calc.plano.length;i++){
+      var p=calc.plano[i];
+      if(p.novoMundo){lista.push(p.meta);mudouLista=true}
+      /* pastas novas */
+      if(p.pastasNovas.length){
+        if(p.mundo===_mundoAtivo&&typeof folders!=='undefined'){p.pastasNovas.forEach(function(f){if(!folders.some(function(x){return x.id===f.id}))folders.push(Object.assign({},f))});try{saveFolders();renderFolders()}catch(e){}}
+        else{var fs=_espPastasMundo(p.mundo);p.pastasNovas.forEach(function(f){if(!fs.some(function(x){return x.id===f.id}))fs.push(f)});LS.set(_espChave(p.mundo,'vox_folders'),JSON.stringify(fs))}
+      }
+      /* M18: no mundo aberto, card em que a pessoa está escrevendo agora não é trocado */
+      var gravar=[];
+      p.itens.forEach(function(it){
+        if(p.mundo===_mundoAtivo){
+          var el=document.querySelector('#cardsList .card[data-eid="'+String(it.eid).replace(/"/g,'')+'"]');
+          var escrevendo=el&&((document.activeElement&&el.contains(document.activeElement))||(Date.now()-(ULTIMO[it.eid]||0)<8000));
+          if(escrevendo){
+            var agora=(_historyCache||[]).filter(function(x){return x.eid===it.eid})[0]||it;
+            var c={eid:it.eid,mundo:p.mundo,outro:{id:cx.outro.id,nome:cx.outro.nome,tipo:cx.outro.tipo},quando:Date.now(),local:agora,remoto:it,anc:null,rascunho:true};
+            p.conflitos.push(c);rascunhos.push(it.eid);emitir({tipo:'rascunho',eid:it.eid});
+            return;
+          }
+        }
+        gravar.push(it);
+      });
+      if(gravar.length){
+        await _espGravarItens(p.mundo,gravar,{deFora:true});
+        /* rascunho antigo (M18) de um card que agora chegou sem briga: some */
+        var ok1=new Set(gravar.map(function(x){return x.eid}));
+        _espConflitosGravar(_espConflitos().filter(function(x){return !(x.rascunho&&ok1.has(x.eid))}));
+      }
+      if(p.conflitos.length){
+        var l=_espConflitos().filter(function(x){return !p.conflitos.some(function(c){return c.eid===x.eid})});
+        _espConflitosGravar(p.conflitos.concat(l));
+        p.conflitos.forEach(function(c){conflitos.push(c.eid)});
+      }
+      var ok=p.ancestrais.filter(function(a){return !p.conflitos.some(function(c){return c.eid===a.eid})});
+      if(ok.length)await _espAncGravar(laId,p.mundo,ok,true);
+    }
+    if(mudouLista)lsS('vox_mundos',lista);
+    return {conflitos:conflitos,rascunhos:rascunhos};
+  }
+
+  /* ── M19 · formato .vox: zip com vox.json (índice), mundos/<id>.json e
+     fotos/<chave>. Texto comprimido (deflate) quando o navegador sabe;
+     fotos guardadas como estão (já são comprimidas; as do cofre vão cifradas).
+     M20 · ler só o índice: o leitor usa só file.size e file.slice, então
+     abre do HD ou do cartão sem carregar o arquivo inteiro. ── */
+  var CRC=null;
+  function _espCrc(u8){
+    if(!CRC){CRC=new Uint32Array(256);for(var n=0;n<256;n++){var c=n;for(var k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;CRC[n]=c>>>0}}
+    var x=0xFFFFFFFF;for(var i=0;i<u8.length;i++)x=CRC[(x^u8[i])&255]^(x>>>8);return (x^0xFFFFFFFF)>>>0;
+  }
+  async function _espDeflate(u8,volta){
+    var S=volta?window.DecompressionStream:window.CompressionStream;if(typeof S!=='function')return null;
+    return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new S('deflate-raw'))).arrayBuffer());
+  }
+  async function _espZip(entradas){
+    var partes=[],central=[],pos=0,enc=new TextEncoder();
+    for(var i=0;i<entradas.length;i++){
+      var e=entradas[i],cru=e.dados,crc=_espCrc(cru),dados=cru,met=0;
+      if(e.comprimir){var c=await _espDeflate(cru).catch(function(){return null});if(c&&c.length<cru.length){dados=c;met=8}}
+      var nm=enc.encode(e.nome),lh=new DataView(new ArrayBuffer(30));
+      lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);lh.setUint16(8,met,true);
+      lh.setUint16(10,0,true);lh.setUint16(12,0x21,true);lh.setUint32(14,crc,true);lh.setUint32(18,dados.length,true);
+      lh.setUint32(22,cru.length,true);lh.setUint16(26,nm.length,true);lh.setUint16(28,0,true);
+      partes.push(lh.buffer,nm,dados);
+      var ch=new DataView(new ArrayBuffer(46));
+      ch.setUint32(0,0x02014b50,true);ch.setUint16(4,20,true);ch.setUint16(6,20,true);ch.setUint16(8,0x0800,true);ch.setUint16(10,met,true);
+      ch.setUint16(12,0,true);ch.setUint16(14,0x21,true);ch.setUint32(16,crc,true);ch.setUint32(20,dados.length,true);ch.setUint32(24,cru.length,true);
+      ch.setUint16(28,nm.length,true);ch.setUint32(42,pos,true);
+      central.push(ch.buffer,nm);
+      pos+=30+nm.length+dados.length;
+    }
+    var cdTam=0;central.forEach(function(b){cdTam+=b.byteLength});
+    var fim=new DataView(new ArrayBuffer(22));
+    fim.setUint32(0,0x06054b50,true);fim.setUint16(8,entradas.length,true);fim.setUint16(10,entradas.length,true);
+    fim.setUint32(12,cdTam,true);fim.setUint32(16,pos,true);
+    return new Blob(partes.concat(central,[fim.buffer]),{type:'application/zip'});
+  }
+  async function _espZipAbrir(file){
+    var tam=file.size,cauda=Math.min(tam,65557),b=new Uint8Array(await file.slice(tam-cauda,tam).arrayBuffer()),dv=new DataView(b.buffer),f=-1;
+    for(var i=b.length-22;i>=0;i--)if(dv.getUint32(i,true)===0x06054b50){f=i;break}
+    if(f<0)throw new Error('não é .vox');
+    var n=dv.getUint16(f+10,true),cdTam=dv.getUint32(f+12,true),cdPos=dv.getUint32(f+16,true);
+    var cd=new DataView(await file.slice(cdPos,cdPos+cdTam).arrayBuffer()),dec=new TextDecoder(),ent={},p=0;
+    for(var k=0;k<n;k++){
+      if(cd.getUint32(p,true)!==0x02014b50)throw new Error('índice do .vox estragado');
+      var met=cd.getUint16(p+10,true),crc=cd.getUint32(p+16,true),ct=cd.getUint32(p+20,true),ut=cd.getUint32(p+24,true),nl=cd.getUint16(p+28,true),xl=cd.getUint16(p+30,true),cl=cd.getUint16(p+32,true),off=cd.getUint32(p+42,true);
+      var nome=dec.decode(new Uint8Array(cd.buffer,cd.byteOffset+p+46,nl));
+      ent[nome]={met:met,crc:crc,ct:ct,ut:ut,off:off};p+=46+nl+xl+cl;
+    }
+    return {
+      nomes:Object.keys(ent),
+      tem:function(nome){return !!ent[nome]},
+      ler:async function(nome){
+        var e=ent[nome];if(!e)return null;
+        var lh=new DataView(await file.slice(e.off,e.off+30).arrayBuffer());
+        var ini=e.off+30+lh.getUint16(26,true)+lh.getUint16(28,true);
+        var d=new Uint8Array(await file.slice(ini,ini+e.ct).arrayBuffer());
+        if(e.met===8){d=await _espDeflate(d,true);if(!d)throw new Error('este navegador não abre .vox comprimido')}
+        if(_espCrc(d)!==e.crc)throw new Error('arquivo do .vox estragado: '+nome);
+        return d;
+      }
+    };
+  }
+  async function salvarVox(opc){
+    opc=opc||{};
+    try{if(!window._espTravado&&typeof saveHistory==='function')saveHistory();if(!window._espTravado&&typeof saveFolders==='function')saveFolders()}catch(e){}
+    var enc=new TextEncoder(),todos=_mundosLista(),quais=opc.mundos?todos.filter(function(m){return opc.mundos.indexOf(m.id)>=0}):todos;
+    var entradas=[],idxM=[],usadas=new Set(),trancado=false;
+    for(var i=0;i<quais.length;i++){
+      var pac=await _espMundoPacote(quais[i]),h=pac.idb.vox_history;
+      if(Array.isArray(h))h.forEach(function(it){(it&&it.images||[]).forEach(function(x){if(x&&x.k)usadas.add(x.k)});if(it&&it.vozK)usadas.add(it.vozK)});else if(h)trancado=true;
+      var nome='mundos/'+quais[i].id+'.json';
+      entradas.push({nome:nome,dados:enc.encode(JSON.stringify(pac)),comprimir:true});
+      idxM.push({id:quais[i].id,nome:quais[i].nome,trancado:!!pac.cofre||(!!h&&!Array.isArray(h)),cards:_espCardsDe(pac),pastas:_espPastasDe(pac).length,arquivo:nome});
+    }
+    var todas=await _espFotosListar(),ks=opc.fotos===false?[]:((!opc.mundos||trancado)?todas:todas.filter(function(k){return usadas.has(k)}));
+    var minis=_espMinisLer(),idxF=[];
+    for(var j=0;j<ks.length;j++){
+      var f=await _espFotoLer(ks[j]).catch(function(){return null});if(!f)continue;
+      var u=new Uint8Array(f.buf);
+      entradas.push({nome:'fotos/'+ks[j],dados:u,comprimir:false});
+      idxF.push({k:ks[j],arquivo:'fotos/'+ks[j],bytes:u.length,mime:f.mime,w:f.w,h:f.h,mini:minis.has(ks[j])||undefined});
+    }
+    var eu=_espEu();
+    var indice={formato:'vox',v:1,app:typeof VOX_VERSION!=='undefined'?VOX_VERSION:'',criadoEm:new Date().toISOString(),aparelho:{nome:eu.nome,tipo:eu.tipo},mundos:idxM,fotos:idxF};
+    entradas.unshift({nome:'vox.json',dados:enc.encode(JSON.stringify(indice)),comprimir:true});
+    var blob=await _espZip(entradas);
+    var d=new Date(),dd=function(n){return String(n).padStart(2,'0')};
+    return {blob:blob,nome:'vox-'+d.getFullYear()+'-'+dd(d.getMonth()+1)+'-'+dd(d.getDate())+'.vox',indice:indice};
+  }
+  async function _espEhZip(file){try{var b=new Uint8Array(await file.slice(0,2).arrayBuffer());return b[0]===0x50&&b[1]===0x4b}catch(e){return false}}
+  async function lerIndice(file){
+    var z=await _espZipAbrir(file),d=await z.ler('vox.json');
+    if(!d)throw new Error('não é .vox');
+    return JSON.parse(new TextDecoder().decode(d));
+  }
+  async function lerCardsDoVox(file,mundoId){
+    var z=await _espZipAbrir(file),d=await z.ler('mundos/'+mundoId+'.json');
+    if(!d)return null;
+    var pac=JSON.parse(new TextDecoder().decode(d)),h=pac.idb&&pac.idb.vox_history;
+    if(!Array.isArray(h))return {mundoId:mundoId,trancado:true,cards:[],pastas:[]};
+    return {mundoId:mundoId,trancado:false,cards:h.filter(function(it){return it&&!it.del}),pastas:_espPastasDe(pac)};
+  }
+  async function lerFotoDoVox(file,k){
+    var z=await _espZipAbrir(file),d=await z.ler('vox.json');
+    var idx=JSON.parse(new TextDecoder().decode(d)),info=(idx.fotos||[]).filter(function(f){return f.k===k})[0];
+    var u=await z.ler('fotos/'+k);if(!u)return null;
+    return new Blob([u],{type:(info&&info.mime)||''});
+  }
+  /* Abrir um .vox: igual a chegar de um clone (ponto de restauração antes,
+     "Antes da Base", recibo com Desfazer). Arquivo antigo (.json) vai pelo
+     caminho de sempre do app. */
+  async function abrirVox(file,opc){
+    opc=opc||{};
+    if(!(await _espEhZip(file))){if(typeof _importFile==='function'){_importFile(file);return {ok:true,formato:'antigo'}}return {ok:false,motivo:'formato'}}
+    if(ANDANDO)return {ok:false,motivo:'clone_andando'};
+    var z=await _espZipAbrir(file),idx=JSON.parse(new TextDecoder().decode(await z.ler('vox.json')));
+    if(!idx||idx.formato!=='vox')return {ok:false,motivo:'formato'};
+    var quais=(idx.mundos||[]).filter(function(m){return !opc.mundos||opc.mundos.indexOf(m.id)>=0});
+    var pontoId=await _espPontoCriar(),tenho=new Set(await _espFotosListar()),novas=[],minis=_espMinisLer();
+    for(var i=0;i<(idx.fotos||[]).length;i++){
+      var f=idx.fotos[i];if(tenho.has(f.k)&&!(minis.has(f.k)&&!f.mini))continue;
+      var u=await z.ler(f.arquivo);if(!u)continue;
+      await _imgSalvarIndexedDB(f.k,u.buffer.slice(u.byteOffset,u.byteOffset+u.byteLength),f.mime||'',f.w||0,f.h||0);
+      if(f.mini)minis.add(f.k);else minis.delete(f.k);
+      novas.push(f.k);
+    }
+    _espMinisGravar(minis);
+    var pacs=[];
+    for(var j=0;j<quais.length;j++){var d=await z.ler(quais[j].arquivo);if(d)pacs.push(JSON.parse(new TextDecoder().decode(d)))}
+    _espTravar();
+    await _espAplicar(pacs);
+    var cards=0;pacs.forEach(function(p){cards+=_espCardsDe(p)});
+    var r={id:'r'+Date.now().toString(36)+sorte(),quando:Date.now(),de:t('arquivo .vox')+(file.name?' '+file.name:''),para:'aqui',mundos:pacs.length,cards:cards,fotos:(idx.fotos||[]).length,conferido:true,papel:'destino',pontoId:pontoId};
+    await _idbSetBruto('vox_esp_recibo_fotos_'+r.id,novas);
+    _espReciboGuardar(r);
+    try{LS.set('vox_esp_recibo_novo',r.id)}catch(e){}
+    emitir({tipo:'pronto',reciboId:r.id});
+    if(!opc.semRecarregar)setTimeout(function(){location.reload()},600);
+    return {ok:true,reciboId:r.id,mundos:pacs.length,cards:cards};
+  }
+
+  /* o outro aparelho pede coisas sem ninguém esperando aqui */
+  OUVINTES.push(function(cx,m){
+    if(m.t==='pedir'){_espAtenderPedido(cx,m).catch(function(){});return true}
+    if(m.t==='sinc-pedido'&&!ANDANDO)emitir({tipo:'atualizar-pedido',outro:cx.outro?{id:cx.outro.id,nome:cx.outro.nome}:null});
+    if(m.t==='sinc-estado'){
+      cx.sincOutro=m.estado;cx.sincOutroEm=Date.now();
+      /* responde com o meu, se ninguém aqui pediu ainda */
+      if(!cx.sincEnviando&&!(cx.sincEu&&Date.now()-cx.sincEm<120000)){
+        cx.sincEnviando=true;
+        _espEstadoSinc().then(function(e){cx.sincEu=e;cx.sincEm=Date.now();return cx.enviarGrande({t:'sinc-estado',estado:e})}).catch(function(){}).then(function(){cx.sincEnviando=false});
+      }
+      return true;
+    }
+    return false;
+  });
+  R.comparar=comparar;R.juntar=juntar;R.desfazerJuncao=desfazerJuncao;
+
   var V=window.VoxEsp;
   if(V){
     V.esperarOutro=esperarOutro;
@@ -66985,15 +67830,32 @@ html:not(.esp-on) .esp-so{display:none!important}
     V.desligar=function(){if(CX)CX.fechar();return true};
     V.eu=function(){var e=_espEu();return {id:e.id,nome:e.nome,tipo:e.tipo}};
     V.andando=function(){return !!ANDANDO};
+    /* fases 2 a 4 (M11 a M20) */
+    V.miniatura=_espMiniatura;          // M11  (k) → {buf,mime,w,h,mini} | null
+    V.ehMiniatura=function(k){return _espMinisLer().has(k)};
+    V.medirPastas=medirPastas;          // M14  (mundoId?) → {pastas:[{id,nome,parentId,cards,fotos,bytesTexto,bytesFotos,comFilhas}],semPasta,total}
+    V.definirJeito=definirJeito;        // M12  (aparelhoId,'tudo'|'mini'|'texto')
+    V.definirRecorte=definirRecorte;    // M12  (aparelhoId,null | {mundos:{id:'tudo'|{pastas:[...]}}})
+    V.trazer=trazer;                    // M13  ({eid,mundoId?}|{k}) → {ok,eids,fotos} | {ok:false,motivo:'base_fechada'}
+    V.relatorio=relatorio;              // M16  () → relatório do Atualizar (sem mudar nada)
+    V.atualizar=atualizar;              // M16–M18 () → {ok,relatorio,conflitos,rascunhos}
+    V.conflitos=function(){return copia(_espConflitos()).map(function(c){return {eid:c.eid,mundoId:c.mundo,rascunho:!!c.rascunho,de:c.outro&&c.outro.nome,quando:c.quando}})};
+    V.guardados=function(){return copia(lsJ('vox_esp_guardados',[]))};
+    V.salvarVox=salvarVox;              // M19  (opc?) → {blob,nome,indice}
+    V.abrirVox=abrirVox;                // M19  (file,opc?) → {ok,reciboId} (arquivo antigo .json vai pelo caminho de sempre)
+    V.lerIndice=lerIndice;              // M20  (file) → índice, lendo só o fim do arquivo
+    V.lerCardsDoVox=lerCardsDoVox;      // M20  (file,mundoId)
+    V.lerFotoDoVox=lerFotoDoVox;        // M20  (file,k) → Blob
   }
-  window._espMotor={_espFotoLer:_espFotoLer,_espFamiliaLer:_espFamiliaLer,_espPontoCriar:_espPontoCriar,_espPontoRestaurar:_espPontoRestaurar,_espFotosListar:_espFotosListar,_espAplicar:_espAplicar,_espMundoPacote:_espMundoPacote,ESP_LIMITES:ESP_LIMITES};
+  window._espMotor={_espPartes:_espPartes,_espJuntarItens:_espJuntarItens,_espCmpVer:_espCmpVer,_espZipAbrir:_espZipAbrir,_espFotoLer:_espFotoLer,_espFamiliaLer:_espFamiliaLer,_espPontoCriar:_espPontoCriar,_espPontoRestaurar:_espPontoRestaurar,_espFotosListar:_espFotosListar,_espAplicar:_espAplicar,_espMundoPacote:_espMundoPacote,ESP_LIMITES:ESP_LIMITES};
   try{Object.assign(I18N_EN,{
     'Navegador':'Browser','Tablet Android':'Android tablet','Celular Android':'Android phone',
     'Computador Windows':'Windows computer','Computador Linux':'Linux computer',
     'Celular':'Phone','Tablet':'Tablet','Computador':'Computer','Aparelho':'Device','Mundo':'World',
     '{m} mundos, {c} cards':'{m} worlds, {c} cards','{f} fotos':'{f} photos',
     'Ponto de restauração do destino':'Restore point on the receiving device',
-    'Antes da Base':'Before the Base','antes da Base':'before the Base'
+    'Antes da Base':'Before the Base','antes da Base':'before the Base',
+    'arquivo .vox':'.vox file'
   })}catch(e){}
 })();
 </script>

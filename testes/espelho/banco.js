@@ -604,6 +604,170 @@ async function passarDoLimite({ A, B, ok }) {
   ok(JSON.stringify(await retrato(B)) === JSON.stringify(antes) && (await A.ver(() => VoxEsp.familia().length)) === 1, 'nada mudou, e ninguém entrou na família');
 }
 
+// ── Fases 2 a 4 (M11 a M20) ──
+// Foto grande de mentira (ruído: não comprime), para a miniatura ter o que diminuir.
+const fotoGrande = (X, pasta, texto, lado = 1400) => X.ver(async o => {
+  const c = document.createElement('canvas'); c.width = o.lado; c.height = Math.round(o.lado * 0.75);
+  const g = c.getContext('2d'), d = g.createImageData(c.width, c.height);
+  for (let i = 0; i < d.data.length; i += 4) { d.data[i] = Math.random() * 255; d.data[i + 1] = Math.random() * 255; d.data[i + 2] = (i / 4) % 255; d.data[i + 3] = 255; }
+  g.putImageData(d, 0, 0);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
+  const k = await imgSalvar(blob, c.width, c.height);
+  addCard(o.texto, null, 0, 'texto', '', true, null, new Date(Date.UTC(2026, 10, 2, 9, 0, 0)).toISOString(), [], '', 'livre', false, o.pasta, '[]', [{ k, w: c.width, h: c.height }]);
+  saveHistory(); await new Promise(r => setTimeout(r, 300));
+  return { k, bytes: blob.size };
+}, { pasta, texto, lado });
+const eidDe = (X, comeco) => X.ver(c => { saveHistory(); const it = _historyCache.find(x => (x.text || '').startsWith(c)); return it && it.eid; }, comeco);
+const cardDe = (X, eid) => X.ver(e => { saveHistory(); return _historyCache.find(x => x.eid === e) || null; }, eid);
+// Muda o texto de um card como a pessoa (sem o evento de digitar, a não ser que peça).
+const editar = (X, eid, f, digitar) => X.ver(o => {
+  const c = document.querySelector(`#cardsList .card[data-eid="${o.eid}"]`), ta = c.querySelector('textarea');
+  ta.value = new Function('t', 'return ' + o.f)(ta.value);
+  if (o.digitar) { ta.focus(); ta.dispatchEvent(new Event('input', { bubbles: true })); }
+  saveHistory(); return ta.value;
+}, { eid, f: f.toString().replace(/^t\s*=>\s*/, ''), digitar: !!digitar });
+const recarregarEsperar = async X => { await X.page.reload(); await X.page.waitForFunction(() => typeof addCard === 'function' && Array.isArray(_historyCache), null, { timeout: 30000 }); await X.page.waitForTimeout(1500); };
+
+async function miniEPastas({ A, ok }) {
+  await A.semear(SEMENTE);
+  const g = await fotoGrande(A, 'fEsp2', 'Planta da casa, foto grande.');
+  const m = await A.ver(() => VoxEsp.medirPastas());
+  const p1 = m.pastas.find(p => p.id === 'fEsp1'), p2 = m.pastas.find(p => p.id === 'fEsp2');
+  ok(p1 && p2 && p1.cards === 2 && p2.cards === 2 && p1.comFilhas.cards === 4 && m.semPasta.cards === 1 && m.total.cards === 5, `M14 cards por pasta: Obra ${p1 && p1.cards} (com a filha ${p1 && p1.comFilhas.cards}), Orçamentos ${p2 && p2.cards}, soltas ${m.semPasta.cards}`);
+  ok(p2.fotos === 3 && p1.comFilhas.fotos === 4 && p2.bytesFotos > g.bytes && p1.comFilhas.bytesFotos >= p2.bytesFotos && p1.bytesTexto > 0, `M14 fotos e bytes: Orçamentos ${p2.fotos} fotos, ${p2.bytesFotos} bytes`);
+  const mi = await A.ver(async k => { const r = await VoxEsp.miniatura(k); const r2 = await VoxEsp.miniatura(k); return { w: r.w, h: r.h, bytes: r.buf.byteLength, mini: r.mini, mime: r.mime, igual: r2.buf.byteLength === r.buf.byteLength }; }, g.k);
+  ok(mi.mini && mi.w <= 320 && mi.h <= 320 && mi.bytes <= 25000 && mi.mime === 'image/jpeg' && mi.igual, `M11 miniatura de ${Math.round(g.bytes / 1024)} KB virou ${mi.w}x${mi.h}, ${Math.round(mi.bytes / 1024)} KB (guardada: a segunda vez vem pronta)`);
+  const pequena = await A.ver(async () => { const k = _historyCache.find(x => x.images && x.images.length && x.images[0].w === 64).images[0].k; const r = await VoxEsp.miniatura(k); return r && !r.mini; });
+  ok(pequena, 'M11 foto que já é pequena vai como está');
+  const lista = await A.ver(async () => (await _espMotor._espFotosListar()).filter(k => /^espmini_/.test(k)).length);
+  ok(lista === 0, 'a miniatura não entra na lista de fotos (não é clonada como foto)');
+}
+
+async function recorteETrazer({ A, B, ok }) {
+  await semearBase(A);
+  const g = await fotoGrande(A, 'fEsp2', 'Planta da casa, foto grande.');
+  const eB = await B.ver(() => VoxEsp.eu());
+  await B.ver(id => { VoxEsp.definirJeito(id, 'mini'); VoxEsp.definirRecorte(id, { mundos: { m1: { pastas: ['fEsp1'] } } }); }, eB.id);
+  ok(await conectar(A, B), 'encontro');
+  const { rA, resB } = await clonar(A, B);
+  ok(rA.ok && resB && resB.ok, 'clone com recorte terminou');
+  const h = await B.ver(async () => ({ m1: await _idbGetBruto('vox_history'), v: await _idbGetBruto('vox_history__mEsp2'), t: await _idbGetBruto('vox_history__mEspT') }));
+  const cheio = h.m1.filter(it => !it.fantasma).map(it => it.text.slice(0, 20)).sort(), fant = h.m1.filter(it => it.fantasma);
+  ok(cheio.length === 4 && fant.length === 1 && fant[0].text.startsWith('Lista de compras'), `M12 recorte "Obra da casa" (com a filha): ${cheio.length} cards inteiros, ${fant.length} fantasma`);
+  ok(h.v.length === 2 && h.v.every(it => it.fantasma && it.eid), 'M12 o mundo fora do recorte chegou como fantasma (título e eid)');
+  ok(h.t && h.t.__cofre, 'mundo trancado vai inteiro (cifrado)');
+  const mi = await B.ver(async k => ({ mini: VoxEsp.ehMiniatura(k), bytes: (await _espMotor._espFotoLer(k)).buf.byteLength }), g.k);
+  ok(mi.mini && mi.bytes <= 25000, `M12 jeito "mini": a foto grande chegou em miniatura (${Math.round(mi.bytes / 1024)} KB de ${Math.round(g.bytes / 1024)} KB)`);
+  ok(await conectar(A, B), 'encontro de novo');
+  const eidF = h.v[0].eid;
+  const r1 = await B.ver(e => VoxEsp.trazer({ eid: e, mundoId: 'mEsp2' }), eidF);
+  const depois = await B.ver(async e => (await _idbGetBruto('vox_history__mEsp2')).find(it => it.eid === e), eidF);
+  ok(r1.ok && depois && !depois.fantasma && depois.text === h.v[0].text, 'M13 trazer o card fantasma: veio inteiro da Base');
+  const r2 = await B.ver(k => VoxEsp.trazer({ k }), g.k);
+  const f2 = await B.ver(async k => ({ mini: VoxEsp.ehMiniatura(k), bytes: (await _espMotor._espFotoLer(k)).buf.byteLength }), g.k);
+  ok(r2.ok && !f2.mini && f2.bytes === g.bytes, `M13 trazer a foto inteira (${Math.round(f2.bytes / 1024)} KB)`);
+  await A.ver(() => VoxEsp.desligar());
+  await esperar(() => B.ver(() => !VoxEsp.conexao()), 15000);
+  const r3 = await B.ver(e => VoxEsp.trazer({ eid: e }), h.v[1].eid);
+  ok(!r3.ok && r3.motivo === 'base_fechada', 'M13 Base fechada: responde base_fechada');
+}
+
+async function atualizarJuntar({ A, B, ok }) {
+  await A.semear({ cards: [
+    { texto: 'Mercado\nleite\npão\novos' },
+    { texto: 'Reunião\nfalar do prazo' },
+    { texto: 'Viagem\nsaída às 8\nlevar casaco' },
+    { texto: 'Apagar depois\nnada' },
+    { texto: 'Escrevendo\nlinha um' },
+  ] });
+  ok(await conectar(A, B), 'encontro');
+  const c = await clonar(A, B);
+  ok(c.rA.ok && c.resB && c.resB.ok, 'clone');
+  const e = {}; for (const [n, t] of [['m', 'Mercado'], ['r', 'Reunião'], ['v', 'Viagem'], ['a', 'Apagar'], ['w', 'Escrevendo']]) e[n] = await eidDe(A, t);
+  const v0 = await cardDe(A, e.m);
+  ok(v0.ver && Object.values(v0.ver)[0] === 1 && (await cardDe(B, e.m)).ver[Object.keys(v0.ver)[0]] === 1, 'M15 cada card tem a versão de quem escreveu, e o clone leva igual');
+  // A e B mexem em linhas diferentes do mesmo card; tags num, texto no outro; a mesma linha nos dois.
+  await editar(A, e.m, t => t.replace('leite', 'leite sem lactose'));
+  await editar(B, e.m, t => t.replace('ovos', 'ovos caipira'));
+  await A.ver(id => { const c = document.querySelector(`.card[data-eid="${id}"]`); c.dataset.tags = '#trabalho'; saveHistory(); }, e.r);
+  await editar(B, e.r, t => t + '\nlevar o notebook');
+  await editar(A, e.v, t => t.replace('saída às 8', 'saída às 7'));
+  await editar(B, e.v, t => t.replace('saída às 8', 'saída às 9'));
+  ok((await cardDe(A, e.m)).ver[Object.keys(v0.ver)[0]] === 2, 'M15 editar aqui aumenta só a minha conta');
+  await A.ver(id => { document.querySelector(`.card[data-eid="${id}"]`).remove(); saveHistory(); }, e.a);
+  await B.ver(() => { addCard('Nota nova do celular', null, 0, 'texto', '', true); saveHistory(); });
+  await editar(A, e.w, t => t + '\nlinha dois de A');
+  ok(await conectar(A, B), 'encontro de novo');
+  const rel = await A.ver(() => VoxEsp.relatorio());
+  ok(rel && rel.total.mudaramNosDois === 3 && rel.total.novos.la === 1 && rel.total.precisamDeVoce === 1 && rel.total.maisNovos.aqui === 1, `M16 relatório antes: ${JSON.stringify(rel && rel.total)}`);
+  await B.ver(id => { const ta = document.querySelector(`.card[data-eid="${id}"] textarea`); ta.focus(); ta.dispatchEvent(new Event('input', { bubbles: true })); }, e.w);
+  const [ra, rb] = await Promise.all([A.ver(() => VoxEsp.atualizar()), B.ver(() => VoxEsp.atualizar())]);
+  ok(ra.ok && rb.ok, 'Atualizar terminou dos dois lados');
+  const mA = (await cardDe(A, e.m)).text, mB = (await cardDe(B, e.m)).text;
+  ok(mA === 'Mercado\nleite sem lactose\npão\novos caipira' && mB === mA, 'M16 linhas diferentes do mesmo card: juntou sozinho nos dois');
+  const rA2 = await cardDe(A, e.r), rB2 = await cardDe(B, e.r);
+  ok(rA2.text.endsWith('levar o notebook') && rA2.tags.includes('#trabalho') && rB2.tags.includes('#trabalho') && rB2.text === rA2.text, 'M16 tag num aparelho e texto no outro: os dois ficam');
+  ok(ra.conflitos.includes(e.v) && rb.conflitos.includes(e.v) && (await cardDe(A, e.v)).text.includes('às 7') && (await cardDe(B, e.v)).text.includes('às 9'), 'M16 a mesma linha nos dois: vira "precisa de você", cada um fica com o seu');
+  const cmp = await B.ver(id => VoxEsp.comparar(id), e.v);
+  ok(cmp && cmp.eid === e.v && cmp.titulo.k === 'igual' && cmp.partes.some(p => p.k === 'dois' && p.a.includes('às 9') && p.b.includes('às 7')) && cmp.b.id && cmp.a.nome, 'M16 comparar() no formato da tela T13');
+  const iDois = cmp.partes.findIndex(p => p.k === 'dois');
+  const jn = await B.ver(o => VoxEsp.juntar(o.id, o.esc), { id: e.v, esc: cmp.partes.map((p, i) => i === iDois ? 'b' : null) });
+  ok(jn.ok && (await cardDe(B, e.v)).text.includes('às 7') && jn.guardados.some(g => g.t.includes('às 9')), 'M16 juntar(): fica a escolhida, a outra vai para Guardados');
+  const del = await cardDe(B, e.a);
+  ok(del && del.del === 1, 'M17 apagado de vez em A foi para a lixeira de B');
+  ok((await eidDe(A, 'Nota nova do celular')), 'card novo de B chegou em A');
+  const wB = await cardDe(B, e.w);
+  ok(rb.rascunhos.includes(e.w) && !wB.text.includes('linha dois de A') && (await B.ver(() => VoxEsp.conflitos())).some(x => x.eid === e.w && x.rascunho), 'M18 card que B estava escrevendo não foi trocado: virou rascunho para comparar');
+  // Desfazer a junção volta o conflito; juntar de novo; e o próximo Atualizar leva a escolha para A.
+  const dj = await B.ver(id => VoxEsp.desfazerJuncao(id), jn.juncaoId);
+  ok(dj.ok && (await cardDe(B, e.v)).text.includes('às 9') && (await B.ver(() => VoxEsp.conflitos())).some(x => x.eid === e.v), 'M16 desfazerJuncao(): volta como estava');
+  await B.ver(o => VoxEsp.juntar(o.id, o.esc), { id: e.v, esc: cmp.partes.map((p, i) => i === iDois ? 'b' : null) });
+  await B.ver(() => document.activeElement && document.activeElement.blur());
+  await dorme(8200);
+  const [ra2, rb2] = await Promise.all([A.ver(() => VoxEsp.atualizar()), B.ver(() => VoxEsp.atualizar())]);
+  ok(ra2.ok && rb2.ok && (await cardDe(A, e.v)).text === (await cardDe(B, e.v)).text && (await cardDe(A, e.v)).text.includes('às 7') && !ra2.conflitos.includes(e.v), 'o segundo Atualizar leva a escolha de B para A');
+  ok((await cardDe(B, e.w)).text.includes('linha dois de A') && !(await B.ver(() => VoxEsp.conflitos())).some(x => x.eid === e.w), 'M18 depois que B parou de escrever, o card de A chegou (e o rascunho saiu da lista)');
+}
+
+async function arquivoVox({ A, B, ok }) {
+  await semearBase(A);
+  const g = await fotoGrande(A, 'fEsp1', 'Planta grande.', 1200);
+  const r = await A.ver(async () => {
+    const v = await VoxEsp.salvarVox();
+    const u = new Uint8Array(await v.blob.arrayBuffer()); let s = '';
+    for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192));
+    window.__vox = v.blob;
+    return { nome: v.nome, tam: v.blob.size, d: btoa(s), idx: v.indice };
+  });
+  ok(/^vox-\d{4}-\d\d-\d\d\.vox$/.test(r.nome) && r.idx.formato === 'vox' && r.idx.mundos.length === 3 && r.idx.fotos.length === 4, `M19 salvarVox: ${r.nome}, ${Math.round(r.tam / 1024)} KB, ${r.idx.mundos.length} mundos, ${r.idx.fotos.length} fotos`);
+  ok(r.idx.mundos.find(m => m.id === 'mEspT').trancado && r.idx.mundos.find(m => m.id === 'm1').cards === 5, 'M19 o índice diz o que tem (cards, trancado)');
+  const ler = await A.ver(async k => {
+    let lidos = 0; const f = window.__vox;
+    const contando = { size: f.size, slice: (a, b) => { lidos += b - a; return f.slice(a, b); } };
+    const idx = await VoxEsp.lerIndice(contando), soIndice = lidos;
+    const cs = await VoxEsp.lerCardsDoVox(contando, 'mEsp2');
+    const foto = await VoxEsp.lerFotoDoVox(f, k);
+    return { mundos: idx.mundos.length, soIndice, tam: f.size, cards: cs.cards.map(c => c.text).sort(), foto: foto.size };
+  }, g.k);
+  ok(ler.mundos === 3 && ler.soIndice < ler.tam / 4, `M20 lerIndice leu ${Math.round(ler.soIndice / 1024)} KB de ${Math.round(ler.tam / 1024)} KB`);
+  ok(ler.cards.length === 2 && ler.cards[0] === 'Hotel perto da praia.' && ler.foto === g.bytes, 'M20 lê os cards de um mundo e uma foto, sem abrir tudo');
+  await B.semear({ cards: [{ texto: 'Nota que já estava no B.' }] });
+  const ab = await B.ver(async d => {
+    const file = new File([Uint8Array.from(atob(d), c => c.charCodeAt(0))], 'copia.vox');
+    return VoxEsp.abrirVox(file, { semRecarregar: true });
+  }, r.d);
+  ok(ab.ok && ab.reciboId && ab.mundos === 3, 'M19 abrirVox em outro aparelho');
+  await recarregarEsperar(B);
+  const a = await retrato(A), b = await retrato(B);
+  ok(JSON.stringify(b.mEsp2.cards) === JSON.stringify(a.mEsp2.cards) && b.m1.cards.some(c => c[0] === 'Nota que já estava no B.') && b.mEspT.cru === a.mEspT.cru, 'tudo chegou, o que havia foi para "Antes da Base", o trancado igual');
+  const ks = r.idx.fotos.map(f => f.k);
+  ok(await bytesFotos(B, ks) === await bytesFotos(A, ks), 'fotos com os mesmos bytes');
+  ok((await B.ver(() => VoxEsp.recibos()))[0].papel === 'destino', 'recibo do .vox (com Desfazer)');
+  const antigo = await B.ver(async () => VoxEsp.abrirVox(new File(['{"app":"vox","history":[{"text":"Nota do backup antigo.","dt":"2025-01-01T10:00:00.000Z"}],"folders":[]}'], 'antigo.json')));
+  ok(antigo.ok && antigo.formato === 'antigo', 'arquivo antigo (.json) vai pelo caminho de sempre');
+  await esperar(() => B.ver(() => [...document.querySelectorAll('#cardsList .card textarea')].some(t => t.value === 'Nota do backup antigo.')), 15000);
+}
+
 const TESTES_ESP = [
   ['espelho: clone completo', cloneCompleto],
   ['espelho: Wi-Fi caindo no meio', wifiCaindo],
@@ -612,6 +776,10 @@ const TESTES_ESP = [
   ['espelho: Desfazer', desfazer],
   ['espelho: plano que não cabe', naoCabe],
   ['espelho: passar do limite', passarDoLimite],
+  ['M11/M14: miniatura e medição por pasta', miniEPastas],
+  ['M12/M13: recorte, jeito e trazer ao tocar', recorteETrazer],
+  ['M15-M18: Atualizar, juntar, lixeira, rascunho', atualizarJuntar],
+  ['M19/M20: arquivo .vox', arquivoVox],
 ];
 
 // WebKit (Playwright no Windows) não tem WebRTC: o canal não roda nele. Este
@@ -659,6 +827,8 @@ const TESTES = MOTOR === 'webkit' ? [
   ['regressão pacote de mundo com fotos', regressaoPacoteMundo],
   ['M1: id próprio de card', idCard],
   ['webkit: motor do Espelho sem o canal', motorSemCanal],
+  ['M11/M14: miniatura e medição por pasta', miniEPastas],
+  ['M19/M20: arquivo .vox', arquivoVox],
 ] : [
   ['wifi: canal vox entre dois aparelhos', canalWifi],
   ['wifi: regressão Transferir pasta', regressaoPastaWifi],
