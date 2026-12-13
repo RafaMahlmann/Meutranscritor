@@ -625,6 +625,45 @@ async function telasEncontro({ A, B, ok }) {
   ok(await B.ver(() => !document.querySelector('#espFluxo.on')), 'Esc fecha a janela');
 }
 
+// ── Frente Telas: o clone inteiro pelas telas (T4 em diante) ──
+async function encontroPelasTelas(A, B) {
+  await ouvir(A); await ouvir(B);
+  for (const X of [A, B]) await X.ver(() => { VoxEsp.ligar(true); _espAbrirEncontro(); });
+  await B.page.click('#espFluxo [data-esp-fx="mostrar"]');
+  await B.page.waitForSelector('#espFluxo [data-esp-cod]', { timeout: 20000 });
+  const cod = (await B.page.textContent('#espFluxo [data-esp-cod]')).replace(/\s/g, '');
+  await A.page.click('#espFluxo [data-esp-fx="ler"]');
+  await A.page.fill('#espFxCod', cod);
+  await A.page.click('#espFluxo [data-esp-fx="conectar"]');
+  if (!await esperar(() => B.ver(() => _espFluxo.estado().tela === 'deixar'), 40000)) return false;
+  await B.page.click('#espFluxo [data-esp-fx="deixar"]');
+  return esperar(async () => (await A.ver(() => _espFluxo.estado().tela)) === 'plano' && (await B.ver(() => _espFluxo.estado().tela)) === 'plano', 30000);
+}
+async function telasClone({ A, B, ok }) {
+  await semearBase(A);
+  const antesA = await retrato(A);
+  ok(await encontroPelasTelas(A, B), 'encontro pelas telas: os dois chegam ao plano');
+  const base0 = await A.ver(() => VoxEsp.planejar().baseId);
+  if (base0 !== 'aqui') {
+    await A.page.click('#espFluxo [data-esp-fx="pltroca"]');
+    ok(await A.ver(() => !!document.querySelector('#espFluxo .esp-pl-nota')), 'Trocar a Base: a coroa vai para o A e aparece a nota da sugestão');
+  }
+  const pl = await A.ver(() => ({ base: document.querySelector('#espFluxo .esp-pl-ap.base > span:nth-of-type(2)').textContent, eu: VoxEsp.eu().nome, vere: document.querySelector('#espFluxo .esp-pl-vere').className, linhas: document.querySelectorAll('#espFluxo .esp-pl-ls li').length }));
+  ok(pl.base === pl.eu && /folga|apertado/.test(pl.vere) && pl.linhas === 3, `plano no A: coroa no próprio A (${pl.base}), ${pl.vere.replace('esp-pl-vere ', '')}, 3 linhas`);
+  const recarga = B.page.waitForEvent('load', { timeout: 180000 }).catch(() => null);
+  await A.page.click('#espFluxo [data-esp-fx="plconfirma"]');
+  ok(await esperar(() => A.ver(() => _espFluxo.estado().tela === 'aguardando' || _espFluxo.estado().tela === 'progresso'), 5000), 'A: Confirmar → esperando o outro');
+  const pedido = await esperar(() => B.ver(() => !!document.querySelector('#espFluxo [data-esp-fx="plrecusa"]')), 30000);
+  ok(pedido, 'B: o pedido do A abre o plano com Confirmar e Agora não');
+  if (pedido) ok(/quer clonar/.test(await B.page.textContent('#espFluxo .tx-title')), 'B: título diz quem quer clonar');
+  await B.page.click('#espFluxo [data-esp-fx="plconfirma"]');
+  ok(!!(await recarga), 'B recarrega no fim do clone');
+  await B.page.waitForFunction(() => typeof addCard === 'function' && Array.isArray(_historyCache), null, { timeout: 30000 }); await B.page.waitForTimeout(1500);
+  const depB = await retrato(B);
+  ok(Object.keys(antesA).every(id => depB[id]) && JSON.stringify(depB.m1.cards) === JSON.stringify(antesA.m1.cards), 'os mundos do A chegaram no B pelas telas');
+  globalThis.__telasCloneA = A; globalThis.__telasCloneB = B;
+}
+
 const TESTES_ESP = [
   ['espelho: clone completo', cloneCompleto],
   ['espelho: Wi-Fi caindo no meio', wifiCaindo],
@@ -687,6 +726,7 @@ const TESTES = MOTOR === 'webkit' ? [
   ['M1: id próprio de card', idCard],
   ...TESTES_ESP,
   ['telas: encontro (T2)', telasEncontro],
+  ['telas: clone (T4 a T6)', telasClone],
 ];
 
 (async () => {
