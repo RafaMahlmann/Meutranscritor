@@ -2634,6 +2634,14 @@ body.dio-k-pele .dio-q{all:unset;cursor:pointer;display:block;box-sizing:border-
 body.dio-k-pele .dio-q span{display:inline-block}
 body.dio-k-pele .dio-q span::after{content:" ↻";font-style:normal;font-size:.55em;color:var(--ch-ink2);vertical-align:.25em}
 body.dio-k-pele .dio-q:focus-visible{outline:2px solid var(--dioK-acc);outline-offset:3px}
+/* Plano 43 · B1: com a CNV a manchete é fixa e a pergunta de apoio troca no ↻ */
+.dio-q-fixa{cursor:default!important}
+body.dio-k-pele .dio-q-fixa span::after{content:none}
+.dio-cnv-ajuda{margin:-4px 0 12px;font-size:15px;line-height:1.45;color:var(--ch-ink2,var(--text2))}
+.dio-cnv-h{color:var(--ch-ink,var(--text));display:inline-block}
+.dio-cnv-troca{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;margin:-6px 0 -6px 2px;border-radius:50%;border:1px solid var(--dioK-line2,currentColor);background:none;color:inherit;font:inherit;font-size:17px;cursor:pointer;vertical-align:middle;transition:transform .09s cubic-bezier(.22,1,.36,1)}
+.dio-cnv-troca:active{transform:scale(.96)}
+.dio-cnv-troca:focus-visible{outline:2px solid var(--dioK-acc,#c98a1c);outline-offset:2px}
 .dio-k-perg-pe{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
 body.dio-k-pele .dio-trilhas{display:flex;flex-wrap:wrap;gap:6px}
 body.dio-k-pele .dio-trilhas button{border:1px solid var(--dioK-line2);background:transparent;color:var(--ch-ink2);border-radius:999px;min-height:40px;padding:0 13px;font-size:13px;font-weight:600;cursor:pointer}
@@ -13295,7 +13303,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.14.15';
+const VOX_VERSION='2026.12.14.16';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -14115,6 +14123,10 @@ function applyStaticI18n(){
 }
 // Dicionário PT→EN (gettext-style: chave = texto original em português).
 let I18N_EN={
+// Plano 43 (Diário com sentimentos)
+"Como foi seu dia?":"How was your day?","Se ajudar:":"If it helps:","Outra pergunta":"Another question",
+"Diário com sentimentos":"Journal with feelings","Depois de falar, o Vox sugere palavras para o que você sentiu e o que importa para você. As sugestões vêm de uma lista neste aparelho, sem IA.":"After you speak, Vox suggests words for what you felt and what matters to you. The suggestions come from a list on this device, no AI.",
+"Como as palavras falam de você":"How the words talk about you","Para as frases saírem do seu jeito.":"So the sentences come out your way.","cansada":"tired (she)","cansado":"tired (he)","cansade":"tired (they)",
 // ── Botão Pastas em tinta índigo (10/11/2026) ──
 "Suas pastas moram aqui. Toque para abrir e guardar suas notas por assunto.":"Your folders live here. Tap to open them and keep your notes by topic.",
 "{n} notas fora de pasta":"{n} notes outside a folder",
@@ -55028,7 +55040,9 @@ var _dioPergAtual='',_dioPergN=0,_dioPendente=null;
 function _dioMomento(d){const h=(d||new Date()).getHours();return h<12?'manha':h<18?'tarde':'noite'}
 function _dioTrilha(){const t0=_painelLer().diarioTrilha;return DIO_PERGUNTAS[t0]?t0:'livre'}
 function _dioPergunta(n){
-  const d=new Date(),lista=DIO_PERGUNTAS[_dioTrilha()][_dioMomento(d)==='manha'?'manha':'noite'];
+  const d=new Date(),mm=_dioMomento(d)==='manha'?'manha':'noite';
+  // Plano 43 · B1: com a CNV as trilhas saem da tela e as perguntas de todas entram no ↻.
+  const lista=_dioCnvLigada()?[...new Set(DIO_TRILHAS.flatMap(([k])=>(DIO_PERGUNTAS[k]&&DIO_PERGUNTAS[k][mm])||[]))]:DIO_PERGUNTAS[_dioTrilha()][mm];
   const dia=Math.floor((d-new Date(d.getFullYear(),0,0))/864e5);
   return t(lista[(dia+n)%lista.length]);
 }
@@ -55037,15 +55051,22 @@ function _dioPergHtml(){
   // Fase 3 (K): a pergunta vira a manchete da página; o kicker diz o momento
   // do dia e que dá pra trocar (a seta ↻ sai no CSS, via ::after).
   const mom={manha:t('Pergunta da manhã'),tarde:t('Pergunta da tarde'),noite:t('Pergunta da noite')}[_dioMomento()],tr=_dioTrilha();
+  // Plano 43 · B1: com a CNV a manchete é fixa ("Como foi seu dia?") e não muda ao toque;
+  // embaixo, "Se ajudar: <pergunta> ↻" — só o ↻ troca a pergunta de apoio.
+  if(_dioCnvLigada()){const ajuda=_dioPergAtual;if(!_dioPergN)_dioPergAtual=t('Como foi seu dia?');
+    return `<div class="dio-perg dio-cnv-perg"><span class="dio-k">${escHtml(mom)}</span>
+    <b class="dio-q dio-q-fixa"><span>${escHtml(t('Como foi seu dia?'))}</span></b>
+    <p class="dio-cnv-ajuda">${escHtml(t('Se ajudar:'))} <span class="dio-cnv-h" aria-live="polite">${escHtml(ajuda)}</span> <button type="button" class="dio-cnv-troca dio-k-press" onclick="_dioPergTrocar()" aria-label="${escHtml(t('Outra pergunta'))}">↻</button></p>
+    <div class="dio-k-perg-pe"><button type="button" class="dio-falar" onclick="_dioResponder()"><i aria-hidden="true"></i>${escHtml(t('Responder falando'))}</button></div></div>`}
   return `<div class="dio-perg"><span class="dio-k">${escHtml(mom)} · ${escHtml(t('toque para trocar'))}</span>
     <button type="button" class="dio-q" onclick="_dioPergTrocar()" aria-live="polite" aria-label="${escHtml(t('Trocar a pergunta'))}"><span>${escHtml(_dioPergAtual)}</span></button>
     <div class="dio-k-perg-pe"><div class="dio-trilhas" role="radiogroup" aria-label="${escHtml(t('Tipo de pergunta'))}">${DIO_TRILHAS.map(([k,r])=>`<button type="button" role="radio" aria-checked="${k===tr}" class="${k===tr?'on':''}" onclick="_dioTrilhaEscolher('${k}')">${escHtml(t(r))}</button>`).join('')}</div>
     <button type="button" class="dio-falar" onclick="_dioResponder()"><i aria-hidden="true"></i>${escHtml(t('Responder falando'))}</button></div></div>`;
 }
 function _dioPergTrocar(){
-  const el=document.querySelector('#dioTopo .dio-q span');if(!el)return;
+  const cnv=_dioCnvLigada(),el=document.querySelector(cnv?'#dioTopo .dio-cnv-h':'#dioTopo .dio-q span');if(!el)return;
   _dioPergN++;_dioPergAtual=_dioPergunta(_dioPergN);
-  const T=_dioKTAtivo();if(T&&T.pergunta)try{if(T.pergunta(el,_dioPergAtual,_voxReduzMov())===false)return}catch(e){}// plano 40: o tema troca a pergunta do jeito dele
+  const T=cnv?null:_dioKTAtivo();if(T&&T.pergunta)try{if(T.pergunta(el,_dioPergAtual,_voxReduzMov())===false)return}catch(e){}// plano 40: o tema troca a pergunta do jeito dele
   if(_voxReduzMov()){el.textContent=_dioPergAtual;return}
   el.animate([{transform:'translateY(0)',opacity:1},{transform:'translateY(-10px)',opacity:0}],{duration:150,easing:'ease-in'}).onfinish=()=>{
     el.textContent=_dioPergAtual;
@@ -55120,6 +55141,9 @@ function _dioEditar(id){
 // amanhã. Opcional (começa desligada, decisão C): o Vox faz UMA pergunta de volta,
 // e a resposta falada entra como mais uma nota do mesmo dia.
 function _dioVoltaLigada(){return _painelLer().diarioVolta===true}
+// Plano 43 · B0: "Diário com sentimentos" (CNV). Começa desligada; tudo de B1–B6 depende dela.
+function _dioCnvLigada(){return _painelLer().diarioCnv===true}
+function _dioGenero(){const g=_painelLer().diarioGenero;return ['f','m','n'].includes(g)?g:''}
 async function _dioMeuDiaPronto(id){
   const c=document.getElementById(id);if(!c)return;
   _dioCardSinc(c);
@@ -55980,6 +56004,10 @@ function _dioSoSeuAbrir(){
     <div class="dio-linha dio-col"><span class="dio-ic" aria-hidden="true">🗣️</span><span class="dio-tx"><b>${escHtml(t('Meus nomes e meu jeito de falar'))}</b><small>${escHtml(t('Nomes de quem aparece no seu diário e palavras que você usa, separados por vírgula. Se o Vox errar sempre uma palavra, ensine assim: pedo = Pedro.'))}</small></span>
       <textarea class="dio-nomes" rows="2" data-a="nomes" placeholder="${escHtml(t('Ex.: Pedro, Júlia, mano, aff, pedo = Pedro'))}" aria-label="${escHtml(t('Meus nomes e meu jeito de falar'))}">${escHtml(pc.diarioNomes||'')}</textarea></div>
     <div class="dio-linha"><span class="dio-ic" aria-hidden="true">🎙️</span><span class="dio-tx">${_vozLigada()?`<b>${escHtml(t('A voz fica guardada neste aparelho por 30 dias'))}</b><small>${escHtml(t('Cifrada e só aqui, para ouvir de novo e ver a frase acender no Blog. Para desligar: Blog, A cara, Mais ajustes.'))}</small>`:`<b>${escHtml(t('O áudio some quando você fecha o Vox'))}</b><small>${escHtml(t('A fala vira texto no serviço que você escolheu. Enquanto o app está aberto, dá pra ouvir a gravação na nota; ao fechar, fica só o texto, neste aparelho.'))}</small>`}</span></div>
+    <div class="dio-linha"><span class="dio-ic" aria-hidden="true">🫶</span><span class="dio-tx"><b>${escHtml(t('Diário com sentimentos'))}</b><small>${escHtml(t('Depois de falar, o Vox sugere palavras para o que você sentiu e o que importa para você. As sugestões vêm de uma lista neste aparelho, sem IA.'))}</small></span>
+      <button type="button" class="dio-sw${_dioCnvLigada()?' on':''}" role="switch" aria-checked="${_dioCnvLigada()}" data-a="cnv" aria-label="${escHtml(t('Diário com sentimentos'))}"><i></i></button></div>
+    <div class="dio-linha dio-col dio-cnv-gen"${_dioCnvLigada()?'':' hidden'}><span class="dio-ic" aria-hidden="true">✍️</span><span class="dio-tx"><b>${escHtml(t('Como as palavras falam de você'))}</b><small>${escHtml(t('Para as frases saírem do seu jeito.'))}</small></span>
+      <div class="dio-seg" role="radiogroup" aria-label="${escHtml(t('Como as palavras falam de você'))}">${[['f',t('cansada')],['m',t('cansado')],['n',t('cansade')]].map(([v,r])=>`<button type="button" role="radio" aria-checked="${_dioGenero()===v}" class="${_dioGenero()===v?'on':''}" data-a="genero" data-v="${v}">${escHtml(r)}</button>`).join('')}</div></div>
     <div class="dio-linha dio-col"><span class="dio-ic" aria-hidden="true">🙂</span><span class="dio-tx"><b>${escHtml(t('Como marcar o dia'))}</b><small>${escHtml(t('Ao fechar o dia, um toque diz como foi. Ele colore o calendário.'))}</small></span>
       <div class="dio-seg" role="radiogroup" aria-label="${escHtml(t('Como marcar o dia'))}">${humor.map(([v,r])=>`<button type="button" role="radio" aria-checked="${v===hm}" class="${v===hm?'on':''}" data-a="humor" data-v="${v}">${escHtml(r)}</button>`).join('')}</div></div>
     <div class="dio-linha"><span class="dio-ic" aria-hidden="true">⬇️</span><span class="dio-tx"><b>${escHtml(t('Levar tudo com você'))}</b><small>${escHtml(t('Todos os dias do Diário em texto, num arquivo só. Sem assinatura.'))}</small></span>
@@ -55998,6 +56026,8 @@ function _dioSoSeuAbrir(){
     else if(a==='copiar'){const on=!b.classList.contains('on');b.classList.toggle('on',on);b.setAttribute('aria-checked',String(on));_painelGravar({diarioCopiar:on})}
     else if(a==='volta'){const on=!b.classList.contains('on');b.classList.toggle('on',on);b.setAttribute('aria-checked',String(on));_painelGravar({diarioVolta:on})}
     else if(a==='tela'){const on=!b.classList.contains('on');b.classList.toggle('on',on);b.setAttribute('aria-checked',String(on));_painelGravar({diarioTela:on})}
+    else if(a==='cnv'){const on=!b.classList.contains('on');b.classList.toggle('on',on);b.setAttribute('aria-checked',String(on));_painelGravar({diarioCnv:on});const g=ov.querySelector('.dio-cnv-gen');if(g)g.hidden=!on;_dioEntradas().forEach(c=>{try{_dioCardSinc(c)}catch(e){}})}
+    else if(a==='genero'){_painelGravar({diarioGenero:b.dataset.v});ov.querySelectorAll('[data-a="genero"]').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-checked',String(on))})}
     else if(a==='humor'){_painelGravar({diarioHumor:b.dataset.v});ov.querySelectorAll('[data-a="humor"]').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-checked',String(on))})}
     else if(a==='exportar')_dioExportar();
     else if(a==='senha'){fechar();_dioTrancar()}
