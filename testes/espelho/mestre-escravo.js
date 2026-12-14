@@ -1,0 +1,211 @@
+// Espelho · mestre e escravo (14/12/2026) — teste de tela, um aparelho.
+//
+// Confere os 5 pedidos do Rafa: (1) o primeiro toque no Espelho abre a escolha
+// mestre/escravo, com aviso antes de trocar o mestre; (2) a etiqueta sob o
+// Espelho; (3) o teto de aparelhos; (4) "Aparelhos da família" com Adicionar,
+// Trocar e Procurar; (5) ao adicionar, mostrar ou ler o QR (sem câmera, sugere
+// mostrar). O caminho entre dois aparelhos está no banco.js ("papel: ...").
+//
+// Rodar (na raiz do repositório):
+//   node testes/espelho/mestre-escravo.js [chromium|webkit|ambos] [pasta para prints]
+// Sai com código 0 se passou.
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const PW = require('playwright');
+
+const RAIZ = path.resolve(__dirname, '..', '..');
+const QUAIS = (process.argv[2] || 'ambos') === 'ambos' ? ['chromium', 'webkit'] : [process.argv[2]];
+const PRINTS = process.argv[3] || '';
+if (PRINTS) fs.mkdirSync(PRINTS, { recursive: true });
+const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.wasm': 'application/wasm' };
+let falhas = 0;
+
+function servidor() {
+  return new Promise(res => {
+    const s = http.createServer((q, r) => {
+      let p = path.join(RAIZ, decodeURIComponent(q.url.split('?')[0].split('#')[0]));
+      if (p.endsWith('/') || p.endsWith(path.sep)) p += 'index.html';
+      // sem Range o WebKit trava no vídeo da abertura: o teste não precisa dele
+      if (/\.mp4$/.test(p)) { r.writeHead(404); r.end(); return; }
+      fs.readFile(p, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'Content-Type': TIPOS[path.extname(p)] || 'application/octet-stream' }); r.end(d); });
+    });
+    s.listen(0, '127.0.0.1', () => res(s));
+  });
+}
+const tela = pg => pg.evaluate(() => { const m = document.querySelector('#espFluxo.on .tx-modal'); return m ? m.getAttribute('data-esp-tela') : null; });
+const texto = pg => pg.evaluate(() => (document.querySelector('#espFluxo.on .tx-modal') || {}).textContent || '');
+const etiqueta = pg => pg.evaluate(() => { const e = document.querySelector('#espAstro .esp-astro-papel'); return e && !e.hidden ? e.textContent : ''; });
+const clica = (pg, sel) => pg.evaluate(s => { const b = document.querySelector(s); if (!b) throw new Error('não achei ' + s); b.click(); }, sel);
+const visiveis = pg => pg.evaluate(() => [...document.querySelectorAll('#espAstro .esp-roda-it')].filter(w => !w.hidden).map(w => w.querySelector('button').textContent.trim()));
+// o modal cabe inteiro na largura da tela?
+const cabe = pg => pg.evaluate(() => { const m = document.querySelector('#espFluxo.on .tx-modal'); if (!m) return false; const r = m.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1 && m.scrollWidth <= m.clientWidth + 1; });
+
+(async () => {
+  const srv = await servidor();
+  const base = 'http://127.0.0.1:' + srv.address().port;
+  for (const motor of QUAIS) {
+    for (const larg of [1280, 375]) {
+    // O WebKit da CI às vezes fecha a página sozinho, cada vez num passo diferente:
+    // nesse caso, abre um navegador novo e refaz a largura (até 3 vezes).
+    for (let tentativa = 1; tentativa <= 3; tentativa++) {
+      const b = await PW[motor].launch();
+      const linhas = []; let falhasAqui = 0, caiu = false;
+      const ok = (c, m) => { linhas.push((c ? 'OK      ' : 'FALHOU  ') + `[${motor} ${larg}] ` + m); if (!c) falhasAqui++; return c; };
+      const ctx = await b.newContext({ locale: 'pt-BR', viewport: { width: larg, height: larg > 600 ? 860 : 812 } });
+      await ctx.addInitScript(() => { try { localStorage.setItem('vox_cortesia_recusou', '1'); } catch (e) {} });
+      await ctx.route(u => !u.href.startsWith(base), r => r.abort());
+      const pg = await ctx.newPage(); const erros = []; pg.on('pageerror', e => erros.push(e.message));
+      const foto = async n => { if (PRINTS) await pg.screenshot({ path: path.join(PRINTS, `me_${motor}_${larg}_${n}.png`) }); };
+      await pg.goto(base + '/index.html');
+      await pg.waitForFunction(() => typeof addCard === 'function' && window.VoxEsp && window._espFluxo, null, { timeout: 30000 });
+      await pg.waitForTimeout(1500);
+      await pg.evaluate(() => { try { closeIntroVideo(); } catch (e) {} const m = document.getElementById('micOverlay'); if (m) m.style.display = 'none'; });
+      const ent = pg.locator('button[aria-label^="Entrar em"]').first(); if (await ent.count()) { await ent.click().catch(() => {}); await pg.waitForTimeout(1000); }
+      // o céu leva um tempo para abrir (no WebKit em 375 px, mais): espera o planetoide aparecer
+      const astroVisivel = () => pg.evaluate(() => { const b = document.querySelector('#espAstro .esp-astro-bt'); if (!b) return false; const r = b.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth && getComputedStyle(b).visibility !== 'hidden'; });
+      // "Entrar em…" fecha o céu com atraso: confere algumas vezes e reabre se ele fechou
+      for (let i = 0; i < 6; i++) {
+        await pg.waitForTimeout(1500);
+        const on = await pg.evaluate(() => { const g = document.getElementById('galaxia'); return g.classList.contains('on') && !g.classList.contains('abrindo'); });
+        if (on && i >= 1) break;
+        if (!on) await pg.evaluate(() => { try { abrirGalaxia(); } catch (e) {} });
+      }
+      await pg.locator('#espAstro .esp-astro-bt').waitFor({ state: 'visible', timeout: 20000 }).catch(() => {});
+      for (let i = 0; i < 20 && !(await astroVisivel()); i++) await pg.waitForTimeout(500);
+      await pg.waitForTimeout(900);
+      try {
+      ok(await pg.evaluate(() => !!document.querySelector('#espAstro .esp-astro-bt') && !VoxEsp.falso), 'o Espelho está no céu, com o motor de verdade');
+
+      // ── 1. primeiro passo: a escolha ──
+      ok(await etiqueta(pg) === '', 'sem papel escolhido, não há etiqueta');
+      await pg.click('#espAstro .esp-astro-bt'); await pg.waitForTimeout(500);
+      ok(await tela(pg) === 'papel', 'o primeiro toque no Espelho abre a escolha mestre/escravo (não o menu antigo)');
+      const t1 = await texto(pg);
+      ok(/Este aparelho é o mestre de todos/.test(t1) && /Este aparelho segue o mestre \(escravo\)/.test(t1), 'as duas opções com as palavras do Rafa');
+      ok(/Escolher não apaga nada/.test(t1), 'avisa que escolher não apaga nada');
+      ok(await pg.evaluate(() => !document.getElementById('espAstro').classList.contains('aberto')), 'o menu de antes não abriu junto');
+      ok(await cabe(pg), 'a tela da escolha cabe na largura');
+      await foto('1_escolha');
+      await clica(pg, '#espFluxo [data-esp-fx="papelmestre"]'); await pg.waitForTimeout(500);
+      ok(await tela(pg) === 'papelpronto' && /Este aparelho é o mestre/.test(await texto(pg)), 'escolheu mestre: tela de pronto');
+      await foto('1b_pronto');
+      // ── 2. etiqueta ──
+      ok(await etiqueta(pg) === 'mestre', 'embaixo do Espelho aparece "mestre"');
+      ok(await pg.evaluate(() => { const f = VoxEsp.familia(); const eu = _espFluxo.chama('eu'); return f.find(x => x.papel === 'base').id === eu.id; }), 'mestre = a Base da família');
+
+      // ── 5. adicionar: mostrar ou ler ──
+      await clica(pg, '#espFluxo [data-esp-fx="ppadicionar"]'); await pg.waitForTimeout(700);
+      ok(await tela(pg) === 'inicio', '"Adicionar aparelho" abre a tela de ligar');
+      const t5 = await texto(pg);
+      ok(/Adicionar aparelho/.test(t5) && /Este aparelho mostra o QR/.test(t5) && /Este aparelho lê o QR/.test(t5), 'escolhe se este aparelho mostra ou lê o QR');
+      const cam = await pg.evaluate(() => navigator.mediaDevices.enumerateDevices().then(l => l.some(d => d.kind === 'videoinput')).catch(() => null));
+      const sug = await pg.evaluate(() => { const b = document.querySelector('#espFluxo .esp-ad-ops .esp-pp-tag'); return b && b.closest('[data-esp-ad]').getAttribute('data-esp-ad'); });
+      ok(sug === 'mostrar', 'num computador (ou sem câmera), sugere mostrar o QR (' + sug + ')');
+      if (cam === false) ok(/Não achei câmera neste aparelho/.test(await texto(pg)), 'sem câmera: avisa e sugere mostrar');
+      ok(await cabe(pg), 'a tela de adicionar cabe na largura');
+      await foto('5_adicionar');
+      await clica(pg, '#espFluxo [data-esp-ad="ler"]'); await pg.waitForTimeout(400);
+      ok(await tela(pg) === 'ler', '"Este aparelho lê o QR" abre a câmera/código');
+      await pg.evaluate(() => _espFluxo.fechar()); await pg.waitForTimeout(300);
+
+      // menu do mestre
+      await pg.click('#espAstro .esp-astro-bt'); await pg.waitForTimeout(700);
+      const mm = await visiveis(pg);
+      ok(mm.some(x => /Juntar seus aparelhos/.test(x)) && mm.some(x => /Adicionar aparelho/.test(x)) && mm.some(x => /Mestre ou escravo\?/.test(x)) && !mm.some(x => /Receber do mestre/.test(x)), 'menu do mestre: ' + mm.join(' · '));
+      await foto('2_menu_mestre');
+      await pg.evaluate(() => window._espAstro.fecha()); await pg.waitForTimeout(300);
+
+      // ── 4 e 3. Seus aparelhos ──
+      await pg.evaluate(() => _espAbrirFamilia()); await pg.waitForTimeout(800);
+      const f4 = await pg.evaluate(() => { const r = document.getElementById('espFluxo'); return { grupo: !!r.querySelector('.esp-fam-grupo'), bts: [...r.querySelectorAll('.esp-fam-ac3 button')].map(b => b.textContent.trim()), pp: (r.querySelector('.esp-fam-pp') || {}).textContent, lim: (r.querySelector('.esp-lim-t b') || {}).textContent }; });
+      ok(f4.grupo && f4.bts.join('|') === 'Adicionar aparelho|Trocar aparelho|Procurar aparelho', 'Aparelhos da família: ' + f4.bts.join(', '));
+      ok(f4.pp === 'mestre', 'este aparelho aparece como mestre na lista');
+      ok(f4.lim === '1 de 20', 'teto de aparelhos: ' + f4.lim);
+      ok(await cabe(pg), 'Seus aparelhos cabe na largura');
+      await foto('4_familia');
+      await clica(pg, '#espFluxo [data-esp-fx="famtroca"]'); await pg.waitForTimeout(400);
+      ok(await tela(pg) === 'trocar' && /Ainda não há outro aparelho/.test(await texto(pg)), 'Trocar sem outro aparelho explica e oferece Adicionar');
+      await clica(pg, '#espFluxo [data-esp-fx="trvolta"]'); await pg.waitForTimeout(400);
+      await clica(pg, '#espFluxo [data-esp-fx="famprocura"]'); await pg.waitForTimeout(400);
+      ok(await tela(pg) === 'procurar' && /código de 6 letras/.test(await texto(pg)) && await pg.evaluate(() => !!document.querySelector('#espFluxo [data-esp-fx="mostrar"]')), 'Procurar explica o limite do navegador e oferece mostrar o QR');
+      await pg.evaluate(() => _espFluxo.fechar()); await pg.waitForTimeout(300);
+
+      // ── com outro aparelho na família: trocar o mestre pede confirmação ──
+      await pg.evaluate(() => { const l = JSON.parse(VOX_LS.get('vox_esp_familia')); l.forEach(x => { x.papel = 'membro'; }); l.push({ id: 'aWin', nome: 'Computador Windows', tipo: 'computador', papel: 'base', jeito: 'tudo', vistoEm: Date.now(), mudouEm: Date.now() + 5 }); VOX_LS.set('vox_esp_familia', JSON.stringify(l)); _espAstro.sinc(); });
+      ok(await etiqueta(pg) === 'escravo', 'quando outro aparelho é a Base, a etiqueta diz "escravo"');
+      await pg.evaluate(() => _espAbrirPapel()); await pg.waitForTimeout(400);
+      ok(/agora/.test(await pg.evaluate(() => document.querySelector('#espFluxo [data-esp-fx="papelescravo"]').textContent)), 'a escolha marca o papel de agora');
+      await clica(pg, '#espFluxo [data-esp-fx="papelmestre"]'); await pg.waitForTimeout(400);
+      const tc = await texto(pg);
+      ok(await tela(pg) === 'papelconf' && /Hoje o mestre é o “Computador Windows”/.test(tc) && /Nada é apagado/.test(tc), 'virar mestre no lugar de outro: avisa antes, dizendo que nada é apagado');
+      await foto('1c_trocar_mestre');
+      const antes = await pg.evaluate(() => (VoxEsp.familia().find(x => x.papel === 'base') || {}).id);
+      ok(antes === 'aWin', 'antes de confirmar, nada mudou');
+      await clica(pg, '#espFluxo [data-esp-fx="papelmestresim"]'); await pg.waitForTimeout(400);
+      ok(await etiqueta(pg) === 'mestre' && await pg.evaluate(() => VoxEsp.familia().find(x => x.papel === 'base').id === _espFluxo.chama('eu').id), 'confirmou: este é o mestre');
+      // virar escravo com outros na família: escolhe quem manda
+      await pg.evaluate(() => _espAbrirPapel()); await pg.waitForTimeout(300);
+      await clica(pg, '#espFluxo [data-esp-fx="papelescravo"]'); await pg.waitForTimeout(400);
+      ok(await tela(pg) === 'papelconf' && /Quem vai ser o mestre\?/.test(await texto(pg)), 'virar escravo sendo o mestre: pergunta quem vai mandar');
+      await clica(pg, '#espFluxo [data-esp-fx="papelnovo"][data-id="aWin"]'); await pg.waitForTimeout(400);
+      ok(await etiqueta(pg) === 'escravo' && /segue o “Computador Windows”/.test(await texto(pg)), 'escravo do Computador Windows');
+      await pg.evaluate(() => _espFluxo.fechar()); await pg.waitForTimeout(300);
+      await pg.click('#espAstro .esp-astro-bt'); await pg.waitForTimeout(700);
+      const me = await visiveis(pg);
+      ok(me.some(x => /Receber do mestre/.test(x)) && me.some(x => /Copiar tudo do mestre/.test(x)) && !me.some(x => /Adicionar aparelho/.test(x)), 'menu do escravo: ' + me.join(' · '));
+      await foto('2b_menu_escravo');
+      await pg.evaluate(() => window._espAstro.fecha()); await pg.waitForTimeout(300);
+
+      // ── Trocar aparelho de verdade ──
+      await pg.evaluate(() => _espAbrirFamilia()); await pg.waitForTimeout(600);
+      await clica(pg, '#espFluxo [data-esp-fx="famtroca"]'); await pg.waitForTimeout(400);
+      await clica(pg, '#espFluxo [data-esp-fx="trescolhe"][data-id="aWin"]'); await pg.waitForTimeout(400);
+      const tt = await texto(pg);
+      ok(await tela(pg) === 'trocarconf' && /Nada é apagado/.test(tt) && /Ele era o mestre/.test(tt), 'Trocar: avisa antes, e diz que ele era o mestre');
+      await foto('4b_trocar');
+      await clica(pg, '#espFluxo [data-esp-fx="trsim"]'); await pg.waitForTimeout(500);
+      ok(await tela(pg) === 'inicio' && await pg.evaluate(() => VoxEsp.familia().length === 1 && JSON.parse(VOX_LS.get('vox_esp_fora')).some(x => x.id === 'aWin')), 'tirou o antigo da família e abriu a tela de ligar o novo');
+      ok(await etiqueta(pg) === 'escravo', 'sozinho, vale o papel escolhido (escravo, esperando o mestre novo)');
+      ok(/Ligar ao mestre/.test(await texto(pg)), 'no escravo, a tela se chama "Ligar ao mestre"');
+      await pg.evaluate(() => _espFluxo.fechar());
+
+      // ── 3. motor: o papel decide quem copia; o teto é 20 ──
+      const pl = await pg.evaluate(async () => {
+        const m = await VoxEsp.medirAqui();
+        const outro = { ...m, cotaGB: 1, usadoGB: 0, aparelho: { id: 'aCel', tipo: 'celular' } };
+        const r = {};
+        r.papel = m.papel;
+        r.escravoAqui = VoxEsp.planejar({ ...m, papel: 'escravo', cotaGB: 999 }, { ...outro, papel: 'mestre' }).baseId;
+        r.mestreAqui = VoxEsp.planejar({ ...m, papel: 'mestre', cotaGB: 0.1 }, { ...outro, papel: 'escravo', cotaGB: 999 }).baseId;
+        r.semPapel = VoxEsp.planejar({ ...m, papel: null, cotaGB: 5 }, { ...outro, papel: null, cotaGB: 1 }).baseId;
+        r.lim = VoxEsp.limite();
+        return r;
+      });
+      ok(pl.papel === 'escravo', 'a medida leva o papel escolhido (' + pl.papel + ')');
+      ok(pl.escravoAqui === 'aCel' && pl.mestreAqui === 'aqui' && pl.semPapel === 'aqui', `planejar segue o papel (escravo aqui → base ${pl.escravoAqui}; mestre aqui → ${pl.mestreAqui}; sem papel → ${pl.semPapel})`);
+      ok(pl.lim.maximo === 20, 'teto de 20 aparelhos em qualquer plano (' + pl.lim.plano + ')');
+      // inglês
+      const en = await pg.evaluate(() => { const ks = ['Mestre ou escravo?', 'Este aparelho é o mestre de todos', 'Este aparelho segue o mestre (escravo)', 'Aparelhos da família', 'Trocar aparelho', 'Procurar aparelho', 'mestre', 'escravo', 'Este aparelho mostra o QR', 'Este aparelho lê o QR']; return ks.filter(k => !I18N_EN[k]); });
+      ok(!en.length, 'frases novas com tradução em inglês' + (en.length ? ': faltam ' + en.join(', ') : ''));
+      } catch (e) {
+        if (/has been closed|Target crashed|crash/i.test(String(e && e.message || e))) caiu = true;
+        else ok(false, 'o teste parou: ' + String(e && e.message || e).split('\n')[0]);
+        if (!caiu) ok(false, 'diagnóstico: ' + JSON.stringify(await pg.evaluate(() => { const g = document.getElementById('galaxia'), b = document.querySelector('#espAstro .esp-astro-bt'); return { galaxia: g && g.className, astro: b && JSON.stringify(b.getBoundingClientRect()), tela: (document.querySelector('#espFluxo.on .tx-modal') || {}).getAttribute ? document.querySelector('#espFluxo.on .tx-modal').getAttribute('data-esp-tela') : null }; }).catch(() => null)));
+        if (!caiu) await foto('erro');
+      }
+      ok(!erros.length, 'sem erro de página' + (erros.length ? ': ' + erros.slice(0, 3).join(' | ') : ''));
+      await ctx.close().catch(() => {});
+      await b.close().catch(() => {});
+      if (caiu && tentativa < 3) { console.log(`AVISO   [${motor} ${larg}] o navegador fechou a página sozinho na tentativa ${tentativa} (${linhas.length} checagens feitas); refazendo`); continue; }
+      if (caiu) { linhas.push(`FALHOU  [${motor} ${larg}] o navegador fechou a página sozinho nas 3 tentativas`); falhasAqui++; }
+      linhas.forEach(l => console.log(l)); falhas += falhasAqui;
+      break;
+    }
+    }
+  }
+  srv.close();
+  console.log(`\n${falhas ? 'FALHOU' : 'PASSOU'} · ${falhas} falha(s)`);
+  process.exit(falhas ? 1 : 0);
+})();

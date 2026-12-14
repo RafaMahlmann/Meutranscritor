@@ -13353,7 +13353,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.14.17';
+const VOX_VERSION='2026.12.14.18';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -67025,7 +67025,11 @@ html:not(.esp-on) .esp-so{display:none!important}
   function copia(o){return JSON.parse(JSON.stringify(o))}
 
   /* ── M2 · família de aparelhos ── */
-  var ESP_LIMITES={gratis:2,pago:5};  /* decidir no fim (plano): vem daqui */
+  /* 14/12 (Rafa, mestre/escravo): o teto de 2/5 nunca foi decidido e não tinha motivo
+     técnico (a ponte só apresenta os dois; a cópia vai direto de um para o outro, um par
+     por vez). Fica um teto alto, igual para todos, só para a lista não crescer sem fim.
+     Se um dia o Pro tiver mais, muda aqui. */
+  var ESP_LIMITES={gratis:20,pago:20};
   function _espPlano(){try{return (typeof voxPro==='function'&&voxPro())?'pago':'gratis'}catch(e){return 'gratis'}}
   function _espTipoAqui(){
     var ua=navigator.userAgent||'';
@@ -67066,7 +67070,8 @@ html:not(.esp-on) .esp-so{display:none!important}
   function _espFamiliaLer(){
     var eu=_espEu(), l=lsJ('vox_esp_familia',[]);
     if(!Array.isArray(l))l=[];
-    l=l.filter(function(x){return x&&x.id});
+    var fora=_espForaIds();
+    l=l.filter(function(x){return x&&x.id&&(x.id===eu.id||!fora[x.id])});
     var me=null;for(var i=0;i<l.length;i++)if(l[i].id===eu.id)me=l[i];
     if(!me){
       me={id:eu.id,nome:eu.nome,tipo:eu.tipo,papel:l.some(function(x){return x.papel==='base'})?'membro':'base',jeito:'tudo',vistoEm:Date.now(),mudouEm:0};
@@ -67076,6 +67081,27 @@ html:not(.esp-on) .esp-so{display:none!important}
     return l;
   }
   function _espFamiliaGravar(l){lsS('vox_esp_familia',l)}
+  /* 14/12 · Trocar aparelho: quem saiu da família fica numa lista própria (com a hora),
+     que viaja no 'ola' para os outros também tirarem. Volta se fizer um clone de novo. */
+  function _espForaLer(){var f=lsJ('vox_esp_fora',[]);return Array.isArray(f)?f.filter(function(x){return x&&x.id}):[]}
+  function _espForaIds(){var o={};_espForaLer().forEach(function(x){o[x.id]=x.em||1});return o}
+  function _espForaJuntar(deLa){
+    if(!Array.isArray(deLa)||!deLa.length)return;
+    var f=_espForaLer(),eu=_espEu(),tem={},mexeu=false;f.forEach(function(x){tem[x.id]=x});
+    deLa.forEach(function(o){if(!o||!o.id||o.id===eu.id)return;var id=String(o.id).slice(0,40);
+      if(!tem[id]){tem[id]={id:id,em:+o.em||Date.now()};f.push(tem[id]);mexeu=true}});
+    if(mexeu)lsS('vox_esp_fora',f.slice(-60));
+  }
+  function _espForaTirar(id){var f=_espForaLer(),g=f.filter(function(x){return x.id!==id});if(g.length!==f.length)lsS('vox_esp_fora',g)}
+  R.tirar=function(id){
+    var eu=_espEu();if(!id||id===eu.id)return false;
+    var l=_espFamiliaLer(),a=l.filter(function(x){return x.id===id})[0];if(!a)return false;
+    var f=_espForaLer();f.push({id:id,em:Date.now()});lsS('vox_esp_fora',f.slice(-60));
+    var resto=l.filter(function(x){return x.id!==id});
+    /* saiu o mestre: ninguém fica mestre sozinho; o próximo encontro decide pelo papel escolhido */
+    _espFamiliaGravar(resto);
+    return true;
+  };
   function _espContrato(x){return {id:x.id,nome:x.nome,tipo:x.tipo,papel:x.papel,jeito:x.jeito,vistoEm:x.vistoEm}}
   R.familia=function(){return _espFamiliaLer().map(_espContrato)};
   R.renomear=function(id,nome){
@@ -67095,6 +67121,8 @@ html:not(.esp-on) .esp-so{display:none!important}
     _espFamiliaGravar(l);return true;
   };
   R.baseFixa=function(){var eu=_espEu(),me=_espFamiliaLer().filter(function(x){return x.id===eu.id})[0];return !!(me&&me.papel==='base'&&(me.baseFixa||me.mudouEm))};
+  /* 14/12: o papel que a pessoa escolheu neste aparelho ('mestre'|'escravo'|null) */
+  function _espPapelEscolhido(){var p=lsJ('vox_esp_papel',null);return p&&(p.p==='mestre'||p.p==='escravo')?p.p:null}
   R.limite=function(){var p=_espPlano();return {usados:_espFamiliaLer().length,maximo:ESP_LIMITES[p]||2,plano:p}};
   /* O que o outro aparelho sabe da família. Só atualiza quem já é da família
      aqui (entrar na família é no clone, que respeita o limite); de cada um,
@@ -67120,6 +67148,7 @@ html:not(.esp-on) .esp-so{display:none!important}
   /* Depois do clone: o outro entra na família e a Base fica sendo quem copiou. */
   function _espFamiliaConhecer(outro,baseId){
     var l=_espFamiliaLer(),a=null;for(var i=0;i<l.length;i++)if(l[i].id===outro.id)a=l[i];
+    _espForaTirar(outro.id);
     if(!a){a={id:outro.id,nome:String(outro.nome||'').slice(0,60)||t('Aparelho'),tipo:outro.tipo||'computador',papel:'membro',jeito:_jeitoPadrao(outro.tipo),vistoEm:Date.now(),mudouEm:0};l.push(a)}
     a.vistoEm=Date.now();
     _espFamiliaGravar(l);
@@ -67227,7 +67256,7 @@ html:not(.esp-on) .esp-so{display:none!important}
   async function _espAberto(cx){
     cx.aberta=true;CX=cx;
     var eu=_espEu();
-    cx.enviar({t:'ola',aparelho:{id:eu.id,nome:eu.nome,tipo:eu.tipo},familia:_espFamiliaLer()});
+    cx.enviar({t:'ola',aparelho:{id:eu.id,nome:eu.nome,tipo:eu.tipo},familia:_espFamiliaLer(),fora:_espForaLer()});
     if(!cx.outro){var ola=await cx.esperar('ola',15000);if(!cx.outro)_espSocial(cx,ola)}
     cx.medidaAqui=await R.medirAqui();
     cx.enviar({t:'medida',medida:cx.medidaAqui});
@@ -67238,6 +67267,7 @@ html:not(.esp-on) .esp-so{display:none!important}
     if(m.t==='ola'){
       var a=m.aparelho||{};
       cx.outro={id:String(a.id||''),nome:String(a.nome||'').slice(0,60),tipo:['celular','tablet','computador'].indexOf(a.tipo)>=0?a.tipo:'computador'};
+      _espForaJuntar(m.fora);
       _espFamiliaMisturar(m.familia);
       var l=_espFamiliaLer();l.forEach(function(x){if(x.id===cx.outro.id)x.vistoEm=Date.now()});_espFamiliaGravar(l);
       emitir({tipo:'conectado',outro:{id:cx.outro.id,nome:cx.outro.nome,tipo:cx.outro.tipo}});
@@ -67366,7 +67396,7 @@ html:not(.esp-on) .esp-so{display:none!important}
     var eu=_espEu(),uso=est.usage||0;
     return {voxGB:r4(uso/GB),cotaGB:r4((est.quota||0)/GB),usadoGB:r4(uso/GB),mundos:mundos.length,cards:cards,fotos:fotos,
       navegador:_espNavegador(),aproximado:true,
-      trancados:trancados,textosGB:r4(textos/GB),fotosGB:r4(Math.max(0,uso-textos)/GB),aparelho:{id:eu.id,nome:eu.nome,tipo:eu.tipo}};
+      trancados:trancados,textosGB:r4(textos/GB),fotosGB:r4(Math.max(0,uso-textos)/GB),aparelho:{id:eu.id,nome:eu.nome,tipo:eu.tipo},papel:_espPapelEscolhido()};
   };
 
   /* ── M4 · planejar ── */
@@ -67381,6 +67411,11 @@ html:not(.esp-on) .esp-so{display:none!important}
     if(!a||!b)return null;
     var euId=(a.aparelho&&a.aparelho.id)||_espEu().id, outroId=(b.aparelho&&b.aparelho.id)||(CX&&CX.outro&&CX.outro.id)||'outro';
     var sugereAqui=(a.cotaGB||0)>(b.cotaGB||0)||((a.cotaGB||0)===(b.cotaGB||0)&&(a.aparelho&&a.aparelho.tipo)==='computador');
+    /* 14/12: o papel escolhido (mestre/escravo) vale mais que o tamanho da memória.
+       Se os dois escolheram o mesmo papel, fica a sugestão de antes (e o plano deixa trocar). */
+    var pa=a.papel,pb=b.papel;
+    if((pa==='mestre'&&pb!=='mestre')||(pb==='escravo'&&pa!=='escravo'))sugereAqui=true;
+    else if((pb==='mestre'&&pa!=='mestre')||(pa==='escravo'&&pb!=='escravo'))sugereAqui=false;
     var aEhBase=baseId?(baseId==='aqui'||baseId===euId):sugereAqui;
     var base=aEhBase?a:b,dest=aEhBase?b:a;
     var livre=Math.max(0,(dest.cotaGB||0)-(dest.usadoGB||0));
@@ -69462,19 +69497,22 @@ html:not(.esp-on) .esp-so{display:none!important}
   function ic(p){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>'}
   var ITENS=[
     /* v2 · 7/11: o caminho de todo dia vem primeiro (dois toques no planetoide abrem o mesmo) */
-    {k:'sempre',t:'O de sempre',dica:'2 toques',ic:ic('<path d="M20 11a8 8 0 0 0-14.9-3.5M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3.5M20 20v-4h-4"/><circle cx="12" cy="12" r="2.2"/>'),abre:'_espOdeSempre'},
-    {k:'clonar',t:'Copiar tudo',ic:ic('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),abre:'_espAbrirClonar'},
-    {k:'atualizar',t:'Atualizar',ic:ic('<path d="M20 11a8 8 0 0 0-14.9-3.5M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3.5M20 20v-4h-4"/>'),abre:'_espAbrirAtualizar'},
-    {k:'comparar',t:'Comparar',ic:ic('<rect x="3" y="5" width="8" height="14" rx="1.6"/><rect x="13" y="5" width="8" height="14" rx="1.6"/>'),abre:'_espAbrirComparar'},
+    /* 14/12 · mestre/escravo: o menu mostra só o que serve ao papel deste aparelho
+       (so:'mestre'|'escravo'); sem papel escolhido, o toque abre a escolha (_espAbrirPapel) */
+    {k:'sempre',t:'Juntar seus aparelhos',so:'mestre',dica:'2 toques',ic:ic('<path d="M20 11a8 8 0 0 0-14.9-3.5M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3.5M20 20v-4h-4"/><circle cx="12" cy="12" r="2.2"/>'),abre:'_espOdeSempre'},
+    {k:'sempre',t:'Receber do mestre',so:'escravo',dica:'2 toques',ic:ic('<path d="M12 4v12M7 11l5 5 5-5"/><path d="M5 20h14"/>'),abre:'_espOdeSempre'},
+    {k:'adicionar',t:'Adicionar aparelho',so:'mestre',ic:ic('<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M12 8v6M9 11h6"/>'),abre:'_espAbrirAdicionar'},
+    {k:'clonar',t:'Copiar tudo do mestre',so:'escravo',ic:ic('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),abre:'_espAbrirLigar'},
     {k:'familia',t:'Seus aparelhos',ic:ic('<rect x="2" y="5" width="13" height="9" rx="1.5"/><path d="M1 17h15"/><rect x="17" y="8" width="6" height="11" rx="1.5"/>'),abre:'_espAbrirFamilia'},
+    {k:'comparar',t:'Comparar',ic:ic('<rect x="3" y="5" width="8" height="14" rx="1.6"/><rect x="13" y="5" width="8" height="14" rx="1.6"/>'),abre:'_espAbrirComparar'},
     {k:'recorte',t:'Escolher o que vai',ic:ic('<path d="M4 6h16M7 12h10M10 18h4"/>'),abre:'_espAbrirRecorte'},
     {k:'registro',t:'Registro',ic:ic('<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>'),abre:'_espAbrirRegistro'},
-    /* v2 · 8/11: só aparece quando há algo resolvido do jeito do Windows para conferir */
     /* v2 · 11/11 */
     {k:'chaves',t:'Chaves de IA',ic:ic('<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/>'),abre:'_espAbrirChaves'},
+    /* v2 · 8/11: só aparece quando há algo resolvido do jeito do Windows para conferir */
     {k:'rever',t:'Para rever',ic:ic('<path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/>'),abre:'_espAbrirRever'},
-    /* v2 · 5/11: só aparece quando este aparelho não é a Base */
-    {k:'tornarbase',t:'Tornar este aparelho a Base',ic:ic('<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>'),abre:'_espTornarEsteBase'}
+    /* 14/12: no lugar de "Tornar este aparelho a Base" e do "Atualizar" solto (o "Juntar"/"Receber" já atualiza) */
+    {k:'papel',t:'Mestre ou escravo?',ic:ic('<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>'),abre:'_espAbrirPapel'}
   ];
   /* coluna em arco, abrindo para a esquerda e para baixo (o planetoide mora no canto de cima à direita) */
   var POS=[[-30,4],[-46,54],[-54,104],[-54,154],[-54,204],[-54,254],[-54,304],[-46,354],[-30,404],[-10,454]];
@@ -69487,18 +69525,21 @@ html:not(.esp-on) .esp-so{display:none!important}
     el=document.createElement('div');el.id='espAstro';el.className='esp-astro esp-so chega';
     var h='<div class="esp-roda" role="menu" aria-label="'+E(t('Espelho'))+'">';
     ITENS.forEach(function(it,i){
-      var dx=POS[i][0],dy=POS[i][1];
-      h+='<div class="esp-roda-it" style="--i:'+i+';--dx:'+dx+'px;--dy:'+dy+'px"><button type="button" role="menuitem" tabindex="-1" data-esp-item="'+it.k+'"'+(it.depois?' aria-disabled="true"':'')+'><span class="esp-rc">'+it.ic+'</span><span>'+E(t(it.t))+(it.depois?'<small> · '+E(t('em breve'))+'</small>':'')+(it.dica?'<small> · '+E(t(it.dica))+'</small>':'')+'</span>'+(it.k==='comparar'?'<span class="esp-n" hidden></span>':'')+(it.k==='rever'?'<span class="esp-n esp-n-rv" hidden></span>':'')+'</button></div>';
+      var dx=POS[Math.min(i,POS.length-1)][0],dy=POS[Math.min(i,POS.length-1)][1];
+      h+='<div class="esp-roda-it"'+(it.so?' data-so="'+it.so+'"':'')+' style="--i:'+i+';--dx:'+dx+'px;--dy:'+dy+'px"><button type="button" role="menuitem" tabindex="-1" data-esp-item="'+it.k+'" data-esp-n="'+i+'"'+(it.depois?' aria-disabled="true"':'')+'><span class="esp-rc">'+it.ic+'</span><span>'+E(t(it.t))+(it.depois?'<small> · '+E(t('em breve'))+'</small>':'')+(it.dica?'<small> · '+E(t(it.dica))+'</small>':'')+'</span>'+(it.k==='comparar'?'<span class="esp-n" hidden></span>':'')+(it.k==='rever'?'<span class="esp-n esp-n-rv" hidden></span>':'')+'</button></div>';
     });
-    h+='</div><button type="button" class="esp-astro-bt" aria-haspopup="menu" aria-expanded="false"><span class="esp-esfera"></span><span class="esp-lua"></span></button><span class="esp-astro-nome">'+E(t('Espelho'))+'<small hidden></small><small class="esp-astro-dt" hidden></small></span>';
+    h+='</div><button type="button" class="esp-astro-bt" aria-haspopup="menu" aria-expanded="false"><span class="esp-esfera"></span><span class="esp-lua"></span></button><span class="esp-astro-nome">'+E(t('Espelho'))+'<span class="esp-astro-papel" hidden></span><small hidden></small><small class="esp-astro-dt" hidden></small></span>';
     el.innerHTML=h;
     gx.appendChild(el);
     /* v2 · 7/11: dois toques seguidos (até 400 ms) abrem "O de sempre"; um toque abre o menu, como antes */
     var ultToque=0;
     el.querySelector('.esp-astro-bt').addEventListener('click',function(e){
       e.stopPropagation();var ag=Date.now();
-      if(ag-ultToque<400&&typeof window._espOdeSempre==='function'){ultToque=0;fecha();window._espOdeSempre();return}
-      ultToque=ag;alterna();
+      if(ag-ultToque<400&&typeof window._espOdeSempre==='function'){ultToque=0;fecha();if(!papelAqui()&&typeof window._espAbrirPapel==='function'){window._espAbrirPapel();return}window._espOdeSempre();return}
+      ultToque=ag;
+      /* 14/12: o primeiro passo do Espelho é escolher mestre ou escravo */
+      if(!aberto&&!papelEscolhido()&&typeof window._espAbrirPapel==='function'){window._espAbrirPapel();return}
+      alterna();
     });
     el.querySelector('.esp-astro-bt').addEventListener('dblclick',function(e){e.preventDefault();e.stopPropagation()});
     el.addEventListener('click',function(e){var b=e.target.closest('[data-esp-item]');if(b){e.stopPropagation();escolhe(b)}});
@@ -69523,7 +69564,11 @@ html:not(.esp-on) .esp-so{display:none!important}
     dt.hidden=!!n||!jb;dt.textContent=jb?V.juntouData(jb):'';
     /* aparece também na Base "por padrão" (sozinha, nunca escolhida): o Rafa quer dizer "o Windows é o cofre" */
     var fixa=true;try{fixa=typeof V.baseFixa==='function'?!!V.baseFixa():true}catch(e){}
-    var tb=el.querySelector('[data-esp-item="tornarbase"]');if(tb)tb.parentNode.hidden=souBase&&fixa;
+    /* 14/12 · mestre/escravo: etiqueta sob o nome e o menu de cada papel */
+    var pp=papelAqui(),et=el.querySelector('.esp-astro-papel');
+    if(et){et.hidden=!pp;et.textContent=pp?t(pp):'';et.className='esp-astro-papel'+(pp?' '+pp:'')}
+    el.classList.toggle('sem-papel',!papelEscolhido());
+    el.querySelectorAll('.esp-roda-it[data-so]').forEach(function(w){w.hidden=w.getAttribute('data-so')!==(pp||'mestre')});
     var nr=0;try{nr=typeof window._espReverConta==='function'?window._espReverConta():0}catch(e){}
     var rvb=el.querySelector('[data-esp-item="rever"]');if(rvb){rvb.parentNode.hidden=!nr;var rn=rvb.querySelector('.esp-n-rv');if(rn){rn.hidden=!nr;rn.textContent=nr}}
     /* itens escondidos não deixam buraco no arco */
@@ -69532,6 +69577,9 @@ html:not(.esp-on) .esp-so{display:none!important}
     el.querySelector('.esp-astro-bt').title=jb?t('A Base juntou por último: {d}').replace('{d}',dt.textContent):'';
   }
   function alterna(){aberto?fecha():abre()}
+  /* 14/12: papel escolhido aqui, e o papel que vale (a família manda quando já há outros) */
+  function papelEscolhido(){try{return typeof window._espPapel==='function'?window._espPapel().escolhido:'mestre'}catch(e){return 'mestre'}}
+  function papelAqui(){try{return typeof window._espPapel==='function'?window._espPapel().papel:null}catch(e){return null}}
   var abertoEm=0;
   function abre(){
     if(!el)return;aberto=true;abertoEm=Date.now();el.classList.add('aberto');el.classList.remove('emdia');
@@ -69550,7 +69598,7 @@ html:not(.esp-on) .esp-so{display:none!important}
   }
   function fora(e){if(el&&!el.contains(e.target))fecha()}
   function escolhe(b){
-    var k=b.getAttribute('data-esp-item'),it=ITENS.filter(function(x){return x.k===k})[0];
+    var it=ITENS[+b.getAttribute('data-esp-n')];
     if(!it)return;
     if(it.depois||!(it.abre&&typeof window[it.abre]==='function')){
       var w=b.parentNode;w.classList.remove('nega');void w.offsetWidth;w.classList.add('nega');
@@ -69720,7 +69768,7 @@ html:not(.esp-on) .esp-so{display:none!important}
     try{var q=qrcode(0,'M');q.addData(location.origin+location.pathname+'#voxesp='+c,'Byte');q.make();img='<img src="'+q.createDataURL(4,8)+'" alt="'+E(t('QR do Espelho'))+'">'}catch(e){}
     var fmt=typeof _txwCodigoFmt==='function'?_txwCodigoFmt(c):c;
     return {html:'<div class="tx-title">'+E(t('Mostrar o código'))+'</div>'+
-      '<div class="txw-qr esp-fx-qr">'+img+'<div><div class="txw-qr-t">'+E(t('No outro aparelho'))+'</div><div class="txw-cod" data-esp-cod>'+E(fmt)+'</div><div class="txw-qr-d">'+E(t('Espelho → Clonar → Ler o código do outro.'))+'</div></div></div>'+
+      '<div class="txw-qr esp-fx-qr">'+img+'<div><div class="txw-qr-t">'+E(t('No outro aparelho'))+'</div><div class="txw-cod" data-esp-cod>'+E(fmt)+'</div><div class="txw-qr-d">'+E(t('No outro aparelho: Espelho → Este aparelho lê o QR, ou digite o código.'))+'</div></div></div>'+
       '<div class="esp-fx-espera" role="status"><i></i><i></i><i></i><span>'+E(t('Esperando o outro aparelho…'))+'</span></div>'+
       '<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="voltar">'+E(t('Voltar'))+'</button></div>'};
   };
@@ -69940,13 +69988,13 @@ html:not(.esp-on) .esp-so{display:none!important}
   X.telas.familia=function(d){
     var l=lista(),me=eu().id,L=lim(),cheio=L.maximo&&L.usados>=L.maximo;
     l.sort(function(a,b){return (b.papel==='base')-(a.papel==='base')||(b.id===me)-(a.id===me)});
-    var h='<div class="tx-title">'+E(t('Seus aparelhos'))+'</div><p class="esp-fx-sub">'+E(t('A Base guarda tudo. Os outros levam o que você escolher.'))+'</p><ul class="esp-fam">';
+    var h='<div class="tx-title">'+E(t('Seus aparelhos'))+'</div><p class="esp-fx-sub">'+E(t('O mestre guarda tudo. Os escravos levam o que você escolher.'))+'</p><ul class="esp-fam">';
     l.forEach(function(a,i){
       var base=a.papel==='base';
       h+='<li class="esp-fam-it'+(base?' base':'')+'" style="--i:'+i+'" data-esp-ap="'+E(a.id)+'"><span class="esp-fam-ic">'+(X.I[a.tipo]||X.I.computador)+(base?'<span class="esp-fam-cr" title="'+E(t('Base'))+'">'+I.coroa+'</span>':'')+'</span><div class="esp-fam-tx">';
       if(editando===a.id)h+='<input class="esp-fam-in" id="espFamNome" maxlength="60" value="'+E(a.nome)+'" aria-label="'+E(t('Nome do aparelho'))+'" data-esp-foco>';
       else h+='<div class="esp-fam-nome"><span>'+E(a.nome)+'</span>'+(a.id===me?'<em class="esp-fam-eu">'+E(t('este'))+'</em>':'')+'</div>';
-      h+='<div class="esp-fam-d">'+E(base?t('Base · guarda tudo'):t(JEITO[a.jeito]||JEITO.mini))+' · '+E(a.id===me?t('aberto agora'):quando(a.vistoEm))+'</div>';
+      h+='<div class="esp-fam-d">'+E(base?t('Mestre · guarda tudo'):t(JEITO[a.jeito]||JEITO.mini))+' · '+E(a.id===me?t('aberto agora'):quando(a.vistoEm))+'</div>';
       /* v2 · 3/11: "visto" é quando apareceu na rede; "juntou" é quando as notas se encontraram de verdade */
       var jt=(typeof V.juntouLinha==='function')?V.juntouLinha(a,me):null;
       if(jt)h+='<div class="esp-fam-d2'+(jt.nunca?' nunca':'')+'"><i></i>'+E(jt.txt)+'</div>';
@@ -69957,7 +70005,7 @@ html:not(.esp-on) .esp-so{display:none!important}
       if(editando===a.id)h+='<button type="button" class="esp-fam-b" data-esp-fx="famsalva" aria-label="'+E(t('Salvar o nome'))+'">'+I.ok+'</button>';
       else{
         h+='<button type="button" class="esp-fam-b" data-esp-fx="famrenomeia" data-id="'+E(a.id)+'" aria-label="'+E(t('Renomear {n}').replace('{n}',a.nome))+'">'+I.lapis+'</button>';
-        if(!base)h+='<button type="button" class="esp-fam-b esp-fam-tb" data-esp-fx="fambase" data-id="'+E(a.id)+'" aria-label="'+E(t('Tornar {n} a Base').replace('{n}',a.nome))+'">'+I.coroa+'<span>'+E(t('Tornar Base'))+'</span></button>';
+        if(!base)h+='<button type="button" class="esp-fam-b esp-fam-tb" data-esp-fx="fambase" data-id="'+E(a.id)+'" aria-label="'+E(t('Tornar {n} a Base').replace('{n}',a.nome))+'">'+I.coroa+'<span>'+E(t('Tornar mestre'))+'</span></button>';
       }
       h+='</div></li>';
     });
@@ -69966,7 +70014,7 @@ html:not(.esp-on) .esp-so{display:none!important}
       h+='<div class="esp-lim'+(cheio?' cheio':'')+'"><div class="esp-lim-t"><span>'+E(t('Aparelhos na família'))+'</span><b>'+E(t('{a} de {b}').replace('{a}',L.usados).replace('{b}',L.maximo))+'</b></div><div class="esp-lim-bar">';
       for(var k=0;k<L.maximo;k++)h+='<i class="'+(k<L.usados?'on':'')+'" style="--i:'+k+'"></i>';
       h+='</div></div>';
-      if(cheio)h+=X.carteiro(E(t('A família está cheia. Para pôr outro aparelho, mude de plano ou use um que já está aqui.')),'erro');
+      if(cheio)h+=X.carteiro(E(t('Cabem até {b} aparelhos na família. É só um teto para a lista não crescer sem fim. Para pôr outro, use Trocar aparelho.').replace('{b}',L.maximo)),'erro');
     }
     if(d.aviso)h+=X.carteiro(E(d.aviso),'erro');
     h+='<div class="tx-row"><button type="button" class="tx-btn primary" data-esp-fx="clonar">'+E(t('Copiar tudo para outro aparelho'))+'</button></div>';
@@ -69989,17 +70037,17 @@ html:not(.esp-on) .esp-so{display:none!important}
     var id=b.getAttribute('data-id'),a=lista().filter(function(x){return x.id===id})[0];if(!a)return;
     /* v2 · 3/11: trocar a Base é grande; o primeiro toque só arma ("Toque de novo"), o segundo troca */
     if(b.dataset.armado!=='1'){
-      document.querySelectorAll('#espFluxo .esp-fam-tb.armado').forEach(function(o){if(o!==b){o.classList.remove('armado');o.dataset.armado='';var s=o.querySelector('span');if(s)s.textContent=t('Tornar Base')}});
+      document.querySelectorAll('#espFluxo .esp-fam-tb.armado').forEach(function(o){if(o!==b){o.classList.remove('armado');o.dataset.armado='';var s=o.querySelector('span');if(s)s.textContent=t('Tornar mestre')}});
       b.dataset.armado='1';b.classList.add('armado');var sp=b.querySelector('span');if(sp)sp.textContent=t('Toque de novo');
       try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}
-      clearTimeout(b._tbT);b._tbT=setTimeout(function(){if(!b.isConnected)return;b.dataset.armado='';b.classList.remove('armado');if(sp)sp.textContent=t('Tornar Base')},6000);
+      clearTimeout(b._tbT);b._tbT=setTimeout(function(){if(!b.isConnected)return;b.dataset.armado='';b.classList.remove('armado');if(sp)sp.textContent=t('Tornar mestre')},6000);
       return;
     }
     var de=document.querySelector('#espFluxo .esp-fam-cr');var r=de&&de.getBoundingClientRect();
     try{V.tornarBase(id)}catch(e){}
     var aviso=(a.tipo==='celular'||a.tipo==='tablet')?t('Num celular ou tablet, o navegador pode apagar os dados de um site pouco usado. Uma Base num computador é mais segura.'):'';
     X.tela_('familia',{voo:r?{x:r.left,y:r.top,id:id}:null,aviso:aviso});
-    toast(t('{n} agora é a Base.').replace('{n}',a.nome));
+    toast(t('{n} agora é o mestre.').replace('{n}',a.nome));
   };
   X.acoes.clonar=function(){X.tela_('inicio')};
   function voaCoroa(v,el){
@@ -70019,7 +70067,7 @@ html:not(.esp-on) .esp-so{display:none!important}
     if(L.maximo&&n>=L.maximo){
       L={usados:n,maximo:L.maximo};
       return {html:'<div class="tx-title">'+E(t('A família está cheia'))+'</div><div class="esp-fx-par">'+X.apHtml(eu())+'<span class="esp-fx-fio"></span>'+X.apHtml(o,'novo')+'</div>'+
-        X.carteiro(E(t('O “{n}” quer entrar, mas já são {a} de {b} aparelhos no seu plano.').replace('{n}',o.nome||t('Outro aparelho')).replace('{a}',L.usados).replace('{b}',L.maximo)),'erro')+
+        X.carteiro(E(t('O “{n}” quer entrar, mas a família já tem {a} de {b} aparelhos. Para ele entrar, troque um antigo em Seus aparelhos → Trocar aparelho.').replace('{n}',o.nome||t('Outro aparelho')).replace('{a}',L.usados).replace('{b}',L.maximo)),'erro')+
         '<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="naodeixar">'+E(t('Agora não'))+'</button><button type="button" class="tx-btn primary" data-esp-fx="verfamilia">'+E(t('Ver os aparelhos'))+'</button></div>'};
     }
     return deixarT2(d);
@@ -71540,14 +71588,14 @@ span.esp-mem-pt{cursor:default;pointer-events:none}
   function li(i,icone,rot,txt){return '<li style="--i:'+i+'"><span class="esp-sp-ic">'+icone+'</span><span><b>'+E(rot)+'</b>'+E(txt)+'</span></li>'}
   X.telas.sempre=function(){
     var Q=quem(),jb=0;try{jb=V.juntouBase?V.juntouBase():0}catch(e){}
-    var h='<div class="tx-title">'+E(Q.souBase?t('Juntar seus aparelhos?'):t('Juntar com a Base?'))+'</div>';
+    var h='<div class="tx-title">'+E(Q.souBase?t('Juntar seus aparelhos?'):t('Receber do mestre?'))+'</div>';
     h+='<p class="esp-fx-sub">'+E(Q.souBase?t('Este aparelho é a Base: o que vier dos outros entra aqui. Nada é apagado.'):t('O que é novo aqui vai para o {n}, e o que é novo lá vem para cá. Nada é apagado.').replace('{n}',Q.b.nome))+'</p><ul class="esp-sp">';
     h+=li(0,IC.rel,t('Última vez'),jb?V.juntouData(jb):t('ainda não juntou'));
     if(Q.souBase)h+=li(1,IC.ap,t('Seus aparelhos'),Q.outros.length?Q.outros.map(function(a){return a.nome}).join(', ')+' · '+t('cada um recebe o que você escolheu'):t('nenhum outro ainda: o primeiro entra pelo código'));
     else{
       var a=Q.l.filter(function(x){return x.id===Q.me})[0]||{};
-      h+=li(1,IC.desce,t('Da Base para cá'),(recDe(Q.me)?t('as pastas que você escolheu'):t('tudo'))+', '+t(JT[a.jeito]||JT.tudo));
-      h+=li(2,IC.sobe,t('Daqui para a Base'),t('tudo o que é novo aqui'));
+      h+=li(1,IC.desce,t('Do mestre para cá'),(recDe(Q.me)?t('as pastas que você escolheu'):t('tudo'))+', '+t(JT[a.jeito]||JT.tudo));
+      h+=li(2,IC.sobe,t('Daqui para o mestre'),t('tudo o que é novo aqui'));
     }
     h+='</ul><p class="esp-sp-dica"><i>2×</i>'+E(t('Atalho: dois toques no planetoide Espelho abrem esta tela.'))+'</p>';
     h+='<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="spmudar">'+E(t('Mudar o que vai'))+'</button><button type="button" class="tx-btn primary" data-esp-fx="spjuntar">'+E(t('Juntar agora'))+'</button></div>';
@@ -71568,7 +71616,7 @@ span.esp-mem-pt{cursor:default;pointer-events:none}
   /* a instrução também em Seus aparelhos */
   if(X.telas.familia){var fo=X.telas.familia;X.telas.familia=function(d){
     var r=fo.apply(this,arguments)||{};
-    if(r.html)r.html=r.html.replace('</p><ul class="esp-fam">','</p><p class="esp-fam-atalho">'+E(t('Atalho: dois toques no Espelho juntam com a Base (sempre pergunta antes).'))+'</p><ul class="esp-fam">');
+    if(r.html)r.html=r.html.replace('</p><ul class="esp-fam">','</p><p class="esp-fam-atalho">'+E(t('Atalho: dois toques no Espelho juntam com o mestre (sempre pergunta antes).'))+'</p><ul class="esp-fam">');
     return r;
   }}
 })();
@@ -73004,6 +73052,335 @@ span.esp-mem-pt{cursor:default;pointer-events:none}
     'O que já existe aqui vai para a pasta “Antes da Base”. Nada é apagado, e dá para desfazer pelo Registro. O Vox recarrega no fim.':'What’s already here goes to the “Before the Base” folder. Nothing is deleted, and you can undo it from History. Vox reloads at the end.',
     'Abrir no Vox':'Open in Vox','Abrindo… o Vox recarrega no fim.':'Opening… Vox reloads at the end.',
     'Espere o clone que está em andamento terminar.':'Wait for the clone in progress to finish.','Não deu para abrir este arquivo. Nada mudou aqui.':'Couldn’t open this file. Nothing changed here.'
+  });
+})();
+</script>
+<style>
+/* ── ESPELHO · mestre e escravo (14/12, pedido do Rafa) ── */
+.esp-astro-papel{display:block;width:max-content;margin:3px auto 0;padding:1px 9px 2px;border-radius:999px;font-size:10.5px;font-weight:700;letter-spacing:.03em;line-height:1.35;text-shadow:none;border:1px solid rgba(255,196,107,.5);background:rgba(255,196,107,.16);color:#ffd48a}
+.esp-astro-papel.escravo{border-color:rgba(159,231,211,.45);background:rgba(159,231,211,.14);color:#9fe7d3}
+.esp-astro-papel[hidden]{display:none}
+.esp-astro-papel.pula{animation:espPpPula 520ms cubic-bezier(.22,1,.36,1)}
+@keyframes espPpPula{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.12);opacity:1}100%{transform:none}}
+.esp-pp-ops .esp-fx-op[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-glow)}
+.esp-pp-ops .esp-fx-op:active,.esp-ad-ops .esp-fx-op:active,.esp-fam-ac3 button:active{transform:scale(.96)}
+.esp-pp-tag{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;font-size:10.5px;font-weight:700;background:var(--accent-glow);color:var(--accent);vertical-align:1px}
+.esp-fx-op.esp-ad-fraca{opacity:.72}
+.esp-fam-pp{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;font-size:10.5px;font-weight:700;background:rgba(201,138,0,.14);color:#b07800;vertical-align:1px}
+.esp-fam-pp.escravo{background:var(--accent-glow);color:var(--accent)}
+.esp-fam-grupo{margin:14px 0 4px}
+.esp-fam-grupo-t{font-size:11.5px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.04em;margin:0 0 8px}
+.esp-fam-ac3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.esp-fam-ac3 button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:74px;padding:10px 6px;border:1px solid var(--border2);border-radius:14px;background:var(--bg-card);color:var(--text);font:600 12.5px/1.2 var(--font);text-align:center;cursor:pointer;transition:transform 260ms cubic-bezier(.22,1,.36,1),border-color 160ms}
+.esp-fam-ac3 button:hover{border-color:var(--accent)}
+.esp-fam-ac3 .svgi{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:var(--accent-glow);color:var(--accent)}
+.esp-fam-ac3 .svgi svg{width:18px;height:18px}
+.esp-pc-lista{display:flex;flex-direction:column;gap:8px;margin:10px 0 4px}
+.esp-pc-lista .esp-fx-op small i{font-style:normal;color:var(--accent)}
+@media (prefers-reduced-motion:reduce){.esp-astro-papel.pula{animation:none}}
+</style>
+<script>
+/* ── ESPELHO · mestre e escravo (14/12) ──────────────────────────────────────
+   Pedido do Rafa: o primeiro passo do Espelho é escolher o papel deste
+   aparelho. "Mestre" é a Base de sempre (guarda tudo, os outros seguem);
+   "escravo" é um aparelho da família (segue o mestre). As palavras foram
+   escolha explícita dele (14/12), no lugar da regra antiga "nunca mestre/escravo".
+   - VOX_LS 'vox_esp_papel' = {p:'mestre'|'escravo', em}: o que a pessoa escolheu AQUI.
+   - window._espPapel() → {escolhido, papel}: com outros aparelhos na família,
+     o papel que vale é o da família (quem é a Base); sozinho, vale o escolhido.
+   - O motor usa o papel escolhido para decidir quem copia para quem no
+     primeiro encontro (R.planejar), e R.tirar tira um aparelho (Trocar).
+   - Telas novas no _espFluxo: papel, papelconf, papelpronto, adicionar (= inicio
+     com a escolha mostrar/ler), trocar, trocarconf, procurar. */
+(function(){
+  var V=window.VoxEsp,X=window._espFluxo,F=window._espFalso,R=window._espReal;
+  if(!V||!X||!X.telas||typeof VOX_LS==='undefined')return;
+  var E=function(s){return escHtml(s==null?'':String(s))};
+  function ic(p){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>'}
+  var I={
+    coroa:ic('<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>'),
+    elo:ic('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
+    mais:ic('<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M12 8v6M9 11h6"/>'),
+    troca:ic('<path d="M4 8h13l-3-3M20 16H7l3 3"/>'),
+    lupa:ic('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>')
+  };
+  function reduz(){try{return typeof _voxReduzMov==='function'?_voxReduzMov():matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}}
+  function forca(){try{return sessionStorage.getItem('vox_esp_falso')==='1'}catch(e){return false}}
+  function eu(){try{return X.chama('eu')||{}}catch(e){return {}}}
+  function fam(){try{return V.familia()||[]}catch(e){return []}}
+  function quem(){var l=fam(),me=eu().id,b=l.filter(function(x){return x.papel==='base'})[0]||null;return {l:l,me:me,b:b,outros:l.filter(function(x){return x.id!==me})}}
+  function lerEscolha(){try{var p=JSON.parse(VOX_LS.get('vox_esp_papel')||'null');return p&&(p.p==='mestre'||p.p==='escravo')?p.p:null}catch(e){return null}}
+  function gravarEscolha(p){try{VOX_LS.set('vox_esp_papel',JSON.stringify({p:p,em:Date.now()}))}catch(e){}}
+  window._espPapel=function(){
+    var esc=lerEscolha(),Q=quem(),papel=esc;
+    if(Q.outros.length&&Q.b)papel=Q.b.id===Q.me?'mestre':'escravo';
+    /* outro aparelho virou o mestre (ou este virou) num encontro: a escolha guardada acompanha */
+    if(esc&&papel&&papel!==esc)gravarEscolha(papel);
+    return {escolhido:esc?papel:null,papel:papel};
+  };
+  function sinc(pula){
+    try{window._espAstro&&window._espAstro.sinc()}catch(e){}
+    if(pula&&!reduz()){var et=document.querySelector('#espAstro .esp-astro-papel');if(et){et.classList.remove('pula');void et.offsetWidth;et.classList.add('pula')}}
+  }
+  /* sai do motor de mentira quando a chave pede (?espelho=falso), como o resto */
+  V.tirar=function(id){
+    if(!forca()&&!V.falso&&typeof R.tirar==='function')return R.tirar(id);
+    var d=F&&F._dados;if(!d||!Array.isArray(d.familia))return false;
+    var n=d.familia.length;d.familia=d.familia.filter(function(x){return x.id!==id});return d.familia.length<n;
+  };
+  function tipoAqui(){var a=(eu().tipo)||'';if(a)return a;return /iPhone|Android|Mobile/.test(navigator.userAgent||'')?'celular':'computador'}
+
+  /* ── 1. a escolha do papel ── */
+  X.telas.papel=function(){
+    var P=window._espPapel(),Q=quem(),atual=P.papel,comp=tipoAqui()==='computador';
+    var sug=atual?null:(comp?'mestre':'escravo');
+    function op(k,icone,titulo,sub){
+      return '<button type="button" class="esp-fx-op" data-esp-fx="papel'+k+'" aria-pressed="'+(atual===k)+'"><span class="svgi">'+icone+'</span><span><b>'+E(titulo)+
+        (atual===k?'<span class="esp-pp-tag">'+E(t('agora'))+'</span>':(sug===k?'<span class="esp-pp-tag">'+E(t('sugerido'))+'</span>':''))+'</b><small>'+E(sub)+'</small></span></button>';
+    }
+    var h='<div class="tx-title">'+E(t('Mestre ou escravo?'))+'</div>'+
+      '<p class="esp-fx-sub">'+E(t('Primeiro passo: diga o papel deste aparelho. O mestre manda; o escravo fica amarrado a ele e recebe o que vem dele.'))+'</p>'+
+      '<div class="esp-fx-dois esp-pp-ops">'+
+      op('mestre',I.coroa,t('Este aparelho é o mestre de todos'),t('Guarda tudo. Os outros aparelhos seguem este. Melhor num computador.'))+
+      op('escravo',I.elo,t('Este aparelho segue o mestre (escravo)'),t('Recebe do mestre o que você escolher, e manda para ele o que for novo aqui.'))+
+      '</div>'+
+      X.carteiro(E(t('Escolher não apaga nada. Dá para mudar depois, no menu do Espelho.')))+
+      (Q.outros.length?'<p class="esp-fx-nota">'+E(t('O mestre é o aparelho que o Vox chamava de Base.'))+'</p>':'');
+    return {html:h};
+  };
+  X.acoes.papelmestre=function(){
+    var Q=quem();
+    if(Q.b&&Q.b.id!==Q.me&&Q.outros.length)return X.tela_('papelconf',{p:'mestre',de:Q.b});
+    aplicar('mestre');
+  };
+  X.acoes.papelescravo=function(){
+    var Q=quem();
+    if(Q.outros.length&&(!Q.b||Q.b.id===Q.me))return X.tela_('papelconf',{p:'escravo'});
+    aplicar('escravo');
+  };
+  X.telas.papelconf=function(d){
+    var Q=quem(),h;
+    if(d.p==='mestre'){
+      var n=(d.de&&d.de.nome)||t('Outro aparelho');
+      h='<div class="tx-title">'+E(t('Trocar o mestre?'))+'</div>'+
+        X.carteiro(E(t('Hoje o mestre é o “{n}”. Se este aparelho virar o mestre, o “{n}” passa a seguir este.').replace(/\{n\}/g,n)))+
+        X.carteiro(E(t('Nada é apagado. Na próxima vez que os dois se encontrarem, as notas se juntam; o que for diferente fica nos dois.')),'ok')+
+        '<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="papelvolta">'+E(t('Voltar'))+'</button><button type="button" class="tx-btn primary" data-esp-fx="papelmestresim">'+E(t('Sim, este é o mestre'))+'</button></div>';
+      return {html:h};
+    }
+    h='<div class="tx-title">'+E(t('Quem vai ser o mestre?'))+'</div>'+
+      '<p class="esp-fx-sub">'+E(t('Hoje este aparelho é o mestre. Escolha qual aparelho passa a mandar.'))+'</p><div class="esp-pc-lista">';
+    Q.outros.forEach(function(a){
+      h+='<button type="button" class="esp-fx-op" data-esp-fx="papelnovo" data-id="'+E(a.id)+'"><span class="svgi">'+(X.I[a.tipo]||X.I.computador)+'</span><span><b>'+E(a.nome)+'</b><small>'+E(t('passa a ser o mestre'))+'</small></span></button>';
+    });
+    h+='</div>'+X.carteiro(E(t('Nada é apagado. Este aparelho continua com tudo o que tem; daqui para a frente, ele segue o mestre.')),'ok')+
+      '<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="papelvolta">'+E(t('Voltar'))+'</button></div>';
+    return {html:h};
+  };
+  X.acoes.papelvolta=function(){X.tela_('papel')};
+  X.acoes.papelmestresim=function(){aplicar('mestre')};
+  X.acoes.papelnovo=function(b){aplicar('escravo',b.getAttribute('data-id'))};
+  function aplicar(p,novoMestre){
+    var Q=quem();
+    try{
+      if(p==='mestre'&&Q.me)V.tornarBase(Q.me);
+      else if(p==='escravo'&&novoMestre)V.tornarBase(novoMestre);
+    }catch(e){}
+    gravarEscolha(p);
+    sinc(true);
+    try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}
+    X.tela_('papelpronto',{p:p});
+  }
+  X.telas.papelpronto=function(d){
+    var Q=quem(),m=d.p==='mestre',h;
+    var mestreLa=!m&&Q.b&&Q.b.id!==Q.me;
+    h='<div class="tx-title">'+E(m?t('Este aparelho é o mestre'):t('Este aparelho é escravo'))+'</div>'+
+      '<p class="esp-fx-sub">'+E(m?t('Ele guarda tudo. Os outros aparelhos seguem este.'):(mestreLa?t('Ele segue o “{n}”, que é o mestre.').replace('{n}',Q.b.nome):t('Ele vai seguir o mestre assim que os dois se ligarem.')))+'</p>';
+    if(m){
+      h+=X.carteiro(E(Q.outros.length?t('Embaixo do Espelho agora aparece “mestre”. Dois toques no Espelho juntam seus aparelhos.'):t('Agora ligue os outros aparelhos a este. Cada um entra uma vez, pelo QR.')),'ok');
+      h+='<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="fechar">'+E(t('Depois'))+'</button><button type="button" class="tx-btn primary" data-esp-fx="'+(Q.outros.length?'ppfamilia':'ppadicionar')+'">'+E(Q.outros.length?t('Ver seus aparelhos'):t('Adicionar aparelho'))+'</button></div>';
+    }else{
+      if(!mestreLa)h+=X.carteiro(E(t('Na primeira vez, o mestre manda tudo para cá. O que já existe aqui vai para uma pasta chamada “Guardado de antes”: nada é apagado, e dá para desfazer.')));
+      else h+=X.carteiro(E(t('Embaixo do Espelho agora aparece “escravo”. Dois toques no Espelho recebem do mestre.')),'ok');
+      h+='<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="fechar">'+E(t('Depois'))+'</button><button type="button" class="tx-btn primary" data-esp-fx="'+(mestreLa?'ppreceber':'ppligar')+'">'+E(mestreLa?t('Receber do mestre agora'):t('Ligar ao mestre agora'))+'</button></div>';
+    }
+    return {html:h};
+  };
+  X.acoes.ppfamilia=function(){X.tela_('familia')};
+  X.acoes.ppadicionar=function(){adicionar()};
+  X.acoes.ppligar=function(){adicionar()};
+  X.acoes.ppreceber=function(){X.fechar();setTimeout(function(){window._espOdeSempre&&window._espOdeSempre()},140)};
+  window._espAbrirPapel=function(){
+    if(!V.ligado||!V.ligado())return false;
+    try{window._espAstro&&window._espAstro.fecha()}catch(e){}
+    X.tela_('papel');return true;
+  };
+
+  /* ── 5. adicionar: este aparelho mostra o QR ou lê com a câmera ── */
+  var temCamera=null;
+  function medirCamera(){
+    if(temCamera!==null)return Promise.resolve(temCamera);
+    try{
+      if(!navigator.mediaDevices||typeof navigator.mediaDevices.enumerateDevices!=='function'){temCamera=false;return Promise.resolve(false)}
+      return navigator.mediaDevices.enumerateDevices().then(function(l){temCamera=(l||[]).some(function(d){return d.kind==='videoinput'});return temCamera},function(){return null});
+    }catch(e){return Promise.resolve(null)}
+  }
+  function adicionar(){X.modo=null;X.tela_('inicio')}
+  var ini=X.telas.inicio;
+  X.telas.inicio=function(d){
+    var r=ini.apply(this,arguments)||{};
+    var P=window._espPapel(),Q=quem(),escravo=P.papel==='escravo',sug=tipoAqui()==='computador'?'mostrar':'ler';
+    if(temCamera===false)sug='mostrar';
+    var tit=X.modo==='clonar'?t('Copiar tudo do mestre'):X.modo==='atualizar'?(escravo?t('Receber do mestre'):t('Juntar seus aparelhos')):(escravo?t('Ligar ao mestre'):t('Adicionar aparelho'));
+    function op(k,icone,titulo,sub){return '<button type="button" class="esp-fx-op'+(temCamera===false&&k==='ler'?' esp-ad-fraca':'')+'" data-esp-fx="'+k+'" data-esp-ad="'+k+'"><span class="svgi">'+icone+'</span><span><b>'+E(titulo)+(sug===k?'<span class="esp-pp-tag">'+E(t('sugerido'))+'</span>':'')+'</b><small>'+E(sub)+'</small></span></button>'}
+    var h='<div class="tx-title">'+E(tit)+'</div><p class="esp-fx-sub">'+E(t('Os dois precisam estar com o Vox aberto e com internet. Um mostra o QR, o outro lê.'))+'</p>'+
+      '<div class="esp-fx-dois esp-ad-ops">'+
+      op('mostrar',X.I.qr,t('Este aparelho mostra o QR'),t('O outro aparelho lê com a câmera dele, ou digita o código.'))+
+      op('ler',X.I.camera,t('Este aparelho lê o QR'),t('Aponte a câmera daqui para o QR na tela do outro.'))+
+      '</div><div data-esp-semcam>'+(temCamera===false?X.carteiro(E(t('Não achei câmera neste aparelho. Mostre o QR aqui e leia com a câmera do celular.'))):'')+'</div>'+
+      '<p class="esp-fx-nota">'+E(t('No outro aparelho, abra o Espelho e escolha o contrário: se este mostra, aquele lê.'))+'</p>';
+    r.html=h;
+    var dp=r.depois;
+    r.depois=function(el){
+      if(dp)try{dp(el)}catch(e){}
+      if(temCamera===null)medirCamera().then(function(c){
+        if(c!==false||!el.isConnected||X.tela!=='inicio')return;
+        X.tela_('inicio',d);
+      });
+    };
+    return r;
+  };
+  window._espAbrirAdicionar=function(){if(!V.ligado||!V.ligado())return false;try{window._espAstro&&window._espAstro.fecha()}catch(e){}adicionar();return true};
+  /* escravo: sem mestre ainda, "ligar"; com mestre, copiar tudo dele de novo (o plano mostra antes o que acontece) */
+  window._espAbrirLigar=function(){
+    if(!V.ligado||!V.ligado())return false;
+    var Q=quem();
+    if(Q.b&&Q.b.id!==Q.me&&typeof window._espAbrirClonar==='function')return window._espAbrirClonar();
+    return window._espAbrirAdicionar();
+  };
+
+  /* ── 4. Seus aparelhos: papel de cada um e "Aparelhos da família" ── */
+  var famOrig=X.telas.familia;
+  if(famOrig)X.telas.familia=function(d){
+    var r=famOrig.apply(this,arguments)||{};
+    var grupo='<div class="esp-fam-grupo"><div class="esp-fam-grupo-t">'+E(t('Aparelhos da família'))+'</div><div class="esp-fam-ac3">'+
+      '<button type="button" data-esp-fx="famadd"><span class="svgi">'+I.mais+'</span>'+E(t('Adicionar aparelho'))+'</button>'+
+      '<button type="button" data-esp-fx="famtroca"><span class="svgi">'+I.troca+'</span>'+E(t('Trocar aparelho'))+'</button>'+
+      '<button type="button" data-esp-fx="famprocura"><span class="svgi">'+I.lupa+'</span>'+E(t('Procurar aparelho'))+'</button></div></div>';
+    if(r.html){
+      var i=r.html.lastIndexOf('<div class="tx-row"><button type="button" class="tx-btn primary" data-esp-fx="clonar">');
+      if(i>=0){var j=r.html.indexOf('</div>',i);r.html=r.html.slice(0,i)+grupo+r.html.slice(j+6)}
+      else r.html+=grupo;
+    }
+    var dp=r.depois;
+    r.depois=function(el){
+      if(dp)try{dp(el)}catch(e){}
+      var l=fam();
+      el.querySelectorAll('.esp-fam-it[data-esp-ap]').forEach(function(li){
+        var a=l.filter(function(x){return x.id===li.getAttribute('data-esp-ap')})[0];if(!a||li.querySelector('.esp-fam-pp'))return;
+        var nm=li.querySelector('.esp-fam-nome span');if(!nm)return;
+        var m=a.papel==='base',s=document.createElement('em');s.className='esp-fam-pp '+(m?'mestre':'escravo');s.textContent=m?t('mestre'):t('escravo');
+        nm.insertAdjacentElement('afterend',s);
+      });
+      /* o grupo fica perto do fim (os embrulhos de antes põem botões antes da última linha) */
+      var g=el.querySelector('.esp-fam-grupo');if(g&&g.nextElementSibling)el.appendChild(g);
+    };
+    return r;
+  };
+  X.acoes.famadd=function(){adicionar()};
+  X.acoes.famtroca=function(){X.tela_('trocar')};
+  X.acoes.famprocura=function(){X.tela_('procurar')};
+  X.acoes.trvolta=function(){X.tela_('familia')};
+  X.telas.trocar=function(){
+    var Q=quem(),h='<div class="tx-title">'+E(t('Trocar aparelho'))+'</div>';
+    if(!Q.outros.length){
+      h+=X.carteiro(E(t('Ainda não há outro aparelho na família. Comece por Adicionar aparelho.')))+
+        '<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="trvolta">'+E(t('Voltar'))+'</button><button type="button" class="tx-btn primary" data-esp-fx="famadd">'+E(t('Adicionar aparelho'))+'</button></div>';
+      return {html:h};
+    }
+    h+='<p class="esp-fx-sub">'+E(t('Escolha o aparelho antigo. Ele sai da família, e você liga o novo no lugar dele.'))+'</p><div class="esp-pc-lista">';
+    Q.outros.forEach(function(a){
+      h+='<button type="button" class="esp-fx-op" data-esp-fx="trescolhe" data-id="'+E(a.id)+'"><span class="svgi">'+(X.I[a.tipo]||X.I.computador)+'</span><span><b>'+E(a.nome)+'</b><small>'+E(a.papel==='base'?t('mestre'):t('escravo'))+'</small></span></button>';
+    });
+    h+='</div><div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="trvolta">'+E(t('Voltar'))+'</button></div>';
+    return {html:h};
+  };
+  X.acoes.trescolhe=function(b){X.tela_('trocarconf',{id:b.getAttribute('data-id')})};
+  X.telas.trocarconf=function(d){
+    var a=fam().filter(function(x){return x.id===d.id})[0]||{nome:t('Outro aparelho')};
+    var h='<div class="tx-title">'+E(t('Tirar o “{n}” da família?').replace('{n}',a.nome))+'</div>'+
+      X.carteiro(E(t('Ele para de receber deste aparelho. Nada é apagado: as notas dele continuam lá, e o que já veio dele fica aqui.')),'ok');
+    if(a.papel==='base')h+=X.carteiro(E(t('Ele era o mestre. Quando você ligar o aparelho novo, escolha nele “Este aparelho é o mestre de todos”.')));
+    h+='<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="famtroca">'+E(t('Voltar'))+'</button><button type="button" class="tx-btn primary" data-esp-fx="trsim" data-id="'+E(d.id)+'">'+E(t('Tirar e ligar o novo'))+'</button></div>';
+    return {html:h};
+  };
+  X.acoes.trsim=function(b){
+    var id=b.getAttribute('data-id'),a=fam().filter(function(x){return x.id===id})[0];
+    var ok=false;try{ok=V.tirar(id)}catch(e){}
+    sinc();
+    if(ok&&a)toast(t('O “{n}” saiu da família.').replace('{n}',a.nome));
+    adicionar();
+  };
+  X.telas.procurar=function(){
+    var Q=quem(),h='<div class="tx-title">'+E(t('Procurar aparelho'))+'</div>'+
+      '<p class="esp-fx-sub">'+E(t('O navegador não deixa o Vox varrer o Wi-Fi sozinho. Os aparelhos se acham por um QR com um código de 6 letras, que vale 10 minutos.'))+'</p>';
+    if(Q.outros.length){
+      h+='<div class="esp-pc-lista">';
+      Q.outros.forEach(function(a){
+        var jt=null;try{jt=typeof V.juntouLinha==='function'?V.juntouLinha(a,Q.me):null}catch(e){}
+        h+='<div class="esp-fx-op" style="cursor:default"><span class="svgi">'+(X.I[a.tipo]||X.I.computador)+'</span><span><b>'+E(a.nome)+' <span class="esp-fam-pp '+(a.papel==='base'?'mestre':'escravo')+'">'+E(a.papel==='base'?t('mestre'):t('escravo'))+'</span></b><small>'+E(jt?jt.txt:'')+'</small></span></div>';
+      });
+      h+='</div>';
+    }else h+=X.carteiro(E(t('Ainda não há outro aparelho na família.')));
+    h+=X.carteiro(E(t('Para achar um deles agora: mostre o QR aqui e, no outro aparelho, abra o Espelho e leia.')),'ok')+
+      '<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="ler">'+E(t('Ler o QR do outro'))+'</button><button type="button" class="tx-btn primary" data-esp-fx="mostrar">'+E(t('Mostrar o QR aqui'))+'</button></div>';
+    return {html:h};
+  };
+
+  window.addEventListener('vox-esp',function(e){var d=e.detail||{};if(d.tipo==='pronto'||d.tipo==='atualizado'||d.tipo==='conectado')setTimeout(function(){sinc()},80)});
+  setTimeout(function(){sinc()},0);
+
+  (function(o){for(var k in o)if(!(k in I18N_EN))I18N_EN[k]=o[k]})({
+    'mestre':'master','escravo':'follower','agora':'now','Mestre ou escravo?':'Master or follower?',
+    'Juntar seus aparelhos':'Sync your devices','Receber do mestre':'Get from the master','Copiar tudo do mestre':'Copy everything from the master',
+    'Primeiro passo: diga o papel deste aparelho. O mestre manda; o escravo fica amarrado a ele e recebe o que vem dele.':'First step: tell Vox this device’s role. The master leads; the follower is tied to it and gets what comes from it.',
+    'Este aparelho é o mestre de todos':'This device is the master of all','Guarda tudo. Os outros aparelhos seguem este. Melhor num computador.':'Keeps everything. The other devices follow this one. Best on a computer.',
+    'Este aparelho segue o mestre (escravo)':'This device follows the master (follower)','Recebe do mestre o que você escolher, e manda para ele o que for novo aqui.':'Gets what you choose from the master, and sends it whatever is new here.',
+    'Escolher não apaga nada. Dá para mudar depois, no menu do Espelho.':'Choosing deletes nothing. You can change it later in the Mirror menu.',
+    'O mestre é o aparelho que o Vox chamava de Base.':'The master is the device Vox used to call the Base.',
+    'Trocar o mestre?':'Change the master?','Hoje o mestre é o “{n}”. Se este aparelho virar o mestre, o “{n}” passa a seguir este.':'Today the master is “{n}”. If this device becomes the master, “{n}” will follow this one.',
+    'Nada é apagado. Na próxima vez que os dois se encontrarem, as notas se juntam; o que for diferente fica nos dois.':'Nothing is deleted. Next time the two meet, the notes are merged; anything different is kept on both.',
+    'Sim, este é o mestre':'Yes, this is the master','Quem vai ser o mestre?':'Who will be the master?',
+    'Hoje este aparelho é o mestre. Escolha qual aparelho passa a mandar.':'Today this device is the master. Choose which device will lead.',
+    'passa a ser o mestre':'becomes the master','Nada é apagado. Este aparelho continua com tudo o que tem; daqui para a frente, ele segue o mestre.':'Nothing is deleted. This device keeps everything it has; from now on, it follows the master.',
+    'Este aparelho é o mestre':'This device is the master','Este aparelho é escravo':'This device is a follower',
+    'Ele guarda tudo. Os outros aparelhos seguem este.':'It keeps everything. The other devices follow this one.',
+    'Ele segue o “{n}”, que é o mestre.':'It follows “{n}”, which is the master.','Ele vai seguir o mestre assim que os dois se ligarem.':'It will follow the master as soon as the two connect.',
+    'Embaixo do Espelho agora aparece “mestre”. Dois toques no Espelho juntam seus aparelhos.':'Under Mirror you’ll now see “master”. Tap Mirror twice to sync your devices.',
+    'Agora ligue os outros aparelhos a este. Cada um entra uma vez, pelo QR.':'Now connect your other devices to this one. Each joins once, with the QR.',
+    'Na primeira vez, o mestre manda tudo para cá. O que já existe aqui vai para uma pasta chamada “Guardado de antes”: nada é apagado, e dá para desfazer.':'The first time, the master sends everything here. What’s already here goes into a folder called “Kept from before”: nothing is deleted, and you can undo it.',
+    'Embaixo do Espelho agora aparece “escravo”. Dois toques no Espelho recebem do mestre.':'Under Mirror you’ll now see “follower”. Tap Mirror twice to get from the master.',
+    'Depois':'Later','Ver seus aparelhos':'See your devices','Adicionar aparelho':'Add device','Receber do mestre agora':'Get from the master now','Ligar ao mestre agora':'Connect to the master now',
+    'Ligar ao mestre':'Connect to the master','Os dois precisam estar com o Vox aberto e com internet. Um mostra o QR, o outro lê.':'Both need Vox open and an internet connection. One shows the QR, the other reads it.',
+    'Este aparelho mostra o QR':'This device shows the QR','O outro aparelho lê com a câmera dele, ou digita o código.':'The other device reads it with its camera, or types the code.',
+    'Este aparelho lê o QR':'This device reads the QR','Aponte a câmera daqui para o QR na tela do outro.':'Point this device’s camera at the QR on the other screen.',
+    'Não achei câmera neste aparelho. Mostre o QR aqui e leia com a câmera do celular.':'I couldn’t find a camera on this device. Show the QR here and read it with your phone’s camera.',
+    'No outro aparelho, abra o Espelho e escolha o contrário: se este mostra, aquele lê.':'On the other device, open Mirror and pick the opposite: if this one shows, that one reads.',
+    'Aparelhos da família':'Family devices','Trocar aparelho':'Replace device','Procurar aparelho':'Find device',
+    'Ainda não há outro aparelho na família. Comece por Adicionar aparelho.':'There’s no other device in the family yet. Start with Add device.',
+    'Escolha o aparelho antigo. Ele sai da família, e você liga o novo no lugar dele.':'Choose the old device. It leaves the family, and you connect the new one in its place.',
+    'Tirar o “{n}” da família?':'Remove “{n}” from the family?',
+    'Ele para de receber deste aparelho. Nada é apagado: as notas dele continuam lá, e o que já veio dele fica aqui.':'It stops getting updates from this device. Nothing is deleted: its notes stay there, and what already came from it stays here.',
+    'Ele era o mestre. Quando você ligar o aparelho novo, escolha nele “Este aparelho é o mestre de todos”.':'It was the master. When you connect the new device, choose “This device is the master of all” on it.',
+    'Tirar e ligar o novo':'Remove and connect the new one','O “{n}” saiu da família.':'“{n}” left the family.',
+    'O navegador não deixa o Vox varrer o Wi-Fi sozinho. Os aparelhos se acham por um QR com um código de 6 letras, que vale 10 minutos.':'The browser doesn’t let Vox scan the Wi-Fi on its own. Devices find each other with a QR holding a 6-letter code that lasts 10 minutes.',
+    'Ainda não há outro aparelho na família.':'There’s no other device in the family yet.',
+    'Para achar um deles agora: mostre o QR aqui e, no outro aparelho, abra o Espelho e leia.':'To find one now: show the QR here and, on the other device, open Mirror and read it.',
+    'Ler o QR do outro':'Read the other’s QR','Mostrar o QR aqui':'Show the QR here',
+    'Tornar mestre':'Make master','O mestre guarda tudo. Os escravos levam o que você escolher.':'The master keeps everything. Followers take what you choose.',
+    'Cabem até {b} aparelhos na família. É só um teto para a lista não crescer sem fim. Para pôr outro, use Trocar aparelho.':'The family fits up to {b} devices. It’s just a cap so the list doesn’t grow forever. To add another, use Replace device.',
+    'O “{n}” quer entrar, mas a família já tem {a} de {b} aparelhos. Para ele entrar, troque um antigo em Seus aparelhos → Trocar aparelho.':'“{n}” wants to join, but the family already has {a} of {b} devices. To let it in, replace an old one in Your devices → Replace device.',
+    '{n} agora é o mestre.':'{n} is now the master.','Mestre · guarda tudo':'Master · keeps everything','Atalho: dois toques no Espelho juntam com o mestre (sempre pergunta antes).':'Shortcut: tap Mirror twice to sync with the master (it always asks first).','Receber do mestre?':'Get from the master?','Do mestre para cá':'From the master to here','Daqui para o mestre':'From here to the master','No outro aparelho: Espelho → Este aparelho lê o QR, ou digite o código.':'On the other device: Mirror → This device reads the QR, or type the code.'
   });
 })();
 </script>
