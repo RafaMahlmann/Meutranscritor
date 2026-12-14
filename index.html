@@ -13277,7 +13277,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.14.2';
+const VOX_VERSION='2026.12.14.3';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -15910,6 +15910,14 @@ let I18N_EN={
 "vai tudo":"everything goes",
 "só uma parte · vale no próximo encontro":"only a part · applies next time they meet",
 "Vai 1 card · {f} fotos · {m}":"1 card goes · {f} photos · {m}",
+"Tornar Base":"Make Base",
+"Toque de novo":"Tap again",
+"hoje {h}":"today {h}",
+"ontem {h}":"yesterday {h}",
+"Juntou com a Base: {d}":"Met the Base: {d}",
+"Ainda não juntou com a Base":"Hasn’t met the Base yet",
+"Juntou com este aparelho: {d}":"Met this device: {d}",
+"Ainda não juntou com este aparelho":"Hasn’t met this device yet",
 // [EQUIPE A] traduções novas entram ACIMA desta linha
 // ── separador entre as equipes: não apagar, não escrever aqui ──
 "Revisão da semana":"Weekly review",
@@ -69009,6 +69017,19 @@ html:not(.esp-on) .esp-so{display:none!important}
 .esp-voa-coroa{position:fixed;z-index:10003;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#ffc46b;color:#4a3000;pointer-events:none;box-shadow:0 4px 14px rgba(201,138,0,.6)}
 .esp-voa-coroa svg{width:13px;height:13px}
 @media (max-width:420px){.esp-fam-b span{display:none}.esp-fam-it{gap:10px;padding:10px}}
+/* v2 · 3/11: "Tornar Base" é um botão de verdade (antes parecia um rótulo) e pede um segundo toque */
+.esp-fam-b.esp-fam-tb{background:transparent;border:1.5px solid var(--border2);color:var(--text);padding:0 11px}
+.esp-fam-b.esp-fam-tb:hover{border-color:var(--accent);color:var(--accent)}
+.esp-fam-b.esp-fam-tb.armado{background:#ffc46b;border-color:#e0a03a;color:#3a2600;animation:espTbArma 300ms cubic-bezier(.34,1.56,.64,1)}
+@keyframes espTbArma{40%{transform:scale(1.08)}}
+@media (max-width:420px){.esp-fam-b.esp-fam-tb span{display:inline}
+  .esp-fam-it{flex-wrap:wrap}.esp-fam-ac{flex-basis:100%;justify-content:flex-end;margin-top:-2px}}
+/* a barra só nomeia o jeito escolhido; os três nomes já estão nos botões, na mesma ordem */
+.esp-mem-rot:not(.on){display:none}.esp-mem-rot.b{top:15px}
+.esp-fam-d2{font-size:11.5px;color:var(--text3);margin-top:1px;display:flex;align-items:center;gap:5px}
+.esp-fam-d2 i{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none}
+.esp-fam-d2.nunca i{background:var(--text3);opacity:.5}
+@media (prefers-reduced-motion:reduce){.esp-fam-b.esp-fam-tb.armado{animation:none}}
 @media (prefers-reduced-motion:reduce){.esp-fam-it,.esp-lim-bar i.on{animation:none!important}}
 </style>
 <script>
@@ -69045,11 +69066,15 @@ html:not(.esp-on) .esp-so{display:none!important}
       h+='<li class="esp-fam-it'+(base?' base':'')+'" style="--i:'+i+'" data-esp-ap="'+E(a.id)+'"><span class="esp-fam-ic">'+(X.I[a.tipo]||X.I.computador)+(base?'<span class="esp-fam-cr" title="'+E(t('Base'))+'">'+I.coroa+'</span>':'')+'</span><div class="esp-fam-tx">';
       if(editando===a.id)h+='<input class="esp-fam-in" id="espFamNome" maxlength="60" value="'+E(a.nome)+'" aria-label="'+E(t('Nome do aparelho'))+'" data-esp-foco>';
       else h+='<div class="esp-fam-nome"><span>'+E(a.nome)+'</span>'+(a.id===me?'<em class="esp-fam-eu">'+E(t('este'))+'</em>':'')+'</div>';
-      h+='<div class="esp-fam-d">'+E(base?t('Base · guarda tudo'):t(JEITO[a.jeito]||JEITO.mini))+' · '+E(a.id===me?t('aberto agora'):quando(a.vistoEm))+'</div></div><div class="esp-fam-ac">';
+      h+='<div class="esp-fam-d">'+E(base?t('Base · guarda tudo'):t(JEITO[a.jeito]||JEITO.mini))+' · '+E(a.id===me?t('aberto agora'):quando(a.vistoEm))+'</div>';
+      /* v2 · 3/11: "visto" é quando apareceu na rede; "juntou" é quando as notas se encontraram de verdade */
+      var jt=(typeof V.juntouLinha==='function')?V.juntouLinha(a,me):null;
+      if(jt)h+='<div class="esp-fam-d2'+(jt.nunca?' nunca':'')+'"><i></i>'+E(jt.txt)+'</div>';
+      h+='</div><div class="esp-fam-ac">';
       if(editando===a.id)h+='<button type="button" class="esp-fam-b" data-esp-fx="famsalva" aria-label="'+E(t('Salvar o nome'))+'">'+I.ok+'</button>';
       else{
         h+='<button type="button" class="esp-fam-b" data-esp-fx="famrenomeia" data-id="'+E(a.id)+'" aria-label="'+E(t('Renomear {n}').replace('{n}',a.nome))+'">'+I.lapis+'</button>';
-        if(!base)h+='<button type="button" class="esp-fam-b" data-esp-fx="fambase" data-id="'+E(a.id)+'" aria-label="'+E(t('Tornar {n} a Base').replace('{n}',a.nome))+'">'+I.coroa+'<span>'+E(t('Base'))+'</span></button>';
+        if(!base)h+='<button type="button" class="esp-fam-b esp-fam-tb" data-esp-fx="fambase" data-id="'+E(a.id)+'" aria-label="'+E(t('Tornar {n} a Base').replace('{n}',a.nome))+'">'+I.coroa+'<span>'+E(t('Tornar Base'))+'</span></button>';
       }
       h+='</div></li>';
     });
@@ -69079,6 +69104,14 @@ html:not(.esp-on) .esp-so{display:none!important}
   };
   X.acoes.fambase=function(b){
     var id=b.getAttribute('data-id'),a=lista().filter(function(x){return x.id===id})[0];if(!a)return;
+    /* v2 · 3/11: trocar a Base é grande; o primeiro toque só arma ("Toque de novo"), o segundo troca */
+    if(b.dataset.armado!=='1'){
+      document.querySelectorAll('#espFluxo .esp-fam-tb.armado').forEach(function(o){if(o!==b){o.classList.remove('armado');o.dataset.armado='';var s=o.querySelector('span');if(s)s.textContent=t('Tornar Base')}});
+      b.dataset.armado='1';b.classList.add('armado');var sp=b.querySelector('span');if(sp)sp.textContent=t('Toque de novo');
+      try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}
+      clearTimeout(b._tbT);b._tbT=setTimeout(function(){if(!b.isConnected)return;b.dataset.armado='';b.classList.remove('armado');if(sp)sp.textContent=t('Tornar Base')},3500);
+      return;
+    }
     var de=document.querySelector('#espFluxo .esp-fam-cr');var r=de&&de.getBoundingClientRect();
     try{V.tornarBase(id)}catch(e){}
     var aviso=(a.tipo==='celular'||a.tipo==='tablet')?t('Num celular ou tablet, o navegador pode apagar os dados de um site pouco usado. Uma Base num computador é mais segura.'):'';
@@ -70367,7 +70400,8 @@ body.esp-rc-body #dicaBalao,body.esp-rc-body #dicaMao,body.esp-rc-body #truqueSe
 .esp-mem-pt::after{content:'';position:absolute;inset:-12px}
 .esp-mem-pt:hover{transform:scale(1.2)}
 .esp-mem-pt:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.esp-mem-pt[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);transform:scale(1.25);box-shadow:0 0 0 4px var(--accent-glow)}
+.esp-mem-pt[aria-pressed="true"],.esp-mem-pt[data-on="1"]{background:var(--accent);border-color:var(--accent);transform:scale(1.25);box-shadow:0 0 0 4px var(--accent-glow)}
+span.esp-mem-pt{cursor:default;pointer-events:none}
 .esp-mem-pt.nao{border-color:#d64545}
 .esp-mem-pt.pop{animation:espMemPop 460ms cubic-bezier(.34,1.56,.64,1)}
 @keyframes espMemPop{40%{transform:scale(1.7)}}
@@ -70398,7 +70432,8 @@ body.esp-rc-body #dicaBalao,body.esp-rc-body #dicaMao,body.esp-rc-body #truqueSe
   var X=window._espFluxo,V=window.VoxEsp;if(!X||!V||!X.telas.familia)return;
   var E=function(s){return escHtml(s==null?'':String(s))};
   var KEY='vox_esp_medidas',GB=1073741824,MINI=25600;
-  var J=[['tudo',t('Tudo')],['mini',t('Miniaturas')],['texto',t('Só texto')]];
+  /* v2 · 3/11: na mesma ordem da barra (do menor para o maior); antes os botões vinham ao contrário */
+  var J=[['texto',t('Só texto')],['mini',t('Miniaturas')],['tudo',t('Tudo')]];
   var POP=null;
   function lerMed(){try{var o=JSON.parse(VOX_LS.get(KEY)||'{}');return o&&typeof o==='object'?o:{}}catch(e){return {}}}
   function gravaMed(id,m){
@@ -70439,7 +70474,8 @@ body.esp-rc-body #dicaBalao,body.esp-rc-body #dicaMao,body.esp-rc-body #truqueSe
       ord.forEach(function(o,i){if(i&&disp[o.k]<disp[ord[i-1].k]+6)disp[o.k]=disp[ord[i-1].k]+6});
       J.forEach(function(x,i){
         var pos=disp[x[0]],nao=(U+c[x[0]])>Q;
-        h+='<button type="button" class="esp-mem-pt'+(nao?' nao':'')+(POP===a.id+x[0]?' pop':'')+'" style="left:'+pos.toFixed(1)+'%" data-esp-fx="famjeito" data-id="'+E(a.id)+'" data-j="'+x[0]+'" aria-pressed="'+(x[0]===j)+'" aria-label="'+E(x[1]+': '+gbTxt(c[x[0]])+(nao?' · '+t('não cabe'):''))+'" title="'+E(x[1]+' · '+gbTxt(c[x[0]]))+'"></button>';
+        /* v2 · 3/11: o pontinho só mostra; quem escolhe são os botões logo abaixo (antes eram duas escolhas iguais) */
+        h+='<span class="esp-mem-pt'+(nao?' nao':'')+(POP===a.id+x[0]?' pop':'')+'" style="left:'+pos.toFixed(1)+'%" aria-hidden="true" data-on="'+(x[0]===j?1:0)+'" title="'+E(x[1]+' · '+gbTxt(c[x[0]]))+'"></span>';
       });
       /* rótulos: se dois pontinhos ficam colados, um desce */
       var ps=J.map(function(x){return disp[x[0]]}).map(function(v,i){return {v:v,i:i}}).sort(function(a,b){return a.v-b.v});
@@ -70493,6 +70529,52 @@ body.esp-rc-body #dicaBalao,body.esp-rc-body #dicaMao,body.esp-rc-body #truqueSe
     'O {n} recebe tudo: fotos e áudio inteiros.':'{n} gets everything: full photos and audio.','O {n} recebe as fotos leves; o áudio fica na Base.':'{n} gets light photos; audio stays on the Base.',
     'O {n} recebe só o texto.':'{n} gets text only.'
   });
+})();
+</script>
+<script>
+/* ── ESPELHO v2 · 3/11: quando cada aparelho juntou ───────────────────────
+   "Visto" é quando o aparelho apareceu na rede; "juntou" é quando as notas
+   dos dois se encontraram de verdade (clone ou atualização que terminou).
+   Guardado em VOX_LS 'vox_esp_juntou' = {idDoOutro: quando}. A data da Base
+   (V.juntouBase) é a que o planetoide mostra (5/11). */
+(function(){
+  var V=window.VoxEsp,X=window._espFluxo;if(!V||!X)return;
+  var CH='vox_esp_juntou';
+  function ler(){try{var o=JSON.parse(VOX_LS.get(CH)||'{}');return o&&typeof o==='object'?o:{}}catch(e){return {}}}
+  function grava(o){try{VOX_LS.set(CH,JSON.stringify(o))}catch(e){}}
+  function outroId(d){var o=(d&&d.outro)||{};if(!o.id){try{o=X.estado().outro||{}}catch(e){}}return o.id||''}
+  window.addEventListener('vox-esp',function(e){
+    var d=e.detail||{};if(d.tipo!=='pronto'&&d.tipo!=='atualizado')return;
+    var id=outroId(d);if(!id)return;var o=ler();o[id]=Date.now();grava(o);
+    try{window._espAstro&&window._espAstro.sinc()}catch(e){}
+  });
+  function fam(){try{return V.familia()||[]}catch(e){return []}}
+  function base(){return fam().filter(function(x){return x.papel==='base'})[0]||null}
+  function euId(){try{return ((V.eu&&V.eu())||X.chama('eu')||{}).id||''}catch(e){return ''}}
+  V.juntouEm=function(id){var q=+ler()[id]||0;if(!q&&V.falso&&id&&id!==euId())q=Date.now()-2*36e5;return q};
+  V.juntouBase=function(){
+    var b=base(),me=euId();if(!b)return 0;
+    if(b.id===me){var m=0;fam().forEach(function(a){if(a.id!==me)m=Math.max(m,V.juntouEm(a.id))});return m}
+    return V.juntouEm(b.id);
+  };
+  V.juntouData=function(ms){
+    if(!ms)return '';
+    var loc=typeof getLocale==='function'?getLocale():'pt-BR',d=new Date(ms),h=new Date();h.setHours(0,0,0,0);
+    var dd=new Date(d);dd.setHours(0,0,0,0);var df=Math.round((h-dd)/864e5);
+    var hr='';try{hr=d.toLocaleTimeString(loc,{hour:'2-digit',minute:'2-digit'})}catch(e){}
+    if(df===0)return t('hoje {h}').replace('{h}',hr);
+    if(df===1)return t('ontem {h}').replace('{h}',hr);
+    try{return d.toLocaleDateString(loc,{day:'numeric',month:'short'})}catch(e){return ''}
+  };
+  V.juntouLinha=function(a,me){
+    if(a.id===me){
+      if(a.papel==='base')return null;
+      var b=base(),q=b?V.juntouEm(b.id):0;
+      return q?{txt:t('Juntou com a Base: {d}').replace('{d}',V.juntouData(q))}:{txt:t('Ainda não juntou com a Base'),nunca:1};
+    }
+    var q2=V.juntouEm(a.id);
+    return q2?{txt:t('Juntou com este aparelho: {d}').replace('{d}',V.juntouData(q2))}:{txt:t('Ainda não juntou com este aparelho'),nunca:1};
+  };
 })();
 </script>
 <style>
