@@ -538,8 +538,8 @@ async function destinoComCards({ A, B, ok }) {
   const r = await clonar(A, B);
   ok(r.rA.ok, 'clone ok');
   const b = (await retrato(B)).m1, a = await retrato(A);
-  const ab = b.pastas.find(p => p[1] === 'Antes da Base');
-  ok(!!ab && ab[2] === null, 'nasceu a pasta "Antes da Base" na raiz');
+  const ab = b.pastas.find(p => p[1] === 'Guardado de antes');
+  ok(!!ab && ab[2] === null, 'nasceu a pasta "Guardado de antes" na raiz');
   const coisas = b.pastas.find(p => p[1] === 'Coisas do B'), igual = b.pastas.find(p => p[1] === 'Pasta do B com id igual');
   ok(coisas && coisas[2] === ab[0] && igual && igual[2] === ab[0] && igual[0] !== 'fEsp1', 'as pastas do B foram para dentro dela (a de id igual ganhou outro id)');
   const doB = antesB.m1.cards.map(c => c[0]);
@@ -553,7 +553,7 @@ async function destinoComCards({ A, B, ok }) {
   const r2 = await clonar(A, B);
   const b2 = (await retrato(B)).m1;
   ok(r2.rA.ok && a.m1.cards.every(c => b2.cards.filter(x => x[1] === c[1]).length === 1) && b2.cards.length === b.cards.length, `clonar de novo não repete nenhuma nota (${b2.cards.length} = ${b.cards.length})`);
-  ok(b2.pastas.filter(p => p[1] === 'Antes da Base').length === 1 && b2.pastas.length === b.pastas.length, `nem pasta: "Antes da Base" continua uma só (${b2.pastas.length} = ${b.pastas.length})`);
+  ok(b2.pastas.filter(p => p[1] === 'Guardado de antes').length === 1 && b2.pastas.length === b.pastas.length, `nem pasta: "Antes da Base" continua uma só (${b2.pastas.length} = ${b.pastas.length})`);
 }
 
 async function desfazer({ A, B, ok }) {
@@ -729,6 +729,41 @@ async function atualizarJuntar({ A, B, ok }) {
   ok((await cardDe(B, e.w)).text.includes('linha dois de A') && !(await B.ver(() => VoxEsp.conflitos())).some(x => x.eid === e.w), 'M18 depois que B parou de escrever, o card de A chegou (e o rascunho saiu da lista)');
 }
 
+// v2 · 6/11: dois aparelhos que nunca se viram juntam pelo Atualizar, do jeito
+// do Windows: pasta de mesmo nome soma, card igual fica um, título repetido e
+// mundo de mesmo nome ganham "(2)" — e os dois aparelhos chegam ao MESMO nome.
+async function juntarWindows({ A, B, ok }) {
+  await A.ver(() => { const e = VoxEsp.eu(); VoxEsp.tornarBase(e.id); return true; });
+  await A.semear({ pastas: [{ id: 'fA1', nome: 'Trabalho' }], cards: [
+    { texto: 'Casa\ntem quintal' }, { texto: 'Igual nos dois\nmesmo texto' }, { texto: 'Relatório\nversão do A', pasta: 'fA1' } ] });
+  await B.semear({ pastas: [{ id: 'fB1', nome: 'Trabalho' }], cards: [
+    { texto: 'Casa\napartamento' }, { texto: 'Igual nos dois\nmesmo texto' }, { texto: 'Planilha\nsó no B', pasta: 'fB1' } ] });
+  for (const [X, id] of [[A, 'mPA'], [B, 'mPB']]) await X.ver(i => { const l = _mundosLista(); l.push({ id: i, nome: 'Projetos', desc: '', criado: Date.now() }); _mundosSalvar(l); return true; }, id);
+  ok(await conectar(A, B), 'encontro (sem clone antes)');
+  const rel = await A.ver(() => VoxEsp.relatorio());
+  ok(rel && rel.total.somadas === 1 && rel.total.iguaisConteudo === 1 && rel.total.renomeados >= 2, `relatório conta: ${JSON.stringify(rel && { s: rel.total.somadas, r: rel.total.renomeados, i: rel.total.iguaisConteudo })}`);
+  const [ra, rb] = await Promise.all([A.ver(() => VoxEsp.atualizar()), B.ver(() => VoxEsp.atualizar())]);
+  ok(ra.ok && rb.ok, 'Atualizar terminou dos dois lados');
+  const ver = X => X.ver(() => { saveHistory(); const v = _historyCache.filter(x => !x.del); return {
+    pastas: folders.filter(f => !f.del).map(f => f.name).sort(),
+    textos: v.map(x => x.text).sort(),
+    planilha: (v.find(x => x.text.startsWith('Planilha')) || {}).folder, relatorio: (v.find(x => x.text.startsWith('Relatório')) || {}).folder,
+    trabalho: (folders.find(f => f.name === 'Trabalho') || {}).id,
+    mundos: _mundosLista().map(m => m.nome).filter(n => /Projetos/.test(n)).sort(),
+    rever: JSON.parse(VOX_LS.get('vox_esp_rever') || '[]').map(x => x.tipo).sort() }; });
+  const a = await ver(A), b = await ver(B);
+  ok(a.pastas.filter(n => n === 'Trabalho').length === 1 && b.pastas.filter(n => n === 'Trabalho').length === 1, `uma pasta "Trabalho" só, nos dois (A: ${a.pastas}; B: ${b.pastas})`);
+  ok(a.planilha === a.trabalho && a.relatorio === a.trabalho && b.planilha === b.trabalho && b.relatorio === b.trabalho, 'o que estava em "Trabalho" nos dois ficou na mesma pasta "Trabalho"');
+  ok(a.textos.filter(t => t.startsWith('Igual nos dois')).length === 1 && b.textos.filter(t => t.startsWith('Igual nos dois')).length === 1, 'o card igual, feito à parte, ficou um só nos dois');
+  ok(a.textos.includes('Casa\ntem quintal') && a.textos.includes('Casa (2)\napartamento'), `na Base (A), o "Casa" de A fica e o de B vira "Casa (2)": ${a.textos.filter(t => t.startsWith('Casa')).join(' | ')}`);
+  ok(JSON.stringify(a.textos) === JSON.stringify(b.textos), 'os dois aparelhos ficaram com os mesmos cards, com os mesmos nomes');
+  ok(JSON.stringify(a.mundos) === '["Projetos","Projetos (2)"]' && JSON.stringify(b.mundos) === JSON.stringify(a.mundos), `mundo de mesmo nome: os dois ficam, um vira "(2)" (A: ${a.mundos}; B: ${b.mundos})`);
+  ok(['card', 'mundo', 'pasta'].every(t => a.rever.includes(t)), `Para rever guardou o que foi somado e renomeado: ${a.rever}`);
+  const [ra2, rb2] = await Promise.all([A.ver(() => VoxEsp.atualizar()), B.ver(() => VoxEsp.atualizar())]);
+  const a2 = await ver(A), b2 = await ver(B);
+  ok(ra2.ok && rb2.ok && JSON.stringify(a2.textos) === JSON.stringify(a.textos) && JSON.stringify(b2.textos) === JSON.stringify(b.textos) && JSON.stringify(a2.mundos) === JSON.stringify(a.mundos), 'atualizar de novo não muda nada (nem "(3)", nem pasta repetida)');
+}
+
 async function arquivoVox({ A, B, ok }) {
   await semearBase(A);
   const g = await fotoGrande(A, 'fEsp1', 'Planta grande.', 1200);
@@ -902,6 +937,110 @@ async function telasBlocos({ A, ok }) {
   ok(await A.ver(() => { const c = document.querySelector('#espBl .esp-bl-mig [aria-current]'); return !!c && !!document.querySelector('#espBl .esp-bl-b, #espBl .esp-bl-vazio'); }), 'T15: tocar no mundo entra nele');
   await A.ver(() => _espFecharBlocos());
 }
+async function maisNovaVence({ A, B, ok }) {
+  await A.semear({ pastas: [{ id: 'fMN', nome: 'Rascunhos' }], cards: [
+    { texto: 'Roteiro\ncena um', pasta: 'fMN' }, { texto: 'Lista\nitem um' } ] });
+  ok(await conectar(A, B), 'encontro');
+  const c = await clonar(A, B);
+  ok(c.rA.ok && c.resB && c.resB.ok, 'clone');
+  const r = await eidDe(A, 'Roteiro'), l = await eidDe(A, 'Lista');
+  // A regra fica só em A, na pasta "Rascunhos"; vale nos dois porque viaja no encontro.
+  await A.ver(() => { const m = _mundoAtivo; VOX_LS.set('vox_esp_regras', JSON.stringify({ [m]: { fMN: 'maisNova' } })); return true; });
+  await editar(A, r, t => t.replace('cena um', 'cena um (A)'));
+  await editar(A, l, t => t.replace('item um', 'item um (A)'));
+  await new Promise(res => setTimeout(res, 60));
+  await editar(B, r, t => t.replace('cena um', 'cena um (B, depois)'));
+  await editar(B, l, t => t.replace('item um', 'item um (B)'));
+  ok(await conectar(A, B), 'encontro de novo');
+  const rel = await A.ver(() => VoxEsp.relatorio());
+  ok(rel && rel.total.maisNova === 1 && rel.total.precisamDeVoce === 1, `relatório: 1 resolvido pela regra, 1 espera escolha (${JSON.stringify(rel && { mn: rel.total.maisNova, p: rel.total.precisamDeVoce })})`);
+  const [ra, rb] = await Promise.all([A.ver(() => VoxEsp.atualizar()), B.ver(() => VoxEsp.atualizar())]);
+  ok(ra.ok && rb.ok, 'Atualizar terminou dos dois lados');
+  const rA = (await cardDe(A, r)).text, rB = (await cardDe(B, r)).text;
+  ok(rA === 'Roteiro\ncena um (B, depois)' && rB === rA, `na pasta com a regra, ficou a edição mais nova nos dois (A: ${rA} | B: ${rB})`);
+  ok(!ra.conflitos.includes(r) && !rb.conflitos.includes(r) && ra.conflitos.includes(l), 'só o card fora da pasta ficou esperando escolha');
+  const gA = await A.ver(e => VoxEsp.guardados().filter(g => g.eid === e).map(g => g.t), r);
+  ok(gA.some(t => t.includes('cena um (A)')), `a versão que perdeu foi para Guardados: ${gA}`);
+  const [ra2, rb2] = await Promise.all([A.ver(() => VoxEsp.atualizar()), B.ver(() => VoxEsp.atualizar())]);
+  ok(ra2.ok && rb2.ok && (await cardDe(A, r)).text === rA && (await A.ver(e => VoxEsp.guardados().filter(g => g.eid === e).length, r)) === gA.length, 'atualizar de novo não muda nada nem guarda de novo');
+}
+
+async function confianca({ A, B, ok }) {
+  await A.semear({ cards: [{ texto: 'Agenda\nsegunda' }, { texto: 'Compras\narroz' }] });
+  ok(await conectar(A, B), 'encontro');
+  const c = await clonar(A, B);
+  ok(c.rA.ok && c.resB && c.resB.ok, 'clone');
+  const idA = await A.ver(() => VoxEsp.eu().id);
+  await B.ver(i => { _espFluxo.fechar(); return window._espConfio(i, true); }, idA);
+  // 1) só novidade de A: B aceita sozinho, sem tela
+  await A.ver(() => { addCard('Ideia nova\nveio do A', null, 0, 'texto', '', true); saveHistory(); });
+  ok(await conectar(A, B), 'encontro de novo');
+  const ra = await A.ver(() => VoxEsp.atualizar());
+  ok(ra && ra.ok, 'A atualizou sem ninguém tocar no B');
+  ok(await esperar(() => B.ver(() => { saveHistory(); return _historyCache.some(x => (x.text || '').startsWith('Ideia nova')); })), 'o card novo chegou no B sozinho');
+  const rgB = await B.ver(() => JSON.parse(VOX_LS.get('vox_esp_registro') || '[]').filter(x => x.tipo === 'atualizar')[0] || {});
+  ok(rgB.sozinho && rgB.pontoId, `o Registro do B marca "sozinho" e guarda o ponto de volta (${JSON.stringify({ s: rgB.sozinho, p: !!rgB.pontoId })})`);
+  const telaB = await B.ver(() => ({ on: !!document.querySelector('#espFluxo.on'), tela: _espFluxo.estado().tela, modo: _espFluxo.modo }));
+  ok(!telaB.on, `nenhuma tela abriu no B (${JSON.stringify(telaB)})`);
+  // 2) o mesmo card mudou nos dois: mesmo de confiança, B pergunta
+  const e = await eidDe(A, 'Agenda');
+  await editar(A, e, t => t.replace('segunda', 'segunda (A)'));
+  await editar(B, e, t => t.replace('segunda', 'segunda (B)'));
+  ok(await conectar(A, B), 'terceiro encontro');
+  const pa = A.ver(() => VoxEsp.atualizar());
+  ok(await esperar(() => B.ver(() => !!document.querySelector('#espFluxo.on') && _espFluxo.estado().tela === 'relatorio')), 'com card mudado nos dois, o B abre a tela de sempre e espera');
+  const rb = await B.ver(() => VoxEsp.atualizar());
+  const ra2 = await pa;
+  ok(ra2.ok && rb.ok && rb.conflitos.includes(e), 'atualizando pelo B, o conflito fica para escolher');
+}
+
+async function chavesPeloEspelho({ A, B, ok }) {
+  await A.ver(() => { cfg.apiKeyGroq = 'gsk_TESTE_A_123'; cfg.apiKey = 'sk-TESTE-A'; localStorage.setItem('vox_cfg', JSON.stringify(cfg)); loadCfg(); return true; });
+  await B.ver(() => { cfg.apiKeyGroq = ''; cfg.apiKey = ''; localStorage.setItem('vox_cfg', JSON.stringify(cfg)); loadCfg(); return true; });
+  ok(await conectar(A, B), 'encontro');
+  await A.ver(() => _espAbrirChaves());
+  ok(await esperar(() => A.ver(() => _espFluxo.estado().tela === 'chmanda')), 'A mostra o QR das chaves');
+  ok(await esperar(() => B.ver(() => _espFluxo.estado().tela === 'chrecebe')), 'B abre sozinho "Receber as chaves de IA?"');
+  const src = await A.ver(() => document.querySelector('#espFluxo .esp-ch-qr img').src);
+  // B lê o QR como a câmera leria (decodifica a imagem com o leitor do próprio app)
+  const lido = await B.ver(async s => {
+    await _loadScriptOnce('jsqr/jsQR.js');
+    const im = new Image(); im.src = s; await im.decode();
+    const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height); const r = jsQR(d.data, d.width, d.height); return r ? r.data : '';
+  }, src);
+  ok(/^VOXK1:[A-Za-z0-9_-]{43}$/.test(lido), 'o QR tem só o segredo (não é link, não tem chave nenhuma)');
+  ok(!lido.includes('gsk_') && !lido.includes('sk-'), 'nenhuma chave dentro do QR');
+  await B.ver(x => _espChavesLeu(x), lido);
+  ok(await esperar(() => A.ver(() => _espFluxo.estado().tela === 'chconfere')), 'A confere a prova e mostra o número');
+  const nA = await A.ver(() => document.querySelector('#espFluxo .esp-ch-cod').getAttribute('aria-label'));
+  const nB = await B.ver(() => document.querySelector('#espFluxo .esp-ch-cod').getAttribute('aria-label'));
+  ok(/^\d{3} \d{3}$/.test(nA) && nA === nB, `o mesmo número nos dois (${nA} / ${nB})`);
+  const dg = await A.ver(() => _espChavesCanal.digitais()), dgB = await B.ver(() => _espChavesCanal.digitais());
+  ok(dg && dg.length === 2 && JSON.stringify(dg) === JSON.stringify(dgB), 'o número mistura as impressões do canal, iguais nos dois lados');
+  const soSeg = await B.ver(async x => { const seg = _b64uDec(x.slice(6)); const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array([...seg, ...new TextEncoder().encode('vox-chaves-confere-v1|')]))); const n = String(((h[0] << 16) | (h[1] << 8) | h[2]) % 1000000).padStart(6, '0'); return n.slice(0, 3) + ' ' + n.slice(3); }, lido);
+  ok(soSeg !== nA, 'sem o canal certo, quem só tem o QR chega a outro número');
+  ok((await B.ver(() => cfg.apiKeyGroq)) === '', 'nada chegou antes de A tocar em "É igual, mandar"');
+  await A.ver(() => document.querySelector('#espFluxo [data-esp-fx="chmandar"]').click());
+  ok(await esperar(() => B.ver(() => _espFluxo.estado().tela === 'chusar')), 'B vê quais chaves chegaram');
+  const lista = await B.ver(() => document.querySelector('#espFluxo .esp-ch-lista').textContent);
+  ok(!lista.includes('gsk_') && /Groq/i.test(lista), `a lista mostra o nome, não a chave (${lista.trim().slice(0, 80)})`);
+  ok((await B.ver(() => cfg.apiKeyGroq)) === '', 'ainda nada usado antes de B tocar em "Usar"');
+  await B.ver(() => document.querySelector('#espFluxo [data-esp-fx="chusa"]').click());
+  ok(await esperar(() => B.ver(() => cfg.apiKeyGroq === 'gsk_TESTE_A_123' && cfg.apiKey === 'sk-TESTE-A')), 'B passou a usar as chaves de A');
+  ok(await esperar(() => A.ver(() => !document.querySelector('#espFluxo.on'))), 'A fecha sozinho quando B usa');
+  // um QR errado não manda nada
+  await B.ver(() => { cfg.apiKeyGroq = ''; localStorage.setItem('vox_cfg', JSON.stringify(cfg)); loadCfg(); return true; });
+  await A.ver(() => _espAbrirChaves());
+  ok(await esperar(() => B.ver(() => _espFluxo.estado().tela === 'chrecebe')), 'segunda vez: B abre de novo');
+  const falso = 'VOXK1:' + 'A'.repeat(43);
+  await B.ver(x => _espChavesLeu(x), falso);
+  ok(await esperar(() => A.ver(() => _espFluxo.estado().tela === 'cherro')), 'segredo errado: A recusa e diz por quê');
+  ok((await B.ver(() => cfg.apiKeyGroq)) === '', 'segredo errado: nada chegou no B');
+  const rt = await A.ver(async () => { const u = new TextEncoder().encode('{"v":2}'); const c = await _keysCifra(u, 'senha-boa-1', KEYS_ITER); const d = await _keysDecifra(c, 'senha-boa-1', KEYS_ITER); let errada = false; try { await _keysDecifra(c, 'outra-senha', KEYS_ITER) } catch (e) { errada = true } const v2 = await _txEncrypt(u, 'antiga-123'); const velho = new TextDecoder().decode(await _txDecrypt(v2, 'antiga-123')); return new TextDecoder().decode(d) === '{"v":2}' && errada && velho === '{"v":2}'; });
+  ok(rt, 'cópia em arquivo v3 (600 mil rodadas) abre com a senha certa, recusa a errada, e as cópias antigas ainda abrem');
+}
+
 const TESTES_ESP = [
   ['espelho: clone completo', cloneCompleto],
   ['espelho: Wi-Fi caindo no meio', wifiCaindo],
@@ -913,6 +1052,10 @@ const TESTES_ESP = [
   ['M11/M14: miniatura e medição por pasta', miniEPastas],
   ['M12/M13: recorte, jeito e trazer ao tocar', recorteETrazer],
   ['M15-M18: Atualizar, juntar, lixeira, rascunho', atualizarJuntar],
+  ['v2 6/11: juntar do jeito do Windows', juntarWindows],
+  ['v2 9/11: a mais nova vence', maisNovaVence],
+  ['v2 10/11: aparelho de confiança', confianca],
+  ['v2 11/11: chaves pelo Espelho', chavesPeloEspelho],
   ['M19/M20: arquivo .vox', arquivoVox],
 ];
 
@@ -947,7 +1090,7 @@ async function motorSemCanal({ A, B, ok }) {
   await B.page.reload(); await B.page.waitForFunction(() => typeof addCard === 'function' && Array.isArray(_historyCache), null, { timeout: 30000 }); await B.page.waitForTimeout(1500);
   const dep = await retrato(B), a = await retrato(A);
   ok(Object.keys(dep).length === 3 && JSON.stringify(dep.mEsp2.cards) === JSON.stringify(a.mEsp2.cards), 'os 3 mundos chegaram, com os mesmos cards');
-  ok(dep.m1.pastas.some(p => p[1] === 'Antes da Base') && dep.m1.cards.some(c => c[0] === 'Nota do B.'), 'a nota do B foi para "Antes da Base"');
+  ok(dep.m1.pastas.some(p => p[1] === 'Guardado de antes') && dep.m1.cards.some(c => c[0] === 'Nota do B.'), 'a nota do B foi para "Antes da Base"');
   const tx = await abrirTrancado(B);
   ok(tx && tx[0] === 'Segredo guardado.', 'a mesma senha abre o mundo trancado');
   const ks = pac.fotos.map(f => f.k);
