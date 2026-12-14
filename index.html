@@ -2230,6 +2230,8 @@ body.dio-fechado #cardsList,body.dio-fechado .empty-state,body.dio-fechado #empt
 @media (prefers-reduced-motion:reduce){.dio-abajur.on{animation:none}.da-rec{animation:none}}
 :root{--dh0:#9aa6ae;--dh1:#6f7f9e;--dh2:#93abd8;--dh3:#c9bf9c;--dh4:#f0b24a;--dh5:#ef8a5c}
 .dio-selo{margin:4px 10px 2px;padding:10px 8px;border:1px dashed var(--border2,var(--border));border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.card.dio-lendo .dio-editar{float:right;margin:0 0 6px 10px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--border2,var(--border));background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer}
+.card.dio-lendo .dio-editar:active{transform:scale(.96)}
 .dio-selo.dio-depois{flex-direction:row;justify-content:space-between;flex-wrap:wrap;padding:6px 10px;gap:4px 12px}.dio-selo.dio-depois small{opacity:.75;font-size:12.5px}.dio-selo.dio-depois .dio-link{min-height:44px;font-weight:700}
 .dio-selo[hidden]{display:none}
 .dio-sk{font-size:12.5px;font-weight:700;color:var(--text2)}
@@ -13279,7 +13281,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.14.13';
+const VOX_VERSION='2026.12.14.14';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -55073,9 +55075,31 @@ function _dioCardSinc(c){
   if(q){q.hidden=!o.perg;q.textContent=o.perg?'“'+o.perg+'”':''}
   _dioSeloPintar(c);
   if(c.dataset.origemLente&&!c.dataset.previewOn&&_mundoEhDiario()&&(c.querySelector('.cb textarea')?.value||'').trim())toggleCardPreview(c.id).then(()=>document.getElementById('mdTut-'+c.id)?.remove(),()=>{}); // aqui é leitura, não aula de Markdown
+  _dioLeituraTalvez(c);   // plano 43, A3
   _dioVoltaPintar(c);
   try{_dioKCardPagina(c)}catch(e){}   // plano 37, F4 (K): o card veste a página do caderno
   try{_vxCadPintar(c)}catch(e){}   // 12/12 (🅲): o cadeado da nota
+}
+// 14/12 (plano 43, A3): a nota de um dia que já passou abre para LER (formatada),
+// e um toque em "Editar" (ou no texto) volta para a edição. Antes aparecia texto cru.
+// A nota de hoje continua como estava (é onde a pessoa escreve).
+function _dioLeituraTalvez(c){
+  if(!c||c.dataset.previewOn||c.dataset.dioEditando||!_mundoEhDiario()||!_dioEhEntrada(c))return;
+  const d=_dioDiaDe(c);if(!d||d===_calChave(new Date()))return;
+  const ta=c.querySelector('.cb textarea');if(!ta||!ta.value.trim()||document.activeElement===ta)return;
+  if(!document.getElementById('mdp-'+c.id)||!document.getElementById('cpv-'+c.id))return;
+  toggleCardPreview(c.id).then(()=>{
+    document.getElementById('mdTut-'+c.id)?.remove();
+    const prev=document.getElementById('mdp-'+c.id);if(!prev||!c.dataset.previewOn)return;
+    c.classList.add('dio-lendo');
+    prev.insertAdjacentHTML('afterbegin',`<button type="button" class="dio-editar" onclick="_dioEditar('${escJs(c.id)}')">${escHtml(t('Editar'))}</button>`);
+  },()=>{});
+}
+function _dioEditar(id){
+  const c=document.getElementById(id);if(!c)return;
+  c.dataset.dioEditando='1';c.classList.remove('dio-lendo');
+  if(c.dataset.previewOn)toggleCardPreview(id);
+  const ta=c.querySelector('.cb textarea');if(ta){try{ta.focus({preventScroll:true})}catch(e){}if(!_voxReduzMov())ta.animate([{opacity:.4},{opacity:1}],{duration:150,easing:'cubic-bezier(.22,1,.36,1)'})}
 }
 // ── Super Diário, proposta 5: Meu dia ──
 // A lente Meu dia arruma o monólogo em Como foi / O que senti / Gente / Para
