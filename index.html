@@ -2230,6 +2230,7 @@ body.dio-fechado #cardsList,body.dio-fechado .empty-state,body.dio-fechado #empt
 @media (prefers-reduced-motion:reduce){.dio-abajur.on{animation:none}.da-rec{animation:none}}
 :root{--dh0:#9aa6ae;--dh1:#6f7f9e;--dh2:#93abd8;--dh3:#c9bf9c;--dh4:#f0b24a;--dh5:#ef8a5c}
 .dio-selo{margin:4px 10px 2px;padding:10px 8px;border:1px dashed var(--border2,var(--border));border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.dio-selo.dio-depois{flex-direction:row;justify-content:space-between;flex-wrap:wrap;padding:6px 10px;gap:4px 12px}.dio-selo.dio-depois small{opacity:.75;font-size:12.5px}.dio-selo.dio-depois .dio-link{min-height:44px;font-weight:700}
 .dio-selo[hidden]{display:none}
 .dio-sk{font-size:12.5px;font-weight:700;color:var(--text2)}
 .dio-humores{display:flex;gap:5px;justify-content:center;flex-wrap:wrap}
@@ -13278,7 +13279,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.14.12';
+const VOX_VERSION='2026.12.14.13';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -15013,6 +15014,7 @@ let I18N_EN={
 "páginas seladas":"pages sealed",
 "Ver meus dias":"See my days",
 "Seus dias":"Your days",
+"Selar este dia":"Seal this day","sem selo ainda":"not sealed yet","Selado depois":"Sealed later",
 "Semana":"Week",
 "Mês":"Month",
 "Ano":"Year",
@@ -55136,7 +55138,7 @@ function _dioSeloPintar(c){
     const det=[_dioSeloData(c),hora,o.humor?_dioKHumorNome(o.humor):''].filter(Boolean).join(' · ');
     box.className='dio-selo dio-selado';box.hidden=false;
     box.innerHTML=`<span class="dio-carimbo" style="--dc:${_dioHumorCor(o.humor)}" title="${escHtml(t('Dia selado'))}">${T?T.selo.obj(_dioHumorCor(o.humor),_dioDiaDe(c)||hoje):''}</span>
-      <span class="dio-k-sltx"><b>${escHtml(T?t(T.selo.selado):t('Selado ao pôr do sol'))}</b><small>${escHtml(det)}</small></span>
+      <span class="dio-k-sltx"><b>${escHtml(o.depois?t('Selado depois'):T?t(T.selo.selado):t('Selado ao pôr do sol'))}</b><small>${escHtml(det)}</small></span>
       <span class="dio-etqs">${(o.etq||[]).map(e=>`<span>${escHtml(t(e))}</span>`).join('')}</span>
       <button type="button" class="dio-link" onclick="_dioReabrir('${escJs(id)}')">${escHtml(t('Mudar'))}</button>`;
     return;
@@ -55146,6 +55148,13 @@ function _dioSeloPintar(c){
   // Só procura a mais nova quando a nota é de hoje (antes varria a lista inteira para cada nota).
   const ehHj=_dioDiaDe(c)===hoje;
   const maisNova=c.dataset.dioAberto==='1'||(ehHj&&![...document.querySelectorAll('#cardsList .card')].some(x=>x!==c&&_dioDiaDe(x)===hoje&&_dioEhEntrada(x)&&x.dataset.del!=='1'&&(x.dataset.dt||'')>(c.dataset.dt||'')));
+  // 14/12 (plano 43, A2): dia que já passou sem selo — a nota mais nova daquele dia
+  // oferece "Selar este dia" (antes só a nota de hoje podia ser selada).
+  if(!ehHj&&c.dataset.dioAberto!=='1'&&_dioEhEntrada(c)&&_dioUltimasMapa()[_dioDiaDe(c)]===c&&!(c.dataset.type==='texto'&&!(c.querySelector('textarea')?.value||'').trim())){
+    box.className='dio-selo dio-depois';box.hidden=false;
+    box.innerHTML=`<button type="button" class="dio-link" onclick="_dioSelarDepois('${escJs(id)}')">${escHtml(t('Selar este dia'))}</button><small>${escHtml(_dioSeloData(c))} · ${escHtml(t('sem selo ainda'))}</small>`;
+    return;
+  }
   if((!ehHj&&c.dataset.dioAberto!=='1')||!maisNova||!_dioEhEntrada(c)||c.dataset.type==='texto'&&!(c.querySelector('textarea')?.value||'').trim()){box.hidden=true;box.innerHTML='';return}
   const modo=_dioHumorModo();
   const humores=modo==='5'?DIO_HUMORES:modo==='3'?[DIO_HUMORES[0],DIO_HUMORES[2],DIO_HUMORES[4]]:[];
@@ -55169,6 +55178,14 @@ function _dioSeloPintar(c){
     <button type="button" class="dio-segura" onpointerdown="_dioSeguraIni(event,'${escJs(id)}')" onkeydown="_dioKSegTecla(event,'${escJs(id)}')" onkeyup="_dioKSegTeclaSolta(event)" oncontextmenu="event.preventDefault()" aria-label="${escHtml(t('Segure para selar o dia'))}" aria-describedby="dioKSegTx-${id}"><svg class="dio-k-anel" viewBox="0 0 94 94" aria-hidden="true"><circle class="dio-k-trilho" cx="47" cy="47" r="43"/><circle class="dio-k-cheio" cx="47" cy="47" r="43" stroke-dasharray="270.2" stroke-dashoffset="270.2"/></svg>${(T&&T.selo.icone)||_dioK_ICO.poente}</button>
     <span class="dio-k-segtx" id="dioKSegTx-${id}">${escHtml(t('Segure para selar'))}</span></div><div class="dio-k-dica" aria-live="polite"></div>`;
 }
+var _dioUM=null;
+function _dioUltimasMapa(){
+  const agora=Date.now();if(_dioUM&&agora-_dioUM.t<400)return _dioUM.m;
+  const m={};document.querySelectorAll('#cardsList .card').forEach(x=>{if(x.dataset.del==='1'||!_dioEhEntrada(x))return;const d=_dioDiaDe(x);if(!d)return;if(!m[d]||(x.dataset.dt||'')>(m[d].dataset.dt||''))m[d]=x});
+  _dioUM={t:agora,m};return m;
+}
+function _dioSelarDepois(id){const c=document.getElementById(id);if(!c)return;c.dataset.dioAberto='1';_dioSeloPintar(c);
+  const b=c.querySelector('.dio-segura');if(b){try{b.focus({preventScroll:true})}catch(e){}if(!_voxReduzMov())c.querySelector('.dio-selo')?.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:300,easing:'cubic-bezier(.22,1,.36,1)'})}}
 function _dioSeloData(c){try{return _calDaChave(c.dataset.quando||_calChaveDoIso(c.dataset.dt)).toLocaleDateString(getLocale(),{day:'numeric',month:'short'}).replace('.','').replace(' de ',' ')}catch(e){return ''}}
 function _dioHumor(id,v){
   const c=document.getElementById(id);if(!c)return;
@@ -55252,6 +55269,7 @@ async function _dioSelar(id){
   const c=document.getElementById(id);if(!c)return;
   const o=_dioLer(c);if(o.selado)return;
   o.selado=new Date().toISOString();
+  if(_dioDiaDe(c)!==_calChave(new Date()))o.depois=true;else delete o.depois;   // plano 43, A2
   _dioGravar(c,o);saveHistory();
   // Plano 37, fase 5 (K): o clímax (demo mistura) — o sol afunda, o clarão
   // corre o horizonte e as estrelas acendem uma a uma, na capa e na janelinha.
