@@ -13277,7 +13277,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.14.9';
+const VOX_VERSION='2026.12.14.10';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -15989,6 +15989,15 @@ let I18N_EN={
 "Pronto: nesta pasta, a mais nova vence. Vale para todos os aparelhos.":"Done: in this folder, the newest wins. It applies to all devices.",
 "Pronto: nesta pasta, o Vox volta a perguntar.":"Done: in this folder, Vox asks again.",
 "Segure uma pasta para mais escolhas.":"Hold a folder for more choices.",
+"Aceitar sozinho o que vier do {n}":"Accept on its own what comes from {n}",
+"sozinho, por confiança":"on its own, trusted",
+"Pronto: o que vier do {n} entra sozinho. Card mudado nos dois e coisa apagada sempre esperam você.":"Done: what comes from {n} goes in on its own. A card changed on both and anything deleted always wait for you.",
+"Pronto: o {n} volta a pedir antes.":"Done: {n} asks first again.",
+"Atualizando sozinho com o {n}…":"Updating on its own with {n}…",
+"Um card mudou nos dois: por isso o Vox pergunta, mesmo sendo de confiança.":"A card changed on both: that’s why Vox asks, even though it’s trusted.",
+"Há algo apagado: por isso o Vox pergunta, mesmo sendo de confiança.":"Something was deleted: that’s why Vox asks, even though it’s trusted.",
+"Não deu para atualizar com o {n}. Nada se perdeu.":"Couldn’t update with {n}. Nothing was lost.",
+"Atualizado sozinho com o {n}":"Updated on its own with {n}",
 // [EQUIPE A] traduções novas entram ACIMA desta linha
 // ── separador entre as equipes: não apagar, não escrever aqui ──
 "Revisão da semana":"Weekly review",
@@ -69285,6 +69294,9 @@ html:not(.esp-on) .esp-so{display:none!important}
       /* v2 · 3/11: "visto" é quando apareceu na rede; "juntou" é quando as notas se encontraram de verdade */
       var jt=(typeof V.juntouLinha==='function')?V.juntouLinha(a,me):null;
       if(jt)h+='<div class="esp-fam-d2'+(jt.nunca?' nunca':'')+'"><i></i>'+E(jt.txt)+'</div>';
+      /* v2 · 10/11: aparelho de confiança (vale só aqui: "deste aparelho, aceito sozinho") */
+      if(a.id!==me&&typeof window._espConfio==='function'){var cf=window._espConfio(a.id);
+        h+='<button type="button" class="esp-fam-cf" data-esp-fx="famconfia" data-id="'+E(a.id)+'" aria-pressed="'+cf+'"><i aria-hidden="true"></i><span>'+E(t('Aceitar sozinho o que vier do {n}').replace('{n}',a.nome))+'</span></button>';}
       h+='</div><div class="esp-fam-ac">';
       if(editando===a.id)h+='<button type="button" class="esp-fam-b" data-esp-fx="famsalva" aria-label="'+E(t('Salvar o nome'))+'">'+I.ok+'</button>';
       else{
@@ -70971,6 +70983,80 @@ span.esp-mem-pt{cursor:default;pointer-events:none}
 })();
 </script>
 <style>
+/* ── ESPELHO v2 · 10/11: aparelho de confiança ── */
+.esp-fam-cf{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;margin-top:7px;font-size:12px;font-weight:600;color:var(--text2);border-radius:8px;padding:2px 4px 2px 0}
+.esp-fam-cf:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.esp-fam-cf i{position:relative;flex:none;width:30px;height:18px;border-radius:999px;background:var(--border2);transition:background 200ms}
+.esp-fam-cf i::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform 260ms cubic-bezier(.34,1.56,.64,1)}
+.esp-fam-cf[aria-pressed="true"]{color:var(--text)}
+.esp-fam-cf[aria-pressed="true"] i{background:var(--accent)}
+.esp-fam-cf[aria-pressed="true"] i::after{transform:translateX(12px)}
+.esp-fam-cf:active i::after{width:17px}
+.esp-sozinho{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3100;display:flex;align-items:center;gap:9px;padding:9px 14px;border-radius:999px;background:var(--bg-card);border:1px solid var(--border);box-shadow:0 10px 30px -10px rgba(0,0,0,.4);font-size:13px;font-weight:600;color:var(--text);animation:espSpBrota 300ms cubic-bezier(.34,1.56,.64,1)}
+.esp-sozinho i{width:14px;height:14px;border-radius:50%;border:2px solid var(--accent-glow);border-top-color:var(--accent);animation:espSzGira .8s linear infinite}
+@keyframes espSzGira{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.esp-fam-cf i::after,.esp-sozinho{transition:none;animation:none}.esp-sozinho i{animation-duration:2.4s}}
+</style>
+<script>
+/* ── ESPELHO v2 · 10/11: aparelho de confiança ─────────────────────────────
+   Em Seus aparelhos: "Aceitar sozinho o que vier do {n}". A escolha mora só
+   NESTE aparelho (VOX_LS 'vox_esp_confio'), não viaja: confiança é de quem
+   recebe. Quando um aparelho de confiança pede para atualizar, o Vox olha o
+   relatório antes e só segue sozinho se NADA pedir escolha: nenhum card
+   mudado nos dois e nada apagado. Se pedir, abre a tela de sempre, dizendo
+   por quê. Seguindo sozinho: aviso pequeno enquanto anda, e no fim um aviso
+   com Desfazer (o mesmo ponto de volta do Registro, que marca "sozinho").
+   Chaves de IA nunca vêm por aqui. */
+(function(){
+  var V=window.VoxEsp,X=window._espFluxo;if(!V||!X||!X.acoes)return;
+  var CH='vox_esp_confio',n=function(v){return +v||0};
+  function ler(){try{var l=JSON.parse(VOX_LS.get(CH)||'[]');return Array.isArray(l)?l:[]}catch(e){return []}}
+  window._espConfio=function(id,sim){
+    var l=ler();if(sim===undefined)return l.indexOf(id)>=0;
+    l=l.filter(function(x){return x!==id});if(sim)l.push(id);
+    try{VOX_LS.set(CH,JSON.stringify(l))}catch(e){}return !!sim;
+  };
+  X.acoes.famconfia=function(b){
+    var id=b.getAttribute('data-id'),sim=b.getAttribute('aria-pressed')!=='true';
+    window._espConfio(id,sim);b.setAttribute('aria-pressed',String(sim));
+    try{navigator.vibrate&&navigator.vibrate(sim?[6,30,10]:6)}catch(e){}
+    var nm=((V.familia()||[]).filter(function(a){return a.id===id})[0]||{}).nome||'';
+    toast(sim?t('Pronto: o que vier do {n} entra sozinho. Card mudado nos dois e coisa apagada sempre esperam você.').replace('{n}',nm):t('Pronto: o {n} volta a pedir antes.').replace('{n}',nm));
+  };
+  var andando=false;
+  function pilula(txt){var p=document.getElementById('espSozinho');if(!txt){if(p)p.remove();return}if(!p){p=document.createElement('div');p.id='espSozinho';p.className='esp-sozinho';p.setAttribute('role','status');document.body.appendChild(p)}p.innerHTML='<i></i><span></span>';p.querySelector('span').textContent=txt}
+  function pede(d,porque){try{V._espConfioPerguntar=1;X.ouvintes.forEach(function(f){f(Object.assign({},d,{perguntar:true,porque:porque}))})}finally{V._espConfioPerguntar=0}}
+  window._espConfioAceita=function(d){
+    if(V.falso||andando||!d.outro||!window._espConfio(d.outro.id))return false;
+    andando=true;var nome=d.outro.nome||'';
+    pilula(t('Atualizando sozinho com o {n}…').replace('{n}',nome));
+    Promise.resolve(V.relatorio()).then(function(rel){
+      var T=(rel&&rel.total)||{},ap=T.apagados||{};
+      if(!rel){andando=false;pilula();pede(d,'');return}
+      var por=n(T.precisamDeVoce)?t('Um card mudou nos dois: por isso o Vox pergunta, mesmo sendo de confiança.'):(n(ap.aqui)+n(ap.la))?t('Há algo apagado: por isso o Vox pergunta, mesmo sendo de confiança.'):'';
+      if(por){andando=false;pilula();pede(d,por);return}
+      return Promise.resolve(V.atualizar()).then(function(r){
+        andando=false;pilula();
+        if(!r||r.ok===false){toast(t('Não deu para atualizar com o {n}. Nada se perdeu.').replace('{n}',nome),true);return}
+        var l=[];try{l=JSON.parse(VOX_LS.get('vox_esp_registro')||'[]')}catch(e){}
+        var rg=l.filter(function(x){return x.tipo==='atualizar'})[0];if(rg){rg.sozinho=1;try{VOX_LS.set('vox_esp_registro',JSON.stringify(l))}catch(e){}}
+        var TT=(r.relatorio&&r.relatorio.total)||{},ch=n(TT.novos&&TT.novos.la)+n(TT.maisNovos&&TT.maisNovos.la),fo=n(TT.novos&&TT.novos.aqui)+n(TT.maisNovos&&TT.maisNovos.aqui);
+        var msg=t('Atualizado sozinho com o {n}').replace('{n}',nome)+(ch||fo?': '+[ch?(ch===1?t('1 chegou'):t('{n} chegaram').replace('{n}',ch)):'',fo?(fo===1?t('1 foi'):t('{n} foram').replace('{n}',fo)):''].filter(Boolean).join(', '):'.');
+        if(typeof toastDesfazer==='function'&&rg&&rg.pontoId)toastDesfazer(msg,function(){
+          var M=window._espMotor||{};if(typeof M._espPontoRestaurar!=='function')return;
+          Promise.resolve(M._espPontoRestaurar(rg.pontoId)).then(function(ok){
+            if(!ok){toast(t('Não deu para desfazer.'),true);return}
+            try{var l2=JSON.parse(VOX_LS.get('vox_esp_registro')||'[]');l2.forEach(function(x){if(x.id===rg.id)x.desfeito=Date.now()});VOX_LS.set('vox_esp_registro',JSON.stringify(l2))}catch(e){}
+            toast(t('Desfeito. O Vox volta a ser como era antes.'));setTimeout(function(){location.reload()},700);
+          });
+        });else toast(msg);
+      });
+    }).catch(function(){andando=false;pilula();pede(d,'')});
+    return true;
+  };
+})();
+</script>
+<style>
 /* ── ESPELHO · T11: card e planeta fantasma ── */
 .card[data-fantasma="1"]{position:relative;border-style:dashed!important;border-width:1.5px!important;background:transparent!important;box-shadow:none!important;cursor:pointer}
 .card[data-fantasma="1"] textarea,.card[data-fantasma="1"] .card-text{opacity:.62}
@@ -71368,10 +71454,13 @@ span.esp-mem-pt{cursor:default;pointer-events:none}
     if(d.tipo==='atualizar-pedido'){
       if(R.andando)return;
       try{if(V._espRgPrep||(typeof V.andando==='function'&&V.andando()))return}catch(e){}
+      /* v2 · 10/11: de um aparelho de confiança, o Vox aceita sozinho o que não pede escolha */
+      if(!d.perguntar&&typeof window._espConfioAceita==='function'&&window._espConfioAceita(d))return;
       if(d.outro)X.outro=d.outro;
       X.modo='atualizar';
       if(!document.querySelector('#espFluxo.on'))X.abrir();
       X.tela_('relatorio',{pedido:true});
+      if(d.porque)setTimeout(function(){try{toast(d.porque)}catch(e){}},400);
     }else if(d.tipo==='progresso'&&R.andando){
       R.ft=n(d.fotosTotal);R.fp=n(d.fotosProntas);
       if(X.estado().tela==='atualizando'){
@@ -71537,6 +71626,7 @@ span.esp-mem-pt{cursor:default;pointer-events:none}
       ac='<button type="button" class="tx-btn ghost" data-esp-fx="rcver" data-id="'+E(r.id)+'">'+E(t('Ver recibo'))+'</button>';
     }else if(x.tipo==='atualizar'){
       tit=x.com?t('Atualizou com o {n}').replace('{n}',x.com):t('Atualizou com outro aparelho');
+      if(x.sozinho)tit+=' · '+t('sozinho, por confiança');
       var p=[],pl=function(k,um,v){var q=n(x[k]);if(q)p.push(q===1?t(um):t(v).replace('{n}',q))};pl('chegaram','1 chegou','{n} chegaram');pl('foram','1 foi','{n} foram');pl('juntou','1 juntado sozinho','{n} juntados sozinhos');pl('conflitos','1 pediu sua escolha','{n} pediram sua escolha');
       sub=p.join(' · ')||t('nada mudou');
     }else if(x.tipo==='juntar'){

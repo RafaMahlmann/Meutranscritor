@@ -965,6 +965,35 @@ async function maisNovaVence({ A, B, ok }) {
   ok(ra2.ok && rb2.ok && (await cardDe(A, r)).text === rA && (await A.ver(e => VoxEsp.guardados().filter(g => g.eid === e).length, r)) === gA.length, 'atualizar de novo não muda nada nem guarda de novo');
 }
 
+async function confianca({ A, B, ok }) {
+  await A.semear({ cards: [{ texto: 'Agenda\nsegunda' }, { texto: 'Compras\narroz' }] });
+  ok(await conectar(A, B), 'encontro');
+  const c = await clonar(A, B);
+  ok(c.rA.ok && c.resB && c.resB.ok, 'clone');
+  const idA = await A.ver(() => VoxEsp.eu().id);
+  await B.ver(i => { _espFluxo.fechar(); return window._espConfio(i, true); }, idA);
+  // 1) só novidade de A: B aceita sozinho, sem tela
+  await A.ver(() => { addCard('Ideia nova\nveio do A', null, 0, 'texto', '', true); saveHistory(); });
+  ok(await conectar(A, B), 'encontro de novo');
+  const ra = await A.ver(() => VoxEsp.atualizar());
+  ok(ra && ra.ok, 'A atualizou sem ninguém tocar no B');
+  ok(await esperar(() => B.ver(() => { saveHistory(); return _historyCache.some(x => (x.text || '').startsWith('Ideia nova')); })), 'o card novo chegou no B sozinho');
+  const rgB = await B.ver(() => JSON.parse(VOX_LS.get('vox_esp_registro') || '[]').filter(x => x.tipo === 'atualizar')[0] || {});
+  ok(rgB.sozinho && rgB.pontoId, `o Registro do B marca "sozinho" e guarda o ponto de volta (${JSON.stringify({ s: rgB.sozinho, p: !!rgB.pontoId })})`);
+  const telaB = await B.ver(() => ({ on: !!document.querySelector('#espFluxo.on'), tela: _espFluxo.estado().tela, modo: _espFluxo.modo }));
+  ok(!telaB.on, `nenhuma tela abriu no B (${JSON.stringify(telaB)})`);
+  // 2) o mesmo card mudou nos dois: mesmo de confiança, B pergunta
+  const e = await eidDe(A, 'Agenda');
+  await editar(A, e, t => t.replace('segunda', 'segunda (A)'));
+  await editar(B, e, t => t.replace('segunda', 'segunda (B)'));
+  ok(await conectar(A, B), 'terceiro encontro');
+  const pa = A.ver(() => VoxEsp.atualizar());
+  ok(await esperar(() => B.ver(() => !!document.querySelector('#espFluxo.on') && _espFluxo.estado().tela === 'relatorio')), 'com card mudado nos dois, o B abre a tela de sempre e espera');
+  const rb = await B.ver(() => VoxEsp.atualizar());
+  const ra2 = await pa;
+  ok(ra2.ok && rb.ok && rb.conflitos.includes(e), 'atualizando pelo B, o conflito fica para escolher');
+}
+
 const TESTES_ESP = [
   ['espelho: clone completo', cloneCompleto],
   ['espelho: Wi-Fi caindo no meio', wifiCaindo],
@@ -978,6 +1007,7 @@ const TESTES_ESP = [
   ['M15-M18: Atualizar, juntar, lixeira, rascunho', atualizarJuntar],
   ['v2 6/11: juntar do jeito do Windows', juntarWindows],
   ['v2 9/11: a mais nova vence', maisNovaVence],
+  ['v2 10/11: aparelho de confiança', confianca],
   ['M19/M20: arquivo .vox', arquivoVox],
 ];
 
