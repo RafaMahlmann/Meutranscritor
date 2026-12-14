@@ -937,6 +937,34 @@ async function telasBlocos({ A, ok }) {
   ok(await A.ver(() => { const c = document.querySelector('#espBl .esp-bl-mig [aria-current]'); return !!c && !!document.querySelector('#espBl .esp-bl-b, #espBl .esp-bl-vazio'); }), 'T15: tocar no mundo entra nele');
   await A.ver(() => _espFecharBlocos());
 }
+async function maisNovaVence({ A, B, ok }) {
+  await A.semear({ pastas: [{ id: 'fMN', nome: 'Rascunhos' }], cards: [
+    { texto: 'Roteiro\ncena um', pasta: 'fMN' }, { texto: 'Lista\nitem um' } ] });
+  ok(await conectar(A, B), 'encontro');
+  const c = await clonar(A, B);
+  ok(c.rA.ok && c.resB && c.resB.ok, 'clone');
+  const r = await eidDe(A, 'Roteiro'), l = await eidDe(A, 'Lista');
+  // A regra fica só em A, na pasta "Rascunhos"; vale nos dois porque viaja no encontro.
+  await A.ver(() => { const m = _mundoAtivo; VOX_LS.set('vox_esp_regras', JSON.stringify({ [m]: { fMN: 'maisNova' } })); return true; });
+  await editar(A, r, t => t.replace('cena um', 'cena um (A)'));
+  await editar(A, l, t => t.replace('item um', 'item um (A)'));
+  await new Promise(res => setTimeout(res, 60));
+  await editar(B, r, t => t.replace('cena um', 'cena um (B, depois)'));
+  await editar(B, l, t => t.replace('item um', 'item um (B)'));
+  ok(await conectar(A, B), 'encontro de novo');
+  const rel = await A.ver(() => VoxEsp.relatorio());
+  ok(rel && rel.total.maisNova === 1 && rel.total.precisamDeVoce === 1, `relatório: 1 resolvido pela regra, 1 espera escolha (${JSON.stringify(rel && { mn: rel.total.maisNova, p: rel.total.precisamDeVoce })})`);
+  const [ra, rb] = await Promise.all([A.ver(() => VoxEsp.atualizar()), B.ver(() => VoxEsp.atualizar())]);
+  ok(ra.ok && rb.ok, 'Atualizar terminou dos dois lados');
+  const rA = (await cardDe(A, r)).text, rB = (await cardDe(B, r)).text;
+  ok(rA === 'Roteiro\ncena um (B, depois)' && rB === rA, `na pasta com a regra, ficou a edição mais nova nos dois (A: ${rA} | B: ${rB})`);
+  ok(!ra.conflitos.includes(r) && !rb.conflitos.includes(r) && ra.conflitos.includes(l), 'só o card fora da pasta ficou esperando escolha');
+  const gA = await A.ver(e => VoxEsp.guardados().filter(g => g.eid === e).map(g => g.t), r);
+  ok(gA.some(t => t.includes('cena um (A)')), `a versão que perdeu foi para Guardados: ${gA}`);
+  const [ra2, rb2] = await Promise.all([A.ver(() => VoxEsp.atualizar()), B.ver(() => VoxEsp.atualizar())]);
+  ok(ra2.ok && rb2.ok && (await cardDe(A, r)).text === rA && (await A.ver(e => VoxEsp.guardados().filter(g => g.eid === e).length, r)) === gA.length, 'atualizar de novo não muda nada nem guarda de novo');
+}
+
 const TESTES_ESP = [
   ['espelho: clone completo', cloneCompleto],
   ['espelho: Wi-Fi caindo no meio', wifiCaindo],
@@ -949,6 +977,7 @@ const TESTES_ESP = [
   ['M12/M13: recorte, jeito e trazer ao tocar', recorteETrazer],
   ['M15-M18: Atualizar, juntar, lixeira, rascunho', atualizarJuntar],
   ['v2 6/11: juntar do jeito do Windows', juntarWindows],
+  ['v2 9/11: a mais nova vence', maisNovaVence],
   ['M19/M20: arquivo .vox', arquivoVox],
 ];
 

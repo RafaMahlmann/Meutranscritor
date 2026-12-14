@@ -13277,7 +13277,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.14.8';
+const VOX_VERSION='2026.12.14.9';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -15979,6 +15979,16 @@ let I18N_EN={
 "Pronto: a lista está vazia.":"Done: the list is empty.",
 "Não achei o card neste mundo.":"Couldn’t find the card in this world.",
 "Pronto: voltou a se chamar “{n}”. Os dois continuam guardados.":"Done: it’s called “{n}” again. Both are still kept.",
+"1 card numa pasta “a mais nova vence”: fica a edição mais nova":"1 card in a “newest wins” folder: the newest edit stays",
+"{n} cards em pastas “a mais nova vence”: fica a edição mais nova":"{n} cards in “newest wins” folders: the newest edit stays",
+"Se o mesmo card mudar nos dois, em “{n}”:":"If the same card changes on both, in “{n}”:",
+"Você escolhe no Comparar":"You choose in Compare",
+"A mais nova vence":"Newest wins",
+"a mais nova vence":"newest wins",
+"Fica a edição mais recente, de qualquer aparelho. A outra vai para Guardados.":"The most recent edit stays, from any device. The other goes to Saved.",
+"Pronto: nesta pasta, a mais nova vence. Vale para todos os aparelhos.":"Done: in this folder, the newest wins. It applies to all devices.",
+"Pronto: nesta pasta, o Vox volta a perguntar.":"Done: in this folder, Vox asks again.",
+"Segure uma pasta para mais escolhas.":"Hold a folder for more choices.",
 // [EQUIPE A] traduções novas entram ACIMA desta linha
 // ── separador entre as equipes: não apagar, não escrever aqui ──
 "Revisão da semana":"Weekly review",
@@ -67606,7 +67616,18 @@ html:not(.esp-on) .esp-so{display:none!important}
       if(h!=null&&!Array.isArray(h)){tranc.push(m.nome);continue}
       mundos.push({id:m.id,meta:m,itens:h||[],pastas:_espPastasMundo(m.id),lapides:lsJ('vox_esp_lapides__'+m.id,[])});
     }
-    return {mundos:mundos,trancados:tranc,fotos:await _espFotosListar(),minis:Array.from(_espMinisLer()),aparelho:_espEu(),recorte:_espMeuRecorte(),jeito:_espMeuJeito(),base:_espBaseInfo()};
+    return {mundos:mundos,trancados:tranc,fotos:await _espFotosListar(),minis:Array.from(_espMinisLer()),aparelho:_espEu(),recorte:_espMeuRecorte(),jeito:_espMeuJeito(),base:_espBaseInfo(),regras:_espRegrasLer()};
+  }
+  /* ── v2 · 9/11: regra da pasta "a mais nova vence" ──
+     VOX_LS 'vox_esp_regras' = {mundo:{pasta:'maisNova'}}. Vai no estado do
+     encontro; vale se QUALQUER um dos dois marcou a pasta (a mesma conta nos
+     dois lados). Só decide quando os dois mexeram na MESMA parte (o que
+     viraria "espera sua escolha"): fica a edição mais recente (em), e a outra
+     vai para Guardados. Empate de hora: o desempate fixo de sempre. */
+  function _espRegrasLer(){var o=lsJ('vox_esp_regras',{});return o&&typeof o==='object'&&!Array.isArray(o)?o:{}}
+  function _espRegraMaisNova(eu,la,mundo,l,o){
+    var re=(eu.regras||{})[mundo]||{},rl=(la.regras||{})[mundo]||{};
+    return re[l.folder||'']==='maisNova'||rl[o.folder||'']==='maisNova';
   }
   /* ── v2 · 6/11: juntar do jeito do Windows ──────────────────────────────
      Atualizar já junta os dois sentidos numa volta só, mesmo entre aparelhos
@@ -67727,6 +67748,14 @@ html:not(.esp-on) .esp-so{display:none!important}
         if(cmp==='b'){r.maisNovos.la++;p.itens.push(o);p.ancestrais.push(o);return}
         r.mudaramNosDois++;
         var j=_espJuntarItens(l,o,anc[e],euId,laId);
+        if(j.conflito&&_espRegraMaisNova(eu,la,id,l,o)){
+          var el_=+l.em||0,eo_=+o.em||0,venceLa=el_!==eo_?eo_>el_:String(laId)>String(euId);
+          var fica=Object.assign({},venceLa?o:l,{ver:_espMaxVer(l.ver,o.ver)});if(venceLa&&l.folder!==undefined)fica.folder=l.folder;
+          delete fica.fantasma;
+          r.maisNova=(r.maisNova||0)+1;p.itens.push(fica);p.ancestrais.push(fica);
+          (p.guardar=p.guardar||[]).push({eid:e,mundo:id,de:venceLa?eu.aparelho.nome:la.aparelho.nome,t:String((venceLa?l:o).text||'')});
+          return;
+        }
         if(j.conflito){r.precisamDeVoce++;p.conflitos.push({eid:e,mundo:id,outro:{id:laId,nome:la.aparelho.nome,tipo:la.aparelho.tipo},quando:Date.now(),local:j.item,remoto:o,anc:anc[e]?anc[e].text:null});if(_espFp(j.item)!==_espFp(l))p.itens.push(j.item)}
         else{p.itens.push(j.item);p.ancestrais.push(j.item)}
       });
@@ -67768,7 +67797,7 @@ html:not(.esp-on) .esp-so{display:none!important}
       });
       rel.mundos.push(r);plano.push(p);
       ['iguais','mudaramNosDois','precisamDeVoce'].forEach(function(k){rel.total[k]+=r[k]});
-      rel.total.somadas+=r.somadas||0;rel.total.renomeados+=r.renomeados||0;
+      rel.total.somadas+=r.somadas||0;rel.total.renomeados+=r.renomeados||0;rel.total.maisNova=(rel.total.maisNova||0)+(r.maisNova||0);
       ['novos','maisNovos','apagados'].forEach(function(k){rel.total[k].aqui+=r[k].aqui;rel.total[k].la+=r[k].la});
     }
     var laTem=new Set(la.fotos),oferta=new Map();
@@ -67831,6 +67860,7 @@ html:not(.esp-on) .esp-so{display:none!important}
       var p=calc.plano[i];
       if(p.novoMundo){lista.push(p.meta);mudouLista=true}
       if(p.renomearMeu){lista.forEach(function(m){if(m.id===p.mundo)m.nome=p.renomearMeu});mudouLista=true}
+      if(p.guardar&&p.guardar.length){var gs9=lsJ('vox_esp_guardados',[]);if(!Array.isArray(gs9))gs9=[];var ag9=Date.now();lsS('vox_esp_guardados',p.guardar.map(function(g,i){return Object.assign({id:'mn'+ag9.toString(36)+i,regra:'maisNova',em:ag9},g)}).concat(gs9).slice(0,500))}
       if(p.rever&&p.rever.length){try{var rv=lsJ('vox_esp_rever',[]);if(!Array.isArray(rv))rv=[];var ag=Date.now();lsS('vox_esp_rever',p.rever.map(function(x){return Object.assign({id:'rv'+ag.toString(36)+Math.random().toString(36).slice(2,6),quando:ag,com:cx.outro.nome||''},x)}).concat(rv).slice(0,200))}catch(e){}}
       /* pastas novas */
       if(p.pastasNovas.length){
@@ -70308,6 +70338,9 @@ body.esp-rc-body #dicaBalao,body.esp-rc-body #dicaMao,body.esp-rc-body #truqueSe
 .esp-rc-pop button small{display:block;font-weight:500;color:var(--text3);font-size:11.5px}
 .esp-rc-pop button:hover,.esp-rc-pop button:focus-visible{background:var(--bg-input)}
 .esp-rc-pop button[aria-pressed="true"]{background:var(--accent-glow)}
+.esp-rc-pop .esp-rc-pop-rg{margin:10px 0 6px;padding-top:9px;border-top:1px solid var(--border)}
+.fc-node .esp-rc-mn-selo{display:none}
+.fc-overlay.esp-rc-on .fc-node .esp-rc-mn-selo{display:block;position:absolute;left:50%;bottom:-10px;transform:translateX(-50%);white-space:nowrap;font:800 9.5px var(--font);letter-spacing:.02em;padding:2px 7px;border-radius:999px;background:#f2b84b;color:#3b2a00;box-shadow:0 2px 6px -2px rgba(0,0,0,.3);pointer-events:none;animation:espSpBrota 320ms cubic-bezier(.34,1.56,.64,1)}
 @media (max-width:560px){.esp-rc-barra{left:8px;right:8px;bottom:8px}.esp-rc-acoes{width:100%}.esp-rc-acoes .tx-btn{flex:1}.esp-rc-laco{display:none}}
 @media (prefers-reduced-motion:reduce){.fc-overlay.esp-rc-on .fc-node.esp-rc-pula,.esp-rc-tot-n.pulou,.esp-rc-barra,.esp-rc-pop{animation:none!important}}
 </style>
@@ -70365,6 +70398,10 @@ body.esp-rc-body #dicaBalao,body.esp-rc-body #dicaMao,body.esp-rc-body #truqueSe
       var id=el.dataset.fcId,raiz=el.dataset.fcTipo==='raiz',dentro=raiz?todos:d.has(id);
       el.classList.toggle('esp-rc-dentro',dentro);el.classList.toggle('esp-rc-fora',!dentro&&!raiz);
       el.setAttribute('aria-pressed',dentro?'true':'false');
+      var mn=!raiz&&regraDe(id)==='maisNova';el.classList.toggle('esp-rc-mn',mn);
+      var sl=el.querySelector(':scope > .esp-rc-mn-selo');
+      if(mn&&!sl){sl=document.createElement('span');sl.className='esp-rc-mn-selo';sl.textContent='⟳ '+t('a mais nova vence');el.appendChild(sl)}
+      else if(!mn&&sl)sl.remove();
       if(pulou&&pulou.indexOf(raiz?'':id)>=0){el.classList.remove('esp-rc-pula');void el.offsetWidth;el.classList.add('esp-rc-pula')}
     });
     barra();
@@ -70416,6 +70453,8 @@ body.esp-rc-body #dicaBalao,body.esp-rc-body #dicaMao,body.esp-rc-body #truqueSe
     else txt=(x.cards===1?t('Vai 1 card · {f} fotos · {m}'):t('Vão {c} cards · {f} fotos · {m}')).replace('{c}',x.cards).replace('{f}',x.fotos).replace('{m}',mb(x.bytes));
     if(n.textContent!==txt){n.textContent=txt;n.classList.remove('pulou');void n.offsetWidth;n.classList.add('pulou')}
     sm.textContent=vazio?t('O que você criar aqui depois segue esta escolha.'):x&&x.fantasmas?t('{n} cards ficam na Base e chegam como fantasma (tocar traz).').replace('{n}',x.fantasmas):t('Tudo deste mundo vai inteiro.');
+    /* v2 · 9/11: o gesto de segurar tem caminho visível */
+    if(!vazio&&pastas().length)sm.textContent+=' '+t('Segure uma pasta para mais escolhas.');
     var so=b.querySelector('.esp-rc-soltas');if(so)so.setAttribute('aria-pressed',S.soltas?'true':'false');
     b.querySelectorAll('.esp-rc-jeito button').forEach(function(x){x.setAttribute('aria-pressed',x.dataset.j===S.jeito?'true':'false')});
   }
@@ -70502,6 +70541,7 @@ body.esp-rc-body #dicaBalao,body.esp-rc-body #dicaMao,body.esp-rc-body #truqueSe
       e.preventDefault();e.stopPropagation();
       if(a.dataset.espRcDev){carregar(a.dataset.espRcDev);document.querySelectorAll('[data-esp-rc-dev]').forEach(function(c){c.setAttribute('aria-pressed',c.dataset.espRcDev===S.dev?'true':'false')});pinta();return}
       if(a.dataset.j){S.jeito=a.dataset.j;fechaPop();barra();return}
+      if(a.dataset.regra){regraPoe(a.dataset.fid,a.dataset.regra);fechaPop();pinta([a.dataset.fid]);toast(a.dataset.regra==='maisNova'?t('Pronto: nesta pasta, a mais nova vence. Vale para todos os aparelhos.'):t('Pronto: nesta pasta, o Vox volta a perguntar.'));return}
       var k=a.dataset.espRc;
       if(k==='laco'){S.laco=!S.laco;a.setAttribute('aria-pressed',S.laco?'true':'false');return}
       if(k==='soltas'){S.soltas=!S.soltas;barra();pinta();return}
@@ -70528,7 +70568,8 @@ body.esp-rc-body #dicaBalao,body.esp-rc-body #dicaMao,body.esp-rc-body #truqueSe
     var no=e.target.closest&&e.target.closest('#fcNodes .fc-node[data-fc-id]');
     if(no&&!e.target.closest('.fc-node-arrow')){
       var x=e.clientX,y=e.clientY;
-      segura={usou:false,x:x,y:y,tm:setTimeout(function(){segura.usou=true;abrePop(x,y);try{navigator.vibrate&&navigator.vibrate(20)}catch(z){}},550)};
+      var fid=no.dataset.fcTipo==='raiz'?'':no.dataset.fcId;
+      segura={usou:false,x:x,y:y,tm:setTimeout(function(){segura.usou=true;abrePop(x,y,fid);try{navigator.vibrate&&navigator.vibrate(20)}catch(z){}},550)};
       return;
     }
     /* laço: botão Laço ligado ou Shift, com o mouse, no fundo do mapa */
@@ -70540,13 +70581,30 @@ body.esp-rc-body #dicaBalao,body.esp-rc-body #dicaMao,body.esp-rc-body #truqueSe
   function cancelaSegura(e){if(segura&&!segura.usou&&(!e||e.type!=='pointermove'||Math.hypot(e.clientX-segura.x,e.clientY-segura.y)>8)){clearTimeout(segura.tm);if(e&&e.type!=='pointermove')segura=null}}
   document.addEventListener('pointerup',cancelaSegura,true);document.addEventListener('pointercancel',cancelaSegura,true);document.addEventListener('pointermove',cancelaSegura,true);
 
-  function abrePop(x,y){
+  /* v2 · 9/11: regra da pasta — quando os dois mudam o mesmo card, "a mais nova vence" em vez de perguntar */
+  function regras(){try{var o=JSON.parse(VOX_LS.get('vox_esp_regras')||'{}');return o&&typeof o==='object'&&!Array.isArray(o)?o:{}}catch(e){return {}}}
+  function regraDe(fid){var m=typeof _mundoAtivo!=='undefined'?_mundoAtivo:'';return ((regras()[m]||{})[fid])||'perguntar'}
+  function regraPoe(fid,v){
+    var m=typeof _mundoAtivo!=='undefined'?_mundoAtivo:'',o=regras(),r=o[m]||{};
+    if(v==='maisNova')r[fid]='maisNova';else delete r[fid];
+    o[m]=r;if(!Object.keys(r).length)delete o[m];
+    try{VOX_LS.set('vox_esp_regras',JSON.stringify(o))}catch(e){}
+  }
+  window._espRegraPasta=function(fid,v){if(v!==undefined){regraPoe(fid,v);pinta()}return regraDe(fid)};
+  function abrePop(x,y,fid){
     fechaPop();
     var nome=(aparelhos().filter(function(a){return a.id===S.dev})[0]||{}).nome||t('o aparelho');
     var p=document.createElement('div');p.className='esp-rc-pop';p.setAttribute('role','dialog');p.setAttribute('aria-label',t('Jeito'));
-    p.innerHTML='<p>'+E(t('Como tudo chega no {n}:').replace('{n}',nome))+'</p>'+JEITOS.map(function(j){return '<button type="button" data-j="'+j[0]+'" aria-pressed="'+(j[0]===S.jeito)+'">'+E(j[1])+'<small>'+E(j[2])+'</small></button>'}).join('');
+    var nf=fid?((pastas().filter(function(f){return f.id===fid})[0]||{}).name||''):'',rg=fid?regraDe(fid):'';
+    p.innerHTML='<p>'+E(t('Como tudo chega no {n}:').replace('{n}',nome))+'</p>'+JEITOS.map(function(j){return '<button type="button" data-j="'+j[0]+'" aria-pressed="'+(j[0]===S.jeito)+'">'+E(j[1])+'<small>'+E(j[2])+'</small></button>'}).join('')+
+      (fid?'<p class="esp-rc-pop-rg">'+E(t('Se o mesmo card mudar nos dois, em “{n}”:').replace('{n}',nf))+'</p>'+
+        '<button type="button" data-regra="perguntar" data-fid="'+E(fid)+'" aria-pressed="'+(rg!=='maisNova')+'">'+E(t('Perguntar'))+'<small>'+E(t('Você escolhe no Comparar'))+'</small></button>'+
+        '<button type="button" data-regra="maisNova" data-fid="'+E(fid)+'" aria-pressed="'+(rg==='maisNova')+'">'+E(t('A mais nova vence'))+'<small>'+E(t('Fica a edição mais recente, de qualquer aparelho. A outra vai para Guardados.'))+'</small></button>':'');
     document.body.appendChild(p);
-    var r=p.getBoundingClientRect();p.style.left=Math.max(12,Math.min(innerWidth-r.width-12,x-r.width/2))+'px';p.style.top=Math.max(12,Math.min(innerHeight-r.height-12,y+14))+'px';
+    var vw=Math.min(innerWidth,document.documentElement.clientWidth||innerWidth,(window.visualViewport&&visualViewport.width)||innerWidth),vh=Math.min(innerHeight,(window.visualViewport&&visualViewport.height)||innerHeight);
+    p.style.maxWidth=(vw-24)+'px';p.style.maxHeight=(vh-24)+'px';p.style.overflowY='auto';
+    /* offsetWidth, não getBoundingClientRect: a animação de entrada começa encolhida e enganava a conta */
+    var r={width:p.offsetWidth,height:p.offsetHeight};p.style.left=Math.max(12,Math.min(vw-r.width-12,x-r.width/2))+'px';p.style.top=Math.max(12,Math.min(vh-r.height-12,y+14))+'px';
     var b=p.querySelector('[aria-pressed="true"]');if(b)b.focus();
     setTimeout(function(){document.addEventListener('pointerdown',foraPop,true)},0);
   }
@@ -71211,6 +71269,7 @@ span.esp-mem-pt{cursor:default;pointer-events:none}
     qn(T.somadas,'1 pasta com o mesmo nome vira uma só','{n} pastas com o mesmo nome viram uma só');
     qn(T.renomeados,'1 nome repetido ganha “(2)”','{n} nomes repetidos ganham “(2)”');
     qn(T.iguaisConteudo,'1 card igual, feito à parte, fica um só','{n} cards iguais, feitos à parte, ficam um só');
+    qn(T.maisNova,'1 card numa pasta “a mais nova vence”: fica a edição mais nova','{n} cards em pastas “a mais nova vence”: fica a edição mais nova');
     /* v2 · 8/11: a escolha rápida do Windows — seguir sem perder nada, ou ver a lista no fim */
     if(jw.length)h+='<div class="esp-rl-win"><b>'+E(t('Como no Windows: nada é escrito por cima.'))+'</b><ul>'+jw.map(function(x){return '<li>'+E(x)+'</li>'}).join('')+'</ul>'+
       '<div class="esp-rl-esc" role="group" aria-label="'+E(t('Depois de juntar'))+'"><button type="button" data-esp-fx="rlpular" aria-pressed="'+(!R.analisar)+'">'+E(t('Pular tudo sem perder nada'))+'</button><button type="button" data-esp-fx="rlanalisar" aria-pressed="'+(!!R.analisar)+'">'+E(t('Analisar no fim'))+'</button></div></div>';
