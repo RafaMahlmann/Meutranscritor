@@ -994,6 +994,53 @@ async function confianca({ A, B, ok }) {
   ok(ra2.ok && rb.ok && rb.conflitos.includes(e), 'atualizando pelo B, o conflito fica para escolher');
 }
 
+async function chavesPeloEspelho({ A, B, ok }) {
+  await A.ver(() => { cfg.apiKeyGroq = 'gsk_TESTE_A_123'; cfg.apiKey = 'sk-TESTE-A'; localStorage.setItem('vox_cfg', JSON.stringify(cfg)); loadCfg(); return true; });
+  await B.ver(() => { cfg.apiKeyGroq = ''; cfg.apiKey = ''; localStorage.setItem('vox_cfg', JSON.stringify(cfg)); loadCfg(); return true; });
+  ok(await conectar(A, B), 'encontro');
+  await A.ver(() => _espAbrirChaves());
+  ok(await esperar(() => A.ver(() => _espFluxo.estado().tela === 'chmanda')), 'A mostra o QR das chaves');
+  ok(await esperar(() => B.ver(() => _espFluxo.estado().tela === 'chrecebe')), 'B abre sozinho "Receber as chaves de IA?"');
+  const src = await A.ver(() => document.querySelector('#espFluxo .esp-ch-qr img').src);
+  // B lê o QR como a câmera leria (decodifica a imagem com o leitor do próprio app)
+  const lido = await B.ver(async s => {
+    await _loadScriptOnce('jsqr/jsQR.js');
+    const im = new Image(); im.src = s; await im.decode();
+    const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height); const r = jsQR(d.data, d.width, d.height); return r ? r.data : '';
+  }, src);
+  ok(/^VOXK1:[A-Za-z0-9_-]{43}$/.test(lido), 'o QR tem só o segredo (não é link, não tem chave nenhuma)');
+  ok(!lido.includes('gsk_') && !lido.includes('sk-'), 'nenhuma chave dentro do QR');
+  await B.ver(x => _espChavesLeu(x), lido);
+  ok(await esperar(() => A.ver(() => _espFluxo.estado().tela === 'chconfere')), 'A confere a prova e mostra o número');
+  const nA = await A.ver(() => document.querySelector('#espFluxo .esp-ch-cod').getAttribute('aria-label'));
+  const nB = await B.ver(() => document.querySelector('#espFluxo .esp-ch-cod').getAttribute('aria-label'));
+  ok(/^\d{3} \d{3}$/.test(nA) && nA === nB, `o mesmo número nos dois (${nA} / ${nB})`);
+  const dg = await A.ver(() => _espChavesCanal.digitais()), dgB = await B.ver(() => _espChavesCanal.digitais());
+  ok(dg && dg.length === 2 && JSON.stringify(dg) === JSON.stringify(dgB), 'o número mistura as impressões do canal, iguais nos dois lados');
+  const soSeg = await B.ver(async x => { const seg = _b64uDec(x.slice(6)); const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array([...seg, ...new TextEncoder().encode('vox-chaves-confere-v1|')]))); const n = String(((h[0] << 16) | (h[1] << 8) | h[2]) % 1000000).padStart(6, '0'); return n.slice(0, 3) + ' ' + n.slice(3); }, lido);
+  ok(soSeg !== nA, 'sem o canal certo, quem só tem o QR chega a outro número');
+  ok((await B.ver(() => cfg.apiKeyGroq)) === '', 'nada chegou antes de A tocar em "É igual, mandar"');
+  await A.ver(() => document.querySelector('#espFluxo [data-esp-fx="chmandar"]').click());
+  ok(await esperar(() => B.ver(() => _espFluxo.estado().tela === 'chusar')), 'B vê quais chaves chegaram');
+  const lista = await B.ver(() => document.querySelector('#espFluxo .esp-ch-lista').textContent);
+  ok(!lista.includes('gsk_') && /Groq/i.test(lista), `a lista mostra o nome, não a chave (${lista.trim().slice(0, 80)})`);
+  ok((await B.ver(() => cfg.apiKeyGroq)) === '', 'ainda nada usado antes de B tocar em "Usar"');
+  await B.ver(() => document.querySelector('#espFluxo [data-esp-fx="chusa"]').click());
+  ok(await esperar(() => B.ver(() => cfg.apiKeyGroq === 'gsk_TESTE_A_123' && cfg.apiKey === 'sk-TESTE-A')), 'B passou a usar as chaves de A');
+  ok(await esperar(() => A.ver(() => !document.querySelector('#espFluxo.on'))), 'A fecha sozinho quando B usa');
+  // um QR errado não manda nada
+  await B.ver(() => { cfg.apiKeyGroq = ''; localStorage.setItem('vox_cfg', JSON.stringify(cfg)); loadCfg(); return true; });
+  await A.ver(() => _espAbrirChaves());
+  ok(await esperar(() => B.ver(() => _espFluxo.estado().tela === 'chrecebe')), 'segunda vez: B abre de novo');
+  const falso = 'VOXK1:' + 'A'.repeat(43);
+  await B.ver(x => _espChavesLeu(x), falso);
+  ok(await esperar(() => A.ver(() => _espFluxo.estado().tela === 'cherro')), 'segredo errado: A recusa e diz por quê');
+  ok((await B.ver(() => cfg.apiKeyGroq)) === '', 'segredo errado: nada chegou no B');
+  const rt = await A.ver(async () => { const u = new TextEncoder().encode('{"v":2}'); const c = await _keysCifra(u, 'senha-boa-1', KEYS_ITER); const d = await _keysDecifra(c, 'senha-boa-1', KEYS_ITER); let errada = false; try { await _keysDecifra(c, 'outra-senha', KEYS_ITER) } catch (e) { errada = true } const v2 = await _txEncrypt(u, 'antiga-123'); const velho = new TextDecoder().decode(await _txDecrypt(v2, 'antiga-123')); return new TextDecoder().decode(d) === '{"v":2}' && errada && velho === '{"v":2}'; });
+  ok(rt, 'cópia em arquivo v3 (600 mil rodadas) abre com a senha certa, recusa a errada, e as cópias antigas ainda abrem');
+}
+
 const TESTES_ESP = [
   ['espelho: clone completo', cloneCompleto],
   ['espelho: Wi-Fi caindo no meio', wifiCaindo],
@@ -1008,6 +1055,7 @@ const TESTES_ESP = [
   ['v2 6/11: juntar do jeito do Windows', juntarWindows],
   ['v2 9/11: a mais nova vence', maisNovaVence],
   ['v2 10/11: aparelho de confiança', confianca],
+  ['v2 11/11: chaves pelo Espelho', chavesPeloEspelho],
   ['M19/M20: arquivo .vox', arquivoVox],
 ];
 

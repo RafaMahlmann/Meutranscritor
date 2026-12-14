@@ -13277,7 +13277,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.14.10';
+const VOX_VERSION='2026.12.14.11';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -15998,6 +15998,49 @@ let I18N_EN={
 "Há algo apagado: por isso o Vox pergunta, mesmo sendo de confiança.":"Something was deleted: that’s why Vox asks, even though it’s trusted.",
 "Não deu para atualizar com o {n}. Nada se perdeu.":"Couldn’t update with {n}. Nothing was lost.",
 "Atualizado sozinho com o {n}":"Updated on its own with {n}",
+"Chaves de IA":"AI keys",
+"As chaves não foram":"The keys didn’t go",
+"Nada foi mandado nem mudado.":"Nothing was sent or changed.",
+"QR com o segredo das chaves":"QR with the keys’ secret",
+"Mandar as chaves de IA":"Send the AI keys",
+"No {n}, aponte a câmera para este QR. Ele abre sozinho a tela de receber.":"On {n}, point the camera at this QR. The receive screen opens on its own.",
+"O segredo deste QR passa só pela câmera, nunca pela internet. Vale por 5 minutos.":"This QR’s secret only travels through the camera, never the internet. Valid for 5 minutes.",
+"Confira o número":"Check the number",
+"O {n} leu o QR. Aparece este mesmo número na tela dele?":"{n} read the QR. Does this same number show on its screen?",
+"Não é igual":"Not the same",
+"É igual, mandar":"Same, send",
+"Chaves mandadas":"Keys sent",
+"Esperando o {n} dizer se usa…":"Waiting for {n} to say if it uses them…",
+"Este aparelho ainda não tem chaves de IA para mandar.":"This device has no AI keys to send yet.",
+"A conversa entre os dois caiu. Tente de novo.":"The connection dropped. Try again.",
+"O QR venceu (vale por 5 minutos). É só começar de novo.":"The QR expired (valid for 5 minutes). Just start again.",
+"Os números não bateram, então nada foi. Pode ser outro aparelho no meio: confira se os dois estão juntos com você.":"The numbers didn’t match, so nothing went. There may be another device in between: check both are with you.",
+"Receber as chaves de IA?":"Receive the AI keys?",
+"O {n} quer mandar as chaves dele para cá. Aponte a câmera para o QR na tela dele.":"{n} wants to send its keys here. Point the camera at the QR on its screen.",
+"O segredo passa só pela câmera. Antes de usar, você vê quais chaves chegaram.":"The secret only travels through the camera. Before using, you see which keys arrived.",
+"Abrir a câmera":"Open the camera",
+"O mesmo número precisa aparecer no {n}. Lá, toque em “É igual, mandar”.":"The same number must show on {n}. There, tap “Same, send”.",
+"Esperando as chaves…":"Waiting for the keys…",
+"Usar estas chaves aqui?":"Use these keys here?",
+"Chegaram do {n}, abertas só aqui.":"They came from {n}, opened only here.",
+"As chaves deste aparelho são trocadas por estas. Você pode trocar de novo em Ajustes.":"This device’s keys are replaced by these. You can change them again in Settings.",
+"Usar estas chaves":"Use these keys",
+"Este navegador não abre a câmera aqui. Use a cópia das chaves com senha, em Ajustes.":"This browser can’t open the camera here. Use the password-protected key copy, in Settings.",
+"Sem a câmera não dá para ler o QR. Use a cópia das chaves com senha, em Ajustes.":"Without the camera the QR can’t be read. Use the password-protected key copy, in Settings.",
+"Esse QR não é o das chaves. Aponte para o QR na tela do {n}.":"That isn’t the keys QR. Point at the QR on {n}’s screen.",
+"Não deu para guardar as chaves aqui.":"Couldn’t save the keys here.",
+"Pronto: as chaves de IA chegaram e já valem aqui.":"Done: the AI keys arrived and work here now.",
+"Pronto. As chaves deste aparelho ficaram como estavam.":"Done. This device’s keys stayed as they were.",
+"O código lido não confere com este QR, então nada foi.":"The code read doesn’t match this QR, so nothing went.",
+"As chaves chegaram, mas não abriram com este segredo. Nada foi usado.":"The keys arrived but didn’t open with this secret. Nothing was used.",
+"O {n} já está usando as chaves.":"{n} is already using the keys.",
+"O {n} cancelou. Nada foi.":"{n} cancelled. Nothing went.",
+"O {n} preferiu não usar as chaves.":"{n} chose not to use the keys.",
+"Crie uma senha para trancar o arquivo. Sem ela, qualquer pessoa com o arquivo leria suas chaves, então ela é obrigatória. Para passar para outro aparelho seu, o mais simples é o Espelho → Chaves de IA.":"Create a password to lock the file. Without it anyone with the file could read your keys, so it’s required. To move them to another device of yours, the simplest way is Mirror → AI keys.",
+"Pelo menos 8 letras ou números. Guarde a senha: sem ela, a cópia não abre.":"At least 8 letters or numbers. Keep the password: without it the copy won’t open.",
+"Falta pouco: a senha precisa de pelo menos 8 letras ou números.":"Almost: the password needs at least 8 letters or numbers.",
+"A senha é obrigatória: sem ela, qualquer pessoa com o arquivo leria suas chaves.":"The password is required: without it anyone with the file could read your keys.",
+"Não mostre este QR em chamada de vídeo, tela compartilhada ou gravação. Só entre aparelhos seus: a chave é da sua conta no serviço de IA.":"Don’t show this QR on a video call, shared screen or recording. Only between your own devices: the key belongs to your account at the AI service.",
 // [EQUIPE A] traduções novas entram ACIMA desta linha
 // ── separador entre as equipes: não apagar, não escrever aqui ──
 "Revisão da semana":"Weekly review",
@@ -36925,18 +36968,24 @@ function _keysPreviewHtml(p){
 // Keychain/etc. podem oferecer salvar ou preencher essa senha, se a pessoa
 // quiser. Deixar em branco e confirmar é uma opção válida (backup sem senha).
 let _backupPassResolve=null;
+let _backupPassMode='';
+const KEYS_ITER=600000;
+async function _keysChave(pass,salt,it){const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:Math.max(100000,Math.min(5000000,+it||KEYS_ITER)),hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function _keysCifra(u8,pass,it){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));const k=await _keysChave(pass,salt,it);const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,u8));const o=new Uint8Array(28+ct.length);o.set(salt,0);o.set(iv,16);o.set(ct,28);return o}
+async function _keysDecifra(u8,pass,it){const k=await _keysChave(pass,u8.subarray(0,16),it);return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:u8.subarray(16,28)},k,u8.subarray(28)))}
 function _askBackupPassword(mode){
   return new Promise(resolve=>{
-    _backupPassResolve=resolve;
+    _backupPassResolve=resolve;_backupPassMode=mode;
     const isCreate=mode==='create';
     document.getElementById('keysPassTitle').textContent=isCreate?t('Proteger a cópia das chaves'):t('Digite a senha da cópia');
     document.getElementById('keysPassHint').textContent=isCreate
-      ?t('Crie uma senha pra proteger o arquivo. Se preferir, deixe em branco e confirme — a cópia é salva sem senha (mais simples, mas qualquer pessoa com o arquivo consegue ler suas chaves).')
+      ?t('Crie uma senha para trancar o arquivo. Sem ela, qualquer pessoa com o arquivo leria suas chaves, então ela é obrigatória. Para passar para outro aparelho seu, o mais simples é o Espelho → Chaves de IA.')
       :t('Digite a senha que você criou quando baixou essa cópia.');
     const inp=document.getElementById('keysPassInput');
     inp.value='';inp.autocomplete=isCreate?'new-password':'current-password';
-    inp.placeholder=isCreate?t('Senha (opcional)'):t('Senha');
-    document.getElementById('keysPassBlankHint').textContent=isCreate?t('Deixar em branco = salvar sem senha.'):'';
+    inp.placeholder=t('Senha');
+    /* v2 · 11/11: a cópia das chaves não sai mais sem senha */
+    const bh=document.getElementById('keysPassBlankHint');bh.textContent=isCreate?t('Pelo menos 8 letras ou números. Guarde a senha: sem ela, a cópia não abre.'):'';bh.style.color='';
     document.getElementById('keysPassOverlay').classList.add('on');
     setTimeout(()=>inp.focus(),50);
   });
@@ -36944,6 +36993,12 @@ function _askBackupPassword(mode){
 function _submitBackupPass(ev){
   ev.preventDefault();
   const pass=document.getElementById('keysPassInput').value;
+  if(_backupPassMode==='create'&&pass.length<8){
+    const bh=document.getElementById('keysPassBlankHint'),inp=document.getElementById('keysPassInput');
+    bh.textContent=pass?t('Falta pouco: a senha precisa de pelo menos 8 letras ou números.'):t('A senha é obrigatória: sem ela, qualquer pessoa com o arquivo leria suas chaves.');
+    bh.style.color='var(--red,#e5484d)';try{inp.animate([{transform:'translateX(0)'},{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(0)'}],{duration:260,easing:'cubic-bezier(.22,1,.36,1)'})}catch(e){}
+    inp.focus();return;
+  }
   document.getElementById('keysPassOverlay').classList.remove('on');
   const r=_backupPassResolve;_backupPassResolve=null;
   if(r)r({ok:true,pass});
@@ -36958,16 +37013,13 @@ async function exportKeysBackup(){
   const res=await _askBackupPassword('create');
   if(!res.ok)return;
   const u8=new TextEncoder().encode(JSON.stringify(_keysPayload()));
-  let out;
-  if(res.pass){
-    const enc=await _txEncrypt(u8,res.pass);
-    out={app:'vox-keys',v:2,enc:true,em:new Date().toISOString(),data:_b64uEnc(enc)};
-  }else{
-    out={app:'vox-keys',v:2,enc:false,em:new Date().toISOString(),data:_b64uEnc(u8)};
-  }
+  if(!res.pass||res.pass.length<8)return;   /* v2 · 11/11: sem senha não sai */
+  /* v3: 600 mil rodadas de PBKDF2 (recomendação atual da OWASP); o número vai no arquivo */
+  const enc=await _keysCifra(u8,res.pass,KEYS_ITER);
+  const out={app:'vox-keys',v:3,enc:true,it:KEYS_ITER,em:new Date().toISOString(),data:_b64uEnc(enc)};
   dl(JSON.stringify(out,null,2),'vox_chaves_backup.json');
   _plMarcar('vox_keys_file',{enc:!!res.pass});
-  toast(res.pass?t('🔑 Cópia das chaves baixada! Guarde num lugar seguro (Google Drive, iCloud, e-mail…)'):t('💾 Cópia das chaves baixada sem senha — qualquer pessoa com o arquivo pode ler suas chaves.'));
+  toast(t('🔑 Cópia das chaves baixada! Guarde num lugar seguro (Google Drive, iCloud, e-mail…)'));
   return true;
 }
 function triggerImportKeysBackup(){document.getElementById('keysBackupInput').click()}
@@ -36995,7 +37047,7 @@ async function _restaurarChavesDoObjeto(obj){
     // backups antigos não tinham o campo "enc" e eram sempre criptografados
     const res=await _askBackupPassword('restore');
     if(!res.ok)return;
-    try{payloadBytes=await _txDecrypt(_b64uDec(obj.data),res.pass)}
+    try{payloadBytes=obj.it?await _keysDecifra(_b64uDec(obj.data),res.pass,obj.it):await _txDecrypt(_b64uDec(obj.data),res.pass)}
     catch(err){toast(t('❌ Senha incorreta ou arquivo corrompido'),true);return}
   }
   try{
@@ -68051,6 +68103,22 @@ html:not(.esp-on) .esp-so{display:none!important}
     return {ok:true,reciboId:r.id,mundos:pacs.length,cards:cards};
   }
 
+  /* v2 · 11/11: chaves de IA. O motor só leva e traz o envelope já trancado;
+     quem tranca e abre é a tela, com um segredo que passou só pela câmera. */
+  OUVINTES.push(function(cx,m){
+    if(['chaves-quer','chaves-li','chaves-vai','chaves-fim'].indexOf(m.t)<0)return false;
+    emitir({tipo:'chaves',m:m,outro:cx.outro?{id:cx.outro.id,nome:cx.outro.nome}:null});return true;
+  });
+  window._espChavesCanal={
+    ligado:function(){return !!(CX&&CX.aberta&&CX.outro)},
+    outro:function(){return CX&&CX.outro?{id:CX.outro.id,nome:CX.outro.nome,tipo:CX.outro.tipo}:null},
+    enviar:function(o){if(!(CX&&CX.aberta))return false;try{CX.enviar(o);return true}catch(e){return false}},
+    /* as impressões DTLS dos dois lados: com alguém no meio, cada aparelho vê um par diferente */
+    digitais:function(){
+      var fp=function(d){var m=/a=fingerprint:\s*(\S+)\s+([0-9A-Fa-f:]+)/.exec((d&&d.sdp)||'');return m?(m[1]+' '+m[2]).toUpperCase():''};
+      try{var a=fp(CX.pc.localDescription),b=fp(CX.pc.remoteDescription);return a&&b?[a,b].sort():null}catch(e){return null}
+    }
+  };
   /* o outro aparelho pede coisas sem ninguém esperando aqui */
   OUVINTES.push(function(cx,m){
     if(m.t==='pedir'){_espAtenderPedido(cx,m).catch(function(){});return true}
@@ -68817,12 +68885,14 @@ html:not(.esp-on) .esp-so{display:none!important}
     {k:'recorte',t:'Escolher o que vai',ic:ic('<path d="M4 6h16M7 12h10M10 18h4"/>'),abre:'_espAbrirRecorte'},
     {k:'registro',t:'Registro',ic:ic('<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>'),abre:'_espAbrirRegistro'},
     /* v2 · 8/11: só aparece quando há algo resolvido do jeito do Windows para conferir */
+    /* v2 · 11/11 */
+    {k:'chaves',t:'Chaves de IA',ic:ic('<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/>'),abre:'_espAbrirChaves'},
     {k:'rever',t:'Para rever',ic:ic('<path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/>'),abre:'_espAbrirRever'},
     /* v2 · 5/11: só aparece quando este aparelho não é a Base */
     {k:'tornarbase',t:'Tornar este aparelho a Base',ic:ic('<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>'),abre:'_espTornarEsteBase'}
   ];
   /* coluna em arco, abrindo para a esquerda e para baixo (o planetoide mora no canto de cima à direita) */
-  var POS=[[-30,4],[-46,54],[-54,104],[-54,154],[-54,204],[-54,254],[-46,304],[-30,354],[-10,404]];
+  var POS=[[-30,4],[-46,54],[-54,104],[-54,154],[-54,204],[-54,254],[-54,304],[-46,354],[-30,404],[-10,454]];
   var el=null,aberto=false;
   function E(s){return escHtml(s)}
   function reduz(){try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}}
@@ -69035,6 +69105,7 @@ html:not(.esp-on) .esp-so{display:none!important}
     var andando=false;try{andando=typeof V.andando==='function'&&V.andando()}catch(e){}
     if(andando){toast(t('O clone continua. Toque no Espelho para ver como está indo.'));}
     else if(['esperando','chamando','deixar','ler'].indexOf(X.tela)>=0){try{chama('desligar')}catch(e){}}
+    try{window._espFluxoFechou&&window._espFluxoFechou(X.tela)}catch(e){}
     o.classList.remove('on');o.innerHTML='';X.tela=null;
   }
   var ACOES={};
@@ -71530,6 +71601,186 @@ span.esp-mem-pt{cursor:default;pointer-events:none}
 @media(max-width:420px){.esp-rg li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;column-gap:10px;row-gap:6px}.esp-rg-ac{grid-column:2/-1;justify-content:flex-start}}
 @media (prefers-reduced-motion:reduce){.esp-rg li,.esp-rg li.novo::before,.esp-rg li.some{animation:none!important;opacity:1;transform:none}}
 </style>
+<style>
+/* ── ESPELHO v2 · 11/11: chaves de IA pelo Espelho ── */
+.esp-ch-qr{display:grid;place-items:center;margin:8px auto 4px;padding:10px;background:#fff;border-radius:16px;width:max-content;box-shadow:0 0 0 4px var(--accent-glow);animation:espSpBrota 360ms cubic-bezier(.34,1.56,.64,1)}
+.esp-ch-qr img{display:block;width:200px;height:200px;image-rendering:pixelated}
+.esp-ch-lista{margin:8px 0 2px;padding:8px 12px;border-radius:12px;background:var(--bg-input)}
+.esp-ch-lista .tx-sub{margin:2px 0;font-size:12.5px}
+.esp-ch-cod{display:flex;justify-content:center;gap:6px;margin:12px 0 6px;font:800 28px/1 var(--font);letter-spacing:.06em;color:var(--text)}
+.esp-ch-cod span{padding:8px 10px;border-radius:12px;background:var(--bg-input);animation:espSpBrota 340ms cubic-bezier(.34,1.56,.64,1) backwards}
+.esp-ch-cod span:nth-child(2){animation-delay:70ms}
+.esp-ch-cad{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text3);margin:8px 0 0}
+.esp-ch-cad svg{width:15px;height:15px;color:var(--accent);flex:none}
+@media (prefers-reduced-motion:reduce){.esp-ch-qr,.esp-ch-cod span{animation:none}}
+</style>
+<script>
+/* ── ESPELHO v2 · 11/11: chaves de IA pelo Espelho ─────────────────────────
+   Quem manda mostra um QR com um segredo de 256 bits sorteado na hora. O
+   outro lê pela câmera: o segredo passa só pela luz da tela, nunca pela
+   internet, nem pela ponte que ajuda os dois a se acharem. As chaves vão pelo
+   canal do Espelho trancadas com AES-256-GCM (chave tirada do segredo por
+   HKDF-SHA-256). Antes de mandar: quem leu prova que tem o segredo (um resumo
+   SHA-256 dele, que não o revela) e os dois mostram o mesmo número de
+   conferência. Quem recebe vê quais chaves chegaram e decide se usa. O
+   segredo vale 5 minutos e é esquecido no fim, dando certo ou não.
+   Sobre computador quântico: o que ele ameaça é a troca de chaves pela rede
+   (RSA, curvas elípticas). Aqui não há troca pela rede; sobra a AES-256, que
+   continua com folga de 128 bits mesmo contra ele. Não dizemos "inquebrável". */
+(function(){
+  var V=window.VoxEsp,X=window._espFluxo;if(!V||!X||!X.telas)return;
+  var E=function(s){return escHtml(s==null?'':String(s))},TE=new TextEncoder(),C=crypto.subtle,VIDA=300000,PFX='VOXK1:';
+  var S={seg:null,vence:0,papel:null,outro:null,lido:false,cam:false};
+  function canal(){return window._espChavesCanal||null}
+  function liga(){var c=canal();return !!(c&&c.ligado())}
+  function junta(a,b){var u=new Uint8Array(a.length+b.length);u.set(a,0);u.set(b,a.length);return u}
+  async function resumo(seg,rot){return new Uint8Array(await C.digest('SHA-256',junta(seg,TE.encode(rot))))}
+  async function prova(seg){return _b64uEnc(await resumo(seg,'vox-chaves-prova-v1'))}
+  /* revisão de segurança: o número mistura o segredo com as impressões DTLS dos dois lados.
+     Se a ponte pusesse alguém no meio, os dois aparelhos mostrariam números diferentes. */
+  async function conferencia(seg){var dg=(canal()&&canal().digitais())||['',''];var h=await resumo(seg,'vox-chaves-confere-v1|'+dg.join('|'));var n=((h[0]<<16)|(h[1]<<8)|h[2])%1000000;var s=String(n).padStart(6,'0');return [s.slice(0,3),s.slice(3)]}
+  async function chave(seg,sal,uso){var km=await C.importKey('raw',seg,'HKDF',false,['deriveKey']);return C.deriveKey({name:'HKDF',hash:'SHA-256',salt:sal,info:TE.encode('vox-chaves-v1')},km,{name:'AES-GCM',length:256},false,[uso])}
+  function esquece(){if(S.seg)try{S.seg.fill(0)}catch(e){}S.seg=null;S.vence=0;S.papel=null;S.lido=false;paraCam()}
+  function paraCam(){if(!S.cam)return;S.cam=false;try{_txpRxCameraStop()}catch(e){}}
+  function nomeOutro(){return (S.outro&&S.outro.nome)||t('outro aparelho')}
+  var CAD='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+  function cad(txt){return '<p class="esp-ch-cad">'+CAD+'<span>'+E(txt)+'</span></p>'}
+  function erroTela(txt){esquece();X.tela_('cherro',{txt:txt})}
+  X.telas.cherro=function(d){return {html:'<div class="tx-title">'+E(t('As chaves não foram'))+'</div>'+X.carteiro(E(d.txt||''),'erro')+cad(t('Nada foi mandado nem mudado.'))+'<div class="tx-row"><button type="button" class="tx-btn primary" data-esp-fx="fechar">'+E(t('Fechar'))+'</button></div>'}};
+
+  /* ── quem manda ── */
+  X.telas.chmanda=function(){
+    var img='';try{var q=qrcode(0,'M');q.addData(PFX+_b64uEnc(S.seg),'Byte');q.make();img='<div class="esp-ch-qr"><img src="'+q.createDataURL(5,2)+'" alt="'+E(t('QR com o segredo das chaves'))+'"></div>'}catch(e){}
+    var p=_keysPayload(),lista=_keysPreviewHtml(p);
+    return {html:'<div class="tx-title">'+E(t('Mandar as chaves de IA'))+'</div><p class="esp-fx-sub">'+E(t('No {n}, aponte a câmera para este QR. Ele abre sozinho a tela de receber.').replace('{n}',nomeOutro()))+'</p>'+img+
+      (lista?'<div class="esp-ch-lista">'+lista+'</div>':'')+cad(t('O segredo deste QR passa só pela câmera, nunca pela internet. Vale por 5 minutos.'))+
+      cad(t('Não mostre este QR em chamada de vídeo, tela compartilhada ou gravação. Só entre aparelhos seus: a chave é da sua conta no serviço de IA.'))+
+      '<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="chcancela">'+E(t('Cancelar'))+'</button></div>'};
+  };
+  X.telas.chconfere=function(d){
+    return {html:'<div class="tx-title">'+E(t('Confira o número'))+'</div><p class="esp-fx-sub">'+E(t('O {n} leu o QR. Aparece este mesmo número na tela dele?').replace('{n}',nomeOutro()))+'</p>'+
+      '<div class="esp-ch-cod" aria-label="'+E(d.cod.join(' '))+'"><span>'+E(d.cod[0])+'</span><span>'+E(d.cod[1])+'</span></div>'+
+      '<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="chdiferente">'+E(t('Não é igual'))+'</button><button type="button" class="tx-btn primary" data-esp-fx="chmandar">'+E(t('É igual, mandar'))+'</button></div>'};
+  };
+  X.telas.chfoi=function(){return {html:'<div class="tx-title">'+E(t('Chaves mandadas'))+'</div><div class="esp-fx-espera" role="status"><i></i><i></i><i></i><span>'+E(t('Esperando o {n} dizer se usa…').replace('{n}',nomeOutro()))+'</span></div><div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="fechar">'+E(t('Fechar'))+'</button></div>'}};
+  function comecaMandar(){
+    if(!_keysHasAny()){X.fechar();toast(t('Este aparelho ainda não tem chaves de IA para mandar.'),true);return}
+    var c=canal();S.outro=c&&c.outro();
+    S.seg=crypto.getRandomValues(new Uint8Array(32));S.vence=Date.now()+VIDA;S.papel='manda';
+    if(!c.enviar({t:'chaves-quer'})){erroTela(t('A conversa entre os dois caiu. Tente de novo.'));return}
+    X.tela_('chmanda');
+    setTimeout(function(){if(S.papel==='manda'&&Date.now()>=S.vence&&['chmanda','chconfere'].indexOf(X.estado().tela)>=0)erroTela(t('O QR venceu (vale por 5 minutos). É só começar de novo.'))},VIDA+500);
+  }
+  X.acoes.chcancela=function(){var c=canal();c&&c.enviar({t:'chaves-fim',ok:false,cancelou:true});esquece();X.fechar()};
+  X.acoes.chdiferente=function(){var c=canal();c&&c.enviar({t:'chaves-fim',ok:false,cancelou:true});erroTela(t('Os números não bateram, então nada foi. Pode ser outro aparelho no meio: confira se os dois estão juntos com você.'))};
+  X.acoes.chmandar=async function(b){
+    if(b)b.disabled=true;
+    if(!S.seg||Date.now()>S.vence){erroTela(t('O QR venceu (vale por 5 minutos). É só começar de novo.'));return}
+    try{
+      var sal=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),k=await chave(S.seg,sal,'encrypt');
+      var ct=new Uint8Array(await C.encrypt({name:'AES-GCM',iv:iv,additionalData:TE.encode('vox-chaves-v1')},k,TE.encode(JSON.stringify(_keysPayload()))));
+      if(!canal().enviar({t:'chaves-vai',v:1,s:_b64uEnc(sal),iv:_b64uEnc(iv),c:_b64uEnc(ct)}))throw 0;
+      esquece();S.papel='foi';X.tela_('chfoi');
+    }catch(e){erroTela(t('A conversa entre os dois caiu. Tente de novo.'))}
+  };
+
+  /* ── quem recebe ── */
+  X.telas.chrecebe=function(d){
+    d=d||{};
+    return {html:'<div class="tx-title">'+E(t('Receber as chaves de IA?'))+'</div><p class="esp-fx-sub">'+E(t('O {n} quer mandar as chaves dele para cá. Aponte a câmera para o QR na tela dele.').replace('{n}',nomeOutro()))+'</p>'+
+      (d.erro?X.carteiro(E(d.erro),'erro'):'')+'<div data-esp-chcam class="esp-fx-cam"></div>'+cad(t('O segredo passa só pela câmera. Antes de usar, você vê quais chaves chegaram.'))+
+      '<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="chrecusa">'+E(t('Agora não'))+'</button><button type="button" class="tx-btn primary" data-esp-fx="chcamera">'+E(t('Abrir a câmera'))+'</button></div>'};
+  };
+  X.telas.chlido=function(d){
+    return {html:'<div class="tx-title">'+E(t('Confira o número'))+'</div><p class="esp-fx-sub">'+E(t('O mesmo número precisa aparecer no {n}. Lá, toque em “É igual, mandar”.').replace('{n}',nomeOutro()))+'</p>'+
+      '<div class="esp-ch-cod" aria-label="'+E(d.cod.join(' '))+'"><span>'+E(d.cod[0])+'</span><span>'+E(d.cod[1])+'</span></div>'+
+      '<div class="esp-fx-espera" role="status"><i></i><i></i><i></i><span>'+E(t('Esperando as chaves…'))+'</span></div>'+
+      '<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="chrecusa">'+E(t('Cancelar'))+'</button></div>'};
+  };
+  X.telas.chusar=function(d){
+    return {html:'<div class="tx-title">'+E(t('Usar estas chaves aqui?'))+'</div><p class="esp-fx-sub">'+E(t('Chegaram do {n}, abertas só aqui.').replace('{n}',nomeOutro()))+'</p>'+
+      '<div class="esp-ch-lista">'+_keysPreviewHtml(d.p)+'</div>'+cad(t('As chaves deste aparelho são trocadas por estas. Você pode trocar de novo em Ajustes.'))+
+      '<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="chnaousa">'+E(t('Agora não'))+'</button><button type="button" class="tx-btn primary" data-esp-fx="chusa">'+E(t('Usar estas chaves'))+'</button></div>'};
+  };
+  var chegou=null;
+  X.acoes.chrecusa=function(){var c=canal();c&&c.enviar({t:'chaves-fim',ok:false});esquece();chegou=null;X.fechar()};
+  X.acoes.chcamera=function(){
+    var box=document.querySelector('#espFluxo [data-esp-chcam]');if(!box||S.cam)return;
+    if(!navigator.mediaDevices||typeof _txpRxIniciarLeitura!=='function'){X.tela_('chrecebe',{erro:t('Este navegador não abre a câmera aqui. Use a cópia das chaves com senha, em Ajustes.')});return}
+    box.innerHTML='<video class="esp-fx-video" playsinline muted></video>';var v=box.querySelector('video');
+    navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}).then(function(st){
+      if(!document.body.contains(v)){st.getTracks().forEach(function(x){x.stop()});return}
+      window._txpRxCamStream=st;S.cam=true;try{_txpRxCamAtiva=true;_txpRxVistos=new Set()}catch(e){}
+      v.srcObject=st;v.play().catch(function(){});
+      _txpRxIniciarLeitura(v,function(txt){if(typeof txt!=='string'||txt.indexOf(PFX)!==0)return false;paraCam();window._espChavesLeu(txt);return true});
+    },function(){X.tela_('chrecebe',{erro:t('Sem a câmera não dá para ler o QR. Use a cópia das chaves com senha, em Ajustes.')})});
+  };
+  /* o texto lido do QR (também usado pelos testes, sem câmera) */
+  window._espChavesLeu=async function(txt){
+    var seg;try{seg=_b64uDec(String(txt).slice(PFX.length))}catch(e){seg=null}
+    if(!seg||seg.length!==32){X.tela_('chrecebe',{erro:t('Esse QR não é o das chaves. Aponte para o QR na tela do {n}.').replace('{n}',nomeOutro())});return false}
+    S.seg=seg;S.vence=Date.now()+VIDA;S.papel='recebe';S.lido=true;
+    if(!canal().enviar({t:'chaves-li',p:await prova(seg)})){erroTela(t('A conversa entre os dois caiu. Tente de novo.'));return false}
+    X.tela_('chlido',{cod:await conferencia(seg)});return true;
+  };
+  X.acoes.chusa=function(){
+    if(!chegou)return;
+    try{_applyKeysPayload(chegou)}catch(e){erroTela(t('Não deu para guardar as chaves aqui.'));return}
+    var c=canal();c&&c.enviar({t:'chaves-fim',ok:true});chegou=null;esquece();X.fechar();
+    try{navigator.vibrate&&navigator.vibrate([8,40,14])}catch(e){}
+    toast(t('Pronto: as chaves de IA chegaram e já valem aqui.'));
+  };
+  X.acoes.chnaousa=function(){var c=canal();c&&c.enviar({t:'chaves-fim',ok:false});chegou=null;esquece();X.fechar();toast(t('Pronto. As chaves deste aparelho ficaram como estavam.'))};
+
+  /* ── mensagens do outro lado ── */
+  window.addEventListener('vox-esp',function(e){
+    var d=e.detail||{};if(d.tipo!=='chaves'||!d.m)return;var m=d.m;
+    (async function(){
+      if(m.t==='chaves-quer'){
+        esquece();chegou=null;S.outro=d.outro;S.papel='recebe';
+        if(!document.querySelector('#espFluxo.on'))X.abrir();X.tela_('chrecebe',{});
+      }else if(m.t==='chaves-li'&&S.papel==='manda'&&S.seg){
+        if(Date.now()>S.vence){erroTela(t('O QR venceu (vale por 5 minutos). É só começar de novo.'));return}
+        if(typeof m.p!=='string'||m.p!==await prova(S.seg)){var c=canal();c&&c.enviar({t:'chaves-fim',ok:false,cancelou:true});erroTela(t('O código lido não confere com este QR, então nada foi.'));return}
+        X.tela_('chconfere',{cod:await conferencia(S.seg)});
+      }else if(m.t==='chaves-vai'&&S.papel==='recebe'&&S.lido&&S.seg){
+        if(Date.now()>S.vence){erroTela(t('O QR venceu (vale por 5 minutos). É só começar de novo.'));return}
+        try{
+          var k=await chave(S.seg,_b64uDec(m.s),'decrypt');
+          var pt=await C.decrypt({name:'AES-GCM',iv:_b64uDec(m.iv),additionalData:TE.encode('vox-chaves-v1')},k,_b64uDec(m.c));
+          var p=JSON.parse(new TextDecoder().decode(pt));if(!p||typeof p!=='object'||Array.isArray(p)||p.v!==2)throw 0;
+          esquece();chegou=p;X.tela_('chusar',{p:p});
+        }catch(er){var c2=canal();c2&&c2.enviar({t:'chaves-fim',ok:false});erroTela(t('As chaves chegaram, mas não abriram com este segredo. Nada foi usado.'))}
+      }else if(m.t==='chaves-fim'){
+        var tela=X.estado().tela;
+        if(['chfoi','chmanda','chconfere'].indexOf(tela)>=0){esquece();X.fechar();toast(m.ok?t('O {n} já está usando as chaves.').replace('{n}',(d.outro||{}).nome||''):m.cancelou?t('O {n} cancelou. Nada foi.').replace('{n}',(d.outro||{}).nome||''):t('O {n} preferiu não usar as chaves.').replace('{n}',(d.outro||{}).nome||''))}
+        else if(['chrecebe','chlido'].indexOf(tela)>=0&&m.cancelou){esquece();X.fechar();toast(t('O {n} cancelou. Nada foi.').replace('{n}',(d.outro||{}).nome||''))}
+      }
+    })();
+  });
+  /* fechou por fora (Esc, clique fora): esquece o segredo e avisa o outro lado */
+  window._espFluxoFechou=function(tela){
+    if(!/^ch/.test(tela||''))return;
+    if(S.seg||chegou){var c=canal();c&&c.enviar({t:'chaves-fim',ok:false,cancelou:true})}
+    chegou=null;esquece();
+  };
+  X.ouvintes.push(function(d){if(d.tipo==='desconectado'&&S.seg){var tl=X.estado().tela;if(/^ch/.test(tl||''))erroTela(t('A conversa entre os dois caiu. Tente de novo.'))}});
+
+  /* ── entrada: menu do Espelho ── */
+  var abreOrig=window._espAbrirEncontro;
+  window._espAbrirChaves=function(){
+    if(V.falso){try{window._espAstro&&window._espAstro.fecha()}catch(e){}X.abrir&&X.abrir();S.outro={nome:'iPhone'};S.seg=crypto.getRandomValues(new Uint8Array(32));S.vence=Date.now()+VIDA;S.papel='manda';X.tela_('chmanda');return true}
+    if(!_keysHasAny()){toast(t('Este aparelho ainda não tem chaves de IA para mandar.'),true);return false}
+    try{window._espAstro&&window._espAstro.fecha()}catch(e){}
+    if(liga()){if(!document.querySelector('#espFluxo.on'))X.abrir();comecaMandar();return true}
+    X.modo='chaves';return abreOrig?abreOrig():false;
+  };
+  var planoAntes=X.telas.plano;
+  X.telas.plano=function(d){if(X.modo==='chaves'&&liga()&&!(d&&d.manter)){X.modo=null;setTimeout(comecaMandar,0);return {html:'<div class="tx-title">'+E(t('Mandar as chaves de IA'))+'</div>'}}return planoAntes.apply(this,arguments)};
+  var conAntes=X.telas.conectado;
+  if(conAntes)X.telas.conectado=function(){if(X.modo==='chaves'&&liga()){X.modo=null;setTimeout(comecaMandar,0);return {html:'<div class="tx-title">'+E(t('Mandar as chaves de IA'))+'</div>'}}return conAntes.apply(this,arguments)};
+})();
+</script>
 <script>
 /* ── ESPELHO · T14: registro (o fio do tempo) com desfazer ───────────────────
    Uma linha do tempo de tudo o que o Espelho fez neste aparelho: clones
