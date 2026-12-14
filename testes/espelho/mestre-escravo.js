@@ -18,6 +18,7 @@ const PW = require('playwright');
 const RAIZ = path.resolve(__dirname, '..', '..');
 const QUAIS = (process.argv[2] || 'ambos') === 'ambos' ? ['chromium', 'webkit'] : [process.argv[2]];
 const PRINTS = process.argv[3] || '';
+if (PRINTS) fs.mkdirSync(PRINTS, { recursive: true });
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.wasm': 'application/wasm' };
 let falhas = 0;
 
@@ -58,8 +59,13 @@ const cabe = pg => pg.evaluate(() => { const m = document.querySelector('#espFlu
       await pg.waitForTimeout(1500);
       await pg.evaluate(() => { try { closeIntroVideo(); } catch (e) {} const m = document.getElementById('micOverlay'); if (m) m.style.display = 'none'; });
       const ent = pg.locator('button[aria-label^="Entrar em"]').first(); if (await ent.count()) { await ent.click().catch(() => {}); await pg.waitForTimeout(1000); }
+      // o céu leva um tempo para abrir (no WebKit em 375 px, mais): espera o planetoide aparecer
+      const astroVisivel = () => pg.evaluate(() => { const b = document.querySelector('#espAstro .esp-astro-bt'); if (!b) return false; const r = b.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth && getComputedStyle(b).visibility !== 'hidden'; });
       await pg.evaluate(() => { try { if (!document.getElementById('galaxia').classList.contains('on')) abrirGalaxia(); } catch (e) {} });
-      await pg.waitForTimeout(1500);
+      await pg.locator('#espAstro .esp-astro-bt').waitFor({ state: 'visible', timeout: 20000 }).catch(() => {});
+      for (let i = 0; i < 20 && !(await astroVisivel()); i++) await pg.waitForTimeout(500);
+      await pg.waitForTimeout(900);
+      try {
       ok(await pg.evaluate(() => !!document.querySelector('#espAstro .esp-astro-bt') && !VoxEsp.falso), 'o Espelho está no céu, com o motor de verdade');
 
       // ── 1. primeiro passo: a escolha ──
@@ -173,6 +179,11 @@ const cabe = pg => pg.evaluate(() => { const m = document.querySelector('#espFlu
       // inglês
       const en = await pg.evaluate(() => { const ks = ['Mestre ou escravo?', 'Este aparelho é o mestre de todos', 'Este aparelho segue o mestre (escravo)', 'Aparelhos da família', 'Trocar aparelho', 'Procurar aparelho', 'mestre', 'escravo', 'Este aparelho mostra o QR', 'Este aparelho lê o QR']; return ks.filter(k => !I18N_EN[k]); });
       ok(!en.length, 'frases novas com tradução em inglês' + (en.length ? ': faltam ' + en.join(', ') : ''));
+      } catch (e) {
+        ok(false, 'o teste parou: ' + String(e && e.message || e).split('\n')[0]);
+        ok(false, 'diagnóstico: ' + JSON.stringify(await pg.evaluate(() => { const g = document.getElementById('galaxia'), b = document.querySelector('#espAstro .esp-astro-bt'); return { galaxia: g && g.className, astro: b && JSON.stringify(b.getBoundingClientRect()), tela: (document.querySelector('#espFluxo.on .tx-modal') || {}).getAttribute ? document.querySelector('#espFluxo.on .tx-modal').getAttribute('data-esp-tela') : null }; }).catch(() => null)));
+        await foto('erro');
+      }
       ok(!erros.length, 'sem erro de página' + (erros.length ? ': ' + erros.slice(0, 3).join(' | ') : ''));
       await ctx.close();
     }
