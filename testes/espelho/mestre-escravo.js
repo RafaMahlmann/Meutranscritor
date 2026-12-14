@@ -65,7 +65,13 @@ const cabe = pg => pg.evaluate(() => { const m = document.querySelector('#espFlu
       const ent = pg.locator('button[aria-label^="Entrar em"]').first(); if (await ent.count()) { await ent.click().catch(() => {}); await pg.waitForTimeout(1000); }
       // o céu leva um tempo para abrir (no WebKit em 375 px, mais): espera o planetoide aparecer
       const astroVisivel = () => pg.evaluate(() => { const b = document.querySelector('#espAstro .esp-astro-bt'); if (!b) return false; const r = b.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth && getComputedStyle(b).visibility !== 'hidden'; });
-      await pg.evaluate(() => { try { if (!document.getElementById('galaxia').classList.contains('on')) abrirGalaxia(); } catch (e) {} });
+      // "Entrar em…" fecha o céu com atraso: confere algumas vezes e reabre se ele fechou
+      for (let i = 0; i < 6; i++) {
+        await pg.waitForTimeout(1500);
+        const on = await pg.evaluate(() => { const g = document.getElementById('galaxia'); return g.classList.contains('on') && !g.classList.contains('abrindo'); });
+        if (on && i >= 1) break;
+        if (!on) await pg.evaluate(() => { try { abrirGalaxia(); } catch (e) {} });
+      }
       await pg.locator('#espAstro .esp-astro-bt').waitFor({ state: 'visible', timeout: 20000 }).catch(() => {});
       for (let i = 0; i < 20 && !(await astroVisivel()); i++) await pg.waitForTimeout(500);
       await pg.waitForTimeout(900);
