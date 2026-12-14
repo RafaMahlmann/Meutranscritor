@@ -460,7 +460,7 @@ async function cloneCompleto({ A, B, ok }) {
   const fam0 = await A.ver(() => ({ eu: VoxEsp.eu(), fam: VoxEsp.familia(), lim: VoxEsp.limite(), falso: VoxEsp.falso }));
   ok(!fam0.falso, 'VoxEsp.falso = false: o motor de verdade está pendurado');
   ok(fam0.fam.length === 1 && fam0.fam[0].id === fam0.eu.id && fam0.fam[0].papel === 'base' && Object.keys(fam0.fam[0]).sort().join(',') === 'id,jeito,nome,papel,tipo,vistoEm', 'família começa só comigo, com os campos do contrato');
-  ok(fam0.lim.usados === 1 && fam0.lim.maximo === 2 && fam0.lim.plano === 'gratis', 'limite() grátis: 1 de 2');
+  ok(fam0.lim.usados === 1 && fam0.lim.maximo === 20 && fam0.lim.plano === 'gratis', 'limite() grátis: 1 de 20 (teto alto desde 14/12)');
   ok(await conectar(A, B), 'os dois se encontram pela ponte e trocam a medida');
   const ev = await eventos(A);
   const con = ev.find(e => e.tipo === 'conectado'), med = ev.filter(e => e.tipo === 'medida').pop();
@@ -593,9 +593,10 @@ async function naoCabe({ A, B, ok }) {
 
 async function passarDoLimite({ A, B, ok }) {
   await semearBase(A);
-  await B.ver(() => VOX_LS.set('vox_esp_familia', JSON.stringify([{ id: 'aoutro', nome: 'Tablet antigo', tipo: 'tablet', papel: 'base', jeito: 'tudo', vistoEm: 1, mudouEm: 1 }])));
+  // 14/12: o teto subiu para 20; o destino já tem 19 outros + ele mesmo
+  await B.ver(() => VOX_LS.set('vox_esp_familia', JSON.stringify(Array.from({ length: 19 }, (_, i) => ({ id: 'aoutro' + i, nome: 'Tablet antigo ' + i, tipo: 'tablet', papel: i ? 'membro' : 'base', jeito: 'tudo', vistoEm: 1, mudouEm: 1 })))));
   const lim = await B.ver(() => VoxEsp.limite());
-  ok(lim.usados === 2 && lim.maximo === 2, 'o destino já está com 2 de 2');
+  ok(lim.usados === 20 && lim.maximo === 20, 'o destino já está com 20 de 20');
   const antes = await retrato(B);
   ok(await conectar(A, B), 'encontro');
   const r = await clonar(A, B);
@@ -1041,6 +1042,46 @@ async function chavesPeloEspelho({ A, B, ok }) {
   ok(rt, 'cópia em arquivo v3 (600 mil rodadas) abre com a senha certa, recusa a errada, e as cópias antigas ainda abrem');
 }
 
+
+// 14/12 · mestre e escravo: o papel escolhido decide quem copia para quem, mesmo
+// contra a sugestão de antes (computador/mais memória); o escravo não perde nada.
+// A (computador) escolhe escravo, B (celular) escolhe mestre: a Base é B.
+async function papelMestreEscravo({ A, B, ok }) {
+  await A.semear({ pastas: [{ id: 'fA1', nome: 'Coisas do computador' }], cards: [{ texto: 'Nota que só existe no computador.', pasta: 'fA1' }] });
+  await B.semear({ pastas: [{ id: 'fB1', nome: 'Coisas do celular' }], cards: [{ texto: 'Nota do mestre.', pasta: 'fB1' }, { texto: 'Outra nota do mestre.' }] });
+  await A.ver(() => VOX_LS.set('vox_esp_papel', JSON.stringify({ p: 'escravo', em: Date.now() })));
+  await B.ver(() => VOX_LS.set('vox_esp_papel', JSON.stringify({ p: 'mestre', em: Date.now() })));
+  const idB = await B.ver(() => VoxEsp.eu().id);
+  ok(await conectar(A, B), 'encontro');
+  const med = await A.ver(() => window.__esp.filter(e => e.tipo === 'medida').pop());
+  ok(med.aqui.papel === 'escravo' && med.outro.papel === 'mestre', 'cada medida leva o papel escolhido');
+  const plano = await A.ver(() => { const m = window.__esp.filter(e => e.tipo === 'medida').pop(); return VoxEsp.planejar(m.aqui, m.outro); });
+  ok(plano.baseAparelho === idB && plano.baseId !== 'aqui', 'sem ninguém escolher no plano, a Base é o mestre (B), não o computador');
+  // o clone: B (mestre) copia para A (escravo); A recarrega no fim
+  await A.ver(() => { localStorage.removeItem('__res'); });
+  const recarga = A.page.waitForEvent('load', { timeout: 180000 }).catch(() => null);
+  await A.ver(p => { VoxEsp.clonar(null, p).then(r => localStorage.setItem('__res', JSON.stringify(r))); return true; }, plano);
+  const rB = await B.ver(p => VoxEsp.clonar(null, p), plano);
+  await recarga;
+  await A.page.waitForFunction(() => typeof addCard === 'function' && Array.isArray(_historyCache), null, { timeout: 30000 });
+  await A.page.waitForTimeout(1500);
+  const rA = await A.ver(() => JSON.parse(localStorage.getItem('__res') || 'null'));
+  ok(rB.ok && rA && rA.ok, 'clone terminou dos dois lados');
+  const textos = await A.ver(() => { saveHistory(); return _historyCache.filter(x => !x.del).map(x => x.text); });
+  ok(textos.includes('Nota do mestre.') && textos.includes('Outra nota do mestre.'), 'o escravo recebeu as notas do mestre');
+  ok(textos.includes('Nota que só existe no computador.'), 'a nota que já existia no escravo continua lá (Guardado de antes)');
+  const papA = await A.ver(() => window._espPapel()), papB = await B.ver(() => window._espPapel());
+  ok(papA.papel === 'escravo' && papB.papel === 'mestre', `depois do clone: A ${papA.papel}, B ${papB.papel}`);
+  ok((await A.ver(() => VoxEsp.familia().find(x => x.papel === 'base').id)) === idB, 'na família do escravo, a Base é o mestre');
+  // Trocar aparelho: o mestre tira o escravo; num encontro depois, ele não volta sozinho
+  const idA = await A.ver(() => VoxEsp.eu().id);
+  ok(await B.ver(id => VoxEsp.tirar(id), idA), 'tirar(A) no mestre');
+  ok((await B.ver(() => VoxEsp.familia().length)) === 1 && (await B.ver(() => VoxEsp.limite().usados)) === 1, 'o mestre ficou só com ele (1 na conta do teto)');
+  await A.ver(() => { window.__esp = []; }); await B.ver(() => { window.__esp = []; });
+  ok(await conectar(A, B), 'encontro de novo');
+  ok((await B.ver(() => VoxEsp.familia().length)) === 1, 'o aparelho tirado não voltou para a família só por se encontrar');
+}
+
 const TESTES_ESP = [
   ['espelho: clone completo', cloneCompleto],
   ['espelho: Wi-Fi caindo no meio', wifiCaindo],
@@ -1049,6 +1090,7 @@ const TESTES_ESP = [
   ['espelho: Desfazer', desfazer],
   ['espelho: plano que não cabe', naoCabe],
   ['espelho: passar do limite', passarDoLimite],
+  ['papel: mestre e escravo', papelMestreEscravo],
   ['M11/M14: miniatura e medição por pasta', miniEPastas],
   ['M12/M13: recorte, jeito e trazer ao tocar', recorteETrazer],
   ['M15-M18: Atualizar, juntar, lixeira, rascunho', atualizarJuntar],
