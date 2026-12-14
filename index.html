@@ -13277,7 +13277,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.14.4';
+const VOX_VERSION='2026.12.14.5';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -15930,6 +15930,9 @@ let I18N_EN={
 "Copiar tudo de novo, do zero":"Copy everything again, from scratch",
 "O que já existe aqui fica numa pasta chamada “Guardado de antes”. Nada é apagado, e dá para desfazer pelo Registro. O Vox recarrega no fim.":"What’s already here goes into a folder called “Kept from before”. Nothing is deleted, and you can undo it from the Log. Vox reloads at the end.",
 "espera sua escolha":"waits for your choice",
+"Tornar este aparelho a Base":"Make this device the Base",
+"a Base juntou {d}":"the Base met {d}",
+"A Base juntou por último: {d}":"The Base last met: {d}",
 // [EQUIPE A] traduções novas entram ACIMA desta linha
 // ── separador entre as equipes: não apagar, não escrever aqui ──
 "Revisão da semana":"Weekly review",
@@ -68562,6 +68565,10 @@ html:not(.esp-on) .esp-so{display:none!important}
 .esp-astro:not(.espera) .esp-lua{display:none}
 .esp-astro-nome{position:absolute;left:50%;top:calc(100% - 4px);transform:translateX(-50%);white-space:nowrap;font-size:12px;font-weight:600;color:rgba(235,240,248,.92);text-shadow:0 1px 6px rgba(0,0,0,.7);pointer-events:none}
 .esp-astro-nome small{display:block;text-align:center;font-size:10.5px;font-weight:600;color:#ffc46b}
+.esp-astro-nome small.esp-astro-dt{color:rgba(159,231,211,.85);font-weight:600}
+.esp-astro-nome small[hidden]{display:none}
+.esp-roda-it[hidden]{display:none}
+.esp-roda-it .esp-n[hidden]{display:none}
 .esp-astro.chega .esp-astro-bt{animation:espChega 620ms var(--ep-mola) backwards}
 @keyframes espChega{0%{transform:scale(0) rotate(-40deg);opacity:0}100%{transform:none;opacity:1}}
 /* o menu em volta */
@@ -68627,10 +68634,12 @@ html:not(.esp-on) .esp-so{display:none!important}
     {k:'comparar',t:'Comparar',ic:ic('<rect x="3" y="5" width="8" height="14" rx="1.6"/><rect x="13" y="5" width="8" height="14" rx="1.6"/>'),abre:'_espAbrirComparar'},
     {k:'familia',t:'Seus aparelhos',ic:ic('<rect x="2" y="5" width="13" height="9" rx="1.5"/><path d="M1 17h15"/><rect x="17" y="8" width="6" height="11" rx="1.5"/>'),abre:'_espAbrirFamilia'},
     {k:'recorte',t:'Escolher o que vai',ic:ic('<path d="M4 6h16M7 12h10M10 18h4"/>'),abre:'_espAbrirRecorte'},
-    {k:'registro',t:'Registro',ic:ic('<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>'),abre:'_espAbrirRegistro'}
+    {k:'registro',t:'Registro',ic:ic('<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>'),abre:'_espAbrirRegistro'},
+    /* v2 · 5/11: só aparece quando este aparelho não é a Base */
+    {k:'tornarbase',t:'Tornar este aparelho a Base',ic:ic('<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>'),abre:'_espTornarEsteBase'}
   ];
   /* coluna em arco, abrindo para a esquerda e para baixo (o planetoide mora no canto de cima à direita) */
-  var POS=[[-30,4],[-46,54],[-54,104],[-54,154],[-46,204],[-30,254]];
+  var POS=[[-30,4],[-46,54],[-54,104],[-54,154],[-46,204],[-30,254],[-10,304]];
   var el=null,aberto=false;
   function E(s){return escHtml(s)}
   function reduz(){try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}}
@@ -68643,7 +68652,7 @@ html:not(.esp-on) .esp-so{display:none!important}
       var dx=POS[i][0],dy=POS[i][1];
       h+='<div class="esp-roda-it" style="--i:'+i+';--dx:'+dx+'px;--dy:'+dy+'px"><button type="button" role="menuitem" tabindex="-1" data-esp-item="'+it.k+'"'+(it.depois?' aria-disabled="true"':'')+'><span class="esp-rc">'+it.ic+'</span><span>'+E(t(it.t))+(it.depois?'<small> · '+E(t('em breve'))+'</small>':'')+'</span>'+(it.k==='comparar'?'<span class="esp-n" hidden></span>':'')+'</button></div>';
     });
-    h+='</div><button type="button" class="esp-astro-bt" aria-haspopup="menu" aria-expanded="false"><span class="esp-esfera"></span><span class="esp-lua"></span></button><span class="esp-astro-nome">'+E(t('Espelho'))+'<small hidden></small></span>';
+    h+='</div><button type="button" class="esp-astro-bt" aria-haspopup="menu" aria-expanded="false"><span class="esp-esfera"></span><span class="esp-lua"></span></button><span class="esp-astro-nome">'+E(t('Espelho'))+'<small hidden></small><small class="esp-astro-dt" hidden></small></span>';
     el.innerHTML=h;
     gx.appendChild(el);
     el.querySelector('.esp-astro-bt').addEventListener('click',function(e){e.stopPropagation();alterna()});
@@ -68662,7 +68671,14 @@ html:not(.esp-on) .esp-so{display:none!important}
     var sm=el.querySelector('.esp-astro-nome small');
     sm.hidden=!n;sm.textContent=n===1?t('1 para decidir'):t('{n} para decidir').replace('{n}',n);
     var c=el.querySelector('.esp-n');if(c){c.hidden=!n;c.textContent=n}
-    el.querySelector('.esp-astro-bt').setAttribute('aria-label',t('Espelho: seus aparelhos')+(n?' · '+sm.textContent:' · '+t('tudo em dia')));
+    /* v2 · 5/11: quando a Base juntou por último, sempre à vista debaixo do nome */
+    var dt=el.querySelector('.esp-astro-dt'),jb=0,souBase=true;
+    try{jb=V.juntouBase?V.juntouBase():0}catch(e){}
+    try{var fm=V.familia()||[],me=((window._espFluxo&&_espFluxo.chama&&_espFluxo.chama('eu'))||(V.eu&&V.eu())||{}).id;var b=fm.filter(function(x){return x.papel==='base'})[0];souBase=!b||b.id===me}catch(e){}
+    dt.hidden=!!n||!jb;dt.textContent=jb?V.juntouData(jb):'';
+    var tb=el.querySelector('[data-esp-item="tornarbase"]');if(tb)tb.parentNode.hidden=souBase;
+    el.querySelector('.esp-astro-bt').setAttribute('aria-label',t('Espelho: seus aparelhos')+(n?' · '+sm.textContent:' · '+t('tudo em dia'))+(jb?' · '+t('a Base juntou {d}').replace('{d}',dt.textContent):''));
+    el.querySelector('.esp-astro-bt').title=jb?t('A Base juntou por último: {d}').replace('{d}',dt.textContent):'';
   }
   function alterna(){aberto?fecha():abre()}
   var abertoEm=0;
@@ -69121,7 +69137,7 @@ html:not(.esp-on) .esp-so{display:none!important}
       document.querySelectorAll('#espFluxo .esp-fam-tb.armado').forEach(function(o){if(o!==b){o.classList.remove('armado');o.dataset.armado='';var s=o.querySelector('span');if(s)s.textContent=t('Tornar Base')}});
       b.dataset.armado='1';b.classList.add('armado');var sp=b.querySelector('span');if(sp)sp.textContent=t('Toque de novo');
       try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}
-      clearTimeout(b._tbT);b._tbT=setTimeout(function(){if(!b.isConnected)return;b.dataset.armado='';b.classList.remove('armado');if(sp)sp.textContent=t('Tornar Base')},3500);
+      clearTimeout(b._tbT);b._tbT=setTimeout(function(){if(!b.isConnected)return;b.dataset.armado='';b.classList.remove('armado');if(sp)sp.textContent=t('Tornar Base')},6000);
       return;
     }
     var de=document.querySelector('#espFluxo .esp-fam-cr');var r=de&&de.getBoundingClientRect();
@@ -69156,6 +69172,16 @@ html:not(.esp-on) .esp-so{display:none!important}
   X.acoes.verfamilia=function(){try{X.chama('desligar')}catch(e){}X.tela_('familia')};
 
   window._espAbrirFamilia=function(){if(!V.ligado())return false;editando=null;X.tela_('familia');return true};
+  /* v2 · 5/11: "Tornar este aparelho a Base" (menu do planetoide) abre Seus aparelhos
+     com o botão deste aparelho já armado; o segundo toque confirma, como sempre */
+  window._espTornarEsteBase=function(){
+    if(!window._espAbrirFamilia())return false;
+    setTimeout(function(){
+      var me=eu().id,b=document.querySelector('#espFluxo [data-esp-fx="fambase"][data-id="'+(window.CSS&&CSS.escape?CSS.escape(me):me)+'"]');
+      if(b){try{b.scrollIntoView({block:'nearest'})}catch(e){}X.acoes.fambase(b)}
+    },380);
+    return true;
+  };
 
   (function(o){for(var k in o)if(!(k in I18N_EN))I18N_EN[k]=o[k]})({
     'ainda não visto':'not seen yet','visto agora':'seen just now','visto há {n} min':'seen {n} min ago','visto há {n} h':'seen {n} h ago','visto há {n} dias':'seen {n} days ago',
@@ -70562,7 +70588,7 @@ span.esp-mem-pt{cursor:default;pointer-events:none}
   });
   function fam(){try{return V.familia()||[]}catch(e){return []}}
   function base(){return fam().filter(function(x){return x.papel==='base'})[0]||null}
-  function euId(){try{return ((V.eu&&V.eu())||X.chama('eu')||{}).id||''}catch(e){return ''}}
+  function euId(){try{return ((X.chama&&X.chama('eu'))||(V.eu&&V.eu())||{}).id||''}catch(e){return ''}}
   V.juntouEm=function(id){var q=+ler()[id]||0;if(!q&&V.falso&&id&&id!==euId())q=Date.now()-2*36e5;return q};
   V.juntouBase=function(){
     var b=base(),me=euId();if(!b)return 0;
