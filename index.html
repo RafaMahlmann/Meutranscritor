@@ -13277,7 +13277,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.14.1';
+const VOX_VERSION='2026.12.14.2';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -15901,6 +15901,15 @@ let I18N_EN={
 "falado às {h} · {d} · {n} palavras":"spoken at {h} · {d} · {n} words",
 "Guardar a voz neste aparelho":"Save the voice on this device",
 "Para ouvir de novo e ver a frase acender. Fica cifrada, só aqui, e se apaga sozinha em 30 dias. Desligar apaga as que já estão guardadas.":"To listen again and watch the sentence light up. It stays encrypted, only here, and deletes itself after 30 days. Turning it off deletes the ones already saved.",
+"Este mundo ainda está vazio.":"This world is still empty.",
+"Nenhuma pasta marcada ainda":"No folder picked yet",
+"O que você criar aqui depois segue esta escolha.":"Whatever you create here later follows this choice.",
+"Nada mudou: a escolha de antes continua.":"Nothing changed: the earlier choice stays.",
+"Escolheu o que vai para o {n}":"Chose what goes to {n}",
+"Escolheu o que vai para outro aparelho":"Chose what goes to another device",
+"vai tudo":"everything goes",
+"só uma parte · vale no próximo encontro":"only a part · applies next time they meet",
+"Vai 1 card · {f} fotos · {m}":"1 card goes · {f} photos · {m}",
 // [EQUIPE A] traduções novas entram ACIMA desta linha
 // ── separador entre as equipes: não apagar, não escrever aqui ──
 "Revisão da semana":"Weekly review",
@@ -56335,6 +56344,7 @@ function _dica(d){
 }
 function _dicaLivre(){
   if(!_dicaLivreBase())return false;
+  if(document.body.classList.contains('esp-rc-body'))return false;// Espelho v2 2/11: nada de dica por cima do "Escolher o que vai"
   if(document.querySelector('.tx-overlay.on,#galaxia.on'))return false;
   return true;
 }
@@ -70021,6 +70031,8 @@ async function _vxCadTrancarMundo(){
 /* ── ESPELHO · T8: escolher no Mapa das pastas o que vai para cada aparelho ── */
 .fc-overlay.esp-rc-on .fc-modal{position:relative}
 body.esp-rc-body .ibar{display:none!important}
+/* v2 · 2/11: a dica do Mapa, o "Seu Mapa ainda está vazio" e o selo de truque cobriam o Guardar */
+body.esp-rc-body #dicaBalao,body.esp-rc-body #dicaMao,body.esp-rc-body #truqueSelo,body.esp-rc-body #fcOverlay .tela-vazia{display:none!important}
 .fc-overlay.esp-rc-on .fc-broto,.fc-overlay.esp-rc-on .fc-new-card-btn,.fc-overlay.esp-rc-on .fc-float-toggle-btn{display:none!important}
 .fc-overlay.esp-rc-on .fc-node{transition:translate 430ms var(--fc-curva),opacity 260ms,border-color 260ms,box-shadow 260ms}
 .fc-overlay.esp-rc-on .fc-node.esp-rc-fora{opacity:.5;border-style:dashed;box-shadow:none;background:transparent}
@@ -70160,11 +70172,15 @@ body.esp-rc-body .ibar{display:none!important}
   function barra(){
     var b=document.getElementById('espRcBarra');if(!b)return;
     var n=b.querySelector('.esp-rc-tot-n'),sm=b.querySelector('.esp-rc-tot small'),x=conta(),txt;
+    /* v2 · 2/11: mundo vazio dizia "Vão 0 cards" e "Tudo deste mundo vai inteiro" ao mesmo tempo */
+    var vazio=!!(S.medida&&!S.medida.trancado&&!S.medida.total);
     if(S.medida&&S.medida.trancado)txt=t('Mundo trancado: vai sempre inteiro.');
+    else if(vazio)txt=t('Este mundo ainda está vazio.');
     else if(!x)txt=t('Medindo…');
-    else txt=t('Vão {c} cards · {f} fotos · {m}').replace('{c}',x.cards).replace('{f}',x.fotos).replace('{m}',mb(x.bytes));
+    else if(!x.cards&&x.fantasmas)txt=t('Nenhuma pasta marcada ainda');
+    else txt=(x.cards===1?t('Vai 1 card · {f} fotos · {m}'):t('Vão {c} cards · {f} fotos · {m}')).replace('{c}',x.cards).replace('{f}',x.fotos).replace('{m}',mb(x.bytes));
     if(n.textContent!==txt){n.textContent=txt;n.classList.remove('pulou');void n.offsetWidth;n.classList.add('pulou')}
-    sm.textContent=x&&x.fantasmas?t('{n} cards ficam na Base e chegam como fantasma (tocar traz).').replace('{n}',x.fantasmas):t('Tudo deste mundo vai inteiro.');
+    sm.textContent=vazio?t('O que você criar aqui depois segue esta escolha.'):x&&x.fantasmas?t('{n} cards ficam na Base e chegam como fantasma (tocar traz).').replace('{n}',x.fantasmas):t('Tudo deste mundo vai inteiro.');
     var so=b.querySelector('.esp-rc-soltas');if(so)so.setAttribute('aria-pressed',S.soltas?'true':'false');
     b.querySelectorAll('.esp-rc-jeito button').forEach(function(x){x.setAttribute('aria-pressed',x.dataset.j===S.jeito?'true':'false')});
   }
@@ -70174,6 +70190,7 @@ body.esp-rc-body .ibar{display:none!important}
     var o=ov(),modal=o&&o.querySelector('.fc-modal'),wrap=document.getElementById('fcCanvasWrap');if(!modal||!wrap)return;
     desmontarUI();
     o.classList.add('esp-rc-on');document.body.classList.add('esp-rc-body');
+    try{if(document.getElementById('dicaBalao')&&typeof _dicaFechar==='function')_dicaFechar(true)}catch(e){}
     var l=aparelhos().filter(function(a){return a.papel!=='base'});
     var topo=document.createElement('div');topo.className='esp-rc-topo';topo.id='espRcTopo';
     topo.innerHTML='<span>'+E(t('Escolha o que vai para'))+'</span><span class="esp-rc-chips">'+
@@ -70193,8 +70210,21 @@ body.esp-rc-body .ibar{display:none!important}
     document.querySelectorAll('#fcNodes .esp-rc-dentro,#fcNodes .esp-rc-fora').forEach(function(el){el.classList.remove('esp-rc-dentro','esp-rc-fora','esp-rc-pula');el.removeAttribute('aria-pressed')})}
   function sair(){var o=ov();if(o)o.classList.remove('esp-rc-on');desmontarUI();S=null}
 
+  /* v2 · 2/11: ao guardar ou cancelar, volta para onde a pessoa estava (antes caía no Diário) */
+  var _rcVolta='ceu';
+  function voltar(){
+    var v=_rcVolta;_rcVolta='ceu';
+    setTimeout(function(){
+      try{
+        if(v==='familia'&&typeof window._espAbrirFamilia==='function'){window._espAbrirFamilia();return}
+        if(typeof abrirGalaxia==='function')abrirGalaxia();
+        var a=document.getElementById('espAstro');if(a){a.classList.remove('chega');void a.offsetWidth;a.classList.add('chega');setTimeout(function(){a.classList.remove('chega')},700)}
+      }catch(e){}
+    },180);
+  }
   window._espAbrirRecorte=function(dev){
     if(!V.ligado())return false;
+    _rcVolta=document.querySelector('#espFluxo.on')?'familia':'ceu';
     S={medida:null,laco:false};
     carregar(dev||devPadrao());
     try{if(window._espFluxo&&document.querySelector('#espFluxo.on'))_espFluxo.fechar()}catch(e){}
@@ -70220,12 +70250,12 @@ body.esp-rc-body .ibar{display:none!important}
     try{ok2=V.definirJeito?V.definirJeito(S.dev,S.jeito):false}catch(e){}
     if(V.falso){var F=_espFalso._dados;F.recortes=F.recortes||{};F.recortes[S.dev]=rec;var a=F.familia.filter(function(x){return x.id===S.dev})[0];if(a)a.jeito=S.jeito;ok1=ok2=true}
     var nome=(aparelhos().filter(function(a){return a.id===S.dev})[0]||{}).nome||'';
-    if(ok1){var dv=S.dev;toast(t('Guardado. No próximo encontro, o {n} recebe assim.').replace('{n}',nome));window._espFecharRecorte();try{window.dispatchEvent(new CustomEvent('vox-esp',{detail:{tipo:'recorte',aparelhoId:dv}}))}catch(e){}}
+    if(ok1){var dv=S.dev;toast(t('Guardado. No próximo encontro, o {n} recebe assim.').replace('{n}',nome));window._espFecharRecorte();try{window.dispatchEvent(new CustomEvent('vox-esp',{detail:{tipo:'recorte',aparelhoId:dv,nome:nome,tudo:!rec}}))}catch(e){}voltar()}
     else toast(t('Não deu para guardar agora.'));
   }
   function sair_pergunta(){
-    if(S&&JSON.stringify(estadoAtual())!==S.inicial){toast(t('Recorte não guardado.'))}
-    window._espFecharRecorte();
+    if(S&&JSON.stringify(estadoAtual())!==S.inicial){toast(t('Nada mudou: a escolha de antes continua.'))}
+    window._espFecharRecorte();voltar();
   }
 
   /* ── cliques, segurar e laço ── */
@@ -70906,6 +70936,7 @@ body.esp-rc-body .ibar{display:none!important}
     atualizar:ic('<path d="M20 11a8 8 0 0 0-14.9-3.5M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3.5M20 20v-4h-4"/>'),
     juntar:ic('<rect x="3" y="5" width="8" height="14" rx="1.6"/><rect x="13" y="5" width="8" height="14" rx="1.6"/>'),
     trouxe:ic('<path d="M12 4v12M7 11l5 5 5-5"/><path d="M5 20h14"/>'),
+    recorte:ic('<path d="M4 6h16M7 12h10M10 18h4"/>'),
     vazio:ic('<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>')
   };
   function ler(){try{var l=JSON.parse(VOX_LS.get(CH)||'[]');return Array.isArray(l)?l:[]}catch(e){return []}}
@@ -70941,6 +70972,7 @@ body.esp-rc-body .ibar{display:none!important}
     if(d.tipo==='juntado'&&d.juncaoId)anota({tipo:'juntar',eid:d.eid,juncaoId:d.juncaoId,titulo:tituloDe(d.eid)});
     else if(d.tipo==='desfeito'&&d.juncaoId)marca(null,{porJuncao:d.juncaoId,campos:{desfeito:Date.now()}});
     else if(d.tipo==='trouxe')anota({tipo:'trouxe',cards:(d.eids||[]).length,fotos:(d.fotos||[]).length,titulo:(d.eids||[]).length===1?tituloDe(d.eids[0]):''});
+    else if(d.tipo==='recorte')anota({tipo:'recorte',com:d.nome||'',tudo:!!d.tudo});
   });
 
   /* ── a linha do tempo ── */
@@ -70988,6 +71020,9 @@ body.esp-rc-body .ibar{display:none!important}
     }else if(x.tipo==='trouxe'){
       tit=n(x.cards)?(n(x.cards)===1?t('Trouxe um card da Base'):t('Trouxe {n} cards da Base').replace('{n}',n(x.cards))):t('Trouxe a foto inteira da Base');
       sub=x.titulo?'“'+x.titulo+'”':'';
+    }else if(x.tipo==='recorte'){
+      tit=x.com?t('Escolheu o que vai para o {n}').replace('{n}',x.com):t('Escolheu o que vai para outro aparelho');
+      sub=x.tudo?t('vai tudo'):t('só uma parte · vale no próximo encontro');
     }
     if(x._pode)ac+='<button type="button" class="tx-btn ghost esp-hold" data-esp-rghold="'+E(x.id)+'"><span>'+E(t('Segure para desfazer'))+'</span></button>';
     if(x._desf)tag='<i class="esp-rg-tag">'+E(t('Desfeito'))+'</i>';
