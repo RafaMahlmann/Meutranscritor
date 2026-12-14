@@ -13277,7 +13277,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.14.5';
+const VOX_VERSION='2026.12.14.6';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -15933,6 +15933,14 @@ let I18N_EN={
 "Tornar este aparelho a Base":"Make this device the Base",
 "a Base juntou {d}":"the Base met {d}",
 "A Base juntou por último: {d}":"The Base last met: {d}",
+"1 pasta com o mesmo nome vira uma só":"1 folder with the same name becomes one",
+"{n} pastas com o mesmo nome viram uma só":"{n} folders with the same name become one",
+"1 nome repetido ganha “(2)”":"1 repeated name gets “(2)”",
+"{n} nomes repetidos ganham “(2)”":"{n} repeated names get “(2)”",
+"1 card igual, feito à parte, fica um só":"1 identical card made separately stays as one",
+"{n} cards iguais, feitos à parte, ficam um só":"{n} identical cards made separately stay as one",
+"Como no Windows: nada é escrito por cima.":"Like Windows: nothing gets overwritten.",
+"Este aparelho é a Base: o que vier dos outros entra aqui, e nome repetido de lá ganha “(2)”.":"This device is the Base: what comes from the others lands here, and a repeated name from there gets “(2)”.",
 // [EQUIPE A] traduções novas entram ACIMA desta linha
 // ── separador entre as equipes: não apagar, não escrever aqui ──
 "Revisão da semana":"Weekly review",
@@ -66387,9 +66395,12 @@ html:not(.esp-on) .esp-so{display:none!important}
   R.tornarBase=function(id){
     var l=_espFamiliaLer();if(!l.some(function(x){return x.id===id}))return false;
     var ag=Date.now();
-    l.forEach(function(x){var p=x.id===id?'base':'membro';if(x.papel!==p){x.papel=p;x.mudouEm=ag}if(x.id===id&&x.jeito!=='tudo'){x.jeito='tudo';x.mudouEm=ag}});
+    l.forEach(function(x){var p=x.id===id?'base':'membro';if(x.papel!==p){x.papel=p;x.mudouEm=ag}if(x.id===id&&x.jeito!=='tudo'){x.jeito='tudo';x.mudouEm=ag}
+      /* v2 · 6/11: escolhida de propósito (mesmo já sendo a Base sozinha): vale mais no desempate do "(2)" */
+      if(x.id===id&&!x.baseFixa){x.baseFixa=ag;x.mudouEm=ag}});
     _espFamiliaGravar(l);return true;
   };
+  R.baseFixa=function(){var eu=_espEu(),me=_espFamiliaLer().filter(function(x){return x.id===eu.id})[0];return !!(me&&me.papel==='base'&&(me.baseFixa||me.mudouEm))};
   R.limite=function(){var p=_espPlano();return {usados:_espFamiliaLer().length,maximo:ESP_LIMITES[p]||2,plano:p}};
   /* O que o outro aparelho sabe da família. Só atualiza quem já é da família
      aqui (entrar na família é no clone, que respeita o limite); de cada um,
@@ -67557,7 +67568,48 @@ html:not(.esp-on) .esp-so{display:none!important}
       if(h!=null&&!Array.isArray(h)){tranc.push(m.nome);continue}
       mundos.push({id:m.id,meta:m,itens:h||[],pastas:_espPastasMundo(m.id),lapides:lsJ('vox_esp_lapides__'+m.id,[])});
     }
-    return {mundos:mundos,trancados:tranc,fotos:await _espFotosListar(),minis:Array.from(_espMinisLer()),aparelho:_espEu(),recorte:_espMeuRecorte(),jeito:_espMeuJeito()};
+    return {mundos:mundos,trancados:tranc,fotos:await _espFotosListar(),minis:Array.from(_espMinisLer()),aparelho:_espEu(),recorte:_espMeuRecorte(),jeito:_espMeuJeito(),base:_espBaseInfo()};
+  }
+  /* ── v2 · 6/11: juntar do jeito do Windows ──────────────────────────────
+     Atualizar já junta os dois sentidos numa volta só, mesmo entre aparelhos
+     que nunca se copiaram. Faltava o que o Windows faz:
+     - pasta com o mesmo nome no mesmo lugar: soma numa só (casa pelo nome);
+     - card com o mesmo conteúdo, criado à parte: fica um só;
+     - mesmo título com conteúdo diferente, ou mundo com o mesmo nome: ficam
+       os dois, e o que chegou ganha "(2)". Quem guarda o nome: o que já
+       existia nos dois; entre dois novos, o da Base (ou, entre estranhos, um
+       desempate fixo). Os números vêm da lista dos dois lados juntos, então
+       os dois aparelhos chegam ao MESMO nome sem combinar nada.
+     O que foi somado ou renomeado vai para 'vox_esp_rever' (Para rever, 8/11). */
+  function _espBaseInfo(){
+    var fam=_espFamiliaLer(),eu=_espEu(),b=fam.filter(function(x){return x.papel==='base'})[0];
+    if(!b)return null;
+    return {id:b.id,forca:b.id===eu.id?1+((b.baseFixa||b.mudouEm)?2:0)+(fam.length>1?1:0):0};
+  }
+  function _espGuardoNome(eu,la){
+    var euId=eu.aparelho.id,laId=la.aparelho.id,fe=0,fl=0;
+    if(eu.base&&eu.base.id===euId)fe=+eu.base.forca||0;
+    if(la.base&&la.base.id===laId)fl=+la.base.forca||0;
+    if(eu.base&&eu.base.id===laId)fl=Math.max(fl,3);
+    if(la.base&&la.base.id===euId)fe=Math.max(fe,3);
+    return fe!==fl?fe>fl:String(euId)<String(laId);
+  }
+  function _espNorm(s){return String(s||'').trim().toLowerCase().replace(/\s+/g,' ')}
+  function _espCaminho(f,por){var p=[],x=f,g=0;while(x&&g++<40){p.unshift(_espNorm(x.name));x=x.parentId?por[x.parentId]:null}return p.join('/')}
+  function _espConteudo(it){return String(it.text||'').trim()+'|'+(it.images||[]).map(function(i){return i&&i.k}).join(',')+'|'+(it.vozK||'')}
+  function _espLivre(nome,usados){var n=2;while(usados.has(_espNorm(nome+' ('+n+')')))n++;var r=nome+' ('+n+')';usados.add(_espNorm(r));return r}
+  function _espComTitulo(it,tit){var c=JSON.parse(JSON.stringify(it)),l=String(c.text||'').split('\n');l[0]=tit;c.text=l.join('\n');return c}
+  /* mundos com o mesmo nome criados à parte: {id: nome novo} (vale para os dois lados) */
+  function _espMundosRepetidos(eu,la,guardo){
+    var meus={},deLa={},usados=new Set(),r={};
+    eu.mundos.forEach(function(m){meus[m.id]=m;usados.add(_espNorm(m.meta.nome))});
+    la.mundos.forEach(function(m){deLa[m.id]=m;usados.add(_espNorm(m.meta.nome))});
+    var soEu=eu.mundos.filter(function(m){return !deLa[m.id]}),soLa=la.mundos.filter(function(m){return !meus[m.id]});
+    var fica={};eu.mundos.forEach(function(m){if(deLa[m.id])fica[_espNorm(m.meta.nome)]=1});
+    (guardo?soEu:soLa).forEach(function(m){fica[_espNorm(m.meta.nome)]=1});
+    var mudam=(guardo?soLa:soEu).filter(function(m){return fica[_espNorm(m.meta.nome)]}).sort(function(a,b){return a.id<b.id?-1:1});
+    mudam.forEach(function(m){r[m.id]=_espLivre(m.meta.nome,usados)});
+    return r;
   }
   async function _espTrocarEstado(cx){
     if(cx.sincEu&&cx.sincOutro&&Date.now()-cx.sincEm<120000)return;
@@ -67579,10 +67631,22 @@ html:not(.esp-on) .esp-so{display:none!important}
     var rel={mundos:[],total:_espVazioRel(),fotos:{vemPraCa:0,vaoPraLa:0},trancados:eu.trancados.concat(la.trancados.filter(function(n){return eu.trancados.indexOf(n)<0}))};
     var plano=[],querFotos=new Map(),tenho=new Set(eu.fotos);
     var ids=Object.keys(meus).concat(Object.keys(porId).filter(function(id){return !meus[id]}));
+    var guardo=_espGuardoNome(eu,la),mundoNovoNome=_espMundosRepetidos(eu,la,guardo);
+    rel.total.somadas=0;rel.total.renomeados=0;rel.total.iguaisConteudo=0;
     for(var x=0;x<ids.length;x++){
       var id=ids[x],M=meus[id],O=porId[id];
       var r=Object.assign({id:id,nome:(M||O).meta.nome},_espVazioRel());
-      var p={mundo:id,meta:(M||O).meta,novoMundo:!M,itens:[],pastasNovas:[],conflitos:[],ancestrais:[]};
+      var p={mundo:id,meta:(M||O).meta,novoMundo:!M,itens:[],pastasNovas:[],conflitos:[],ancestrais:[],rever:[]};
+      if(mundoNovoNome[id]){
+        if(M)p.renomearMeu=mundoNovoNome[id];else p.meta=Object.assign({},O.meta,{nome:mundoNovoNome[id]});
+        rel.total.renomeados++;p.rever.push({tipo:'mundo',nome:mundoNovoNome[id],antes:(M||O).meta.nome,mundo:id});
+      }
+      /* v2 · 6/11: pasta de lá com o mesmo nome e lugar de uma daqui soma nela */
+      var mapa={},porL={},porR={},cam={};
+      (M?M.pastas:[]).forEach(function(f){porL[f.id]=f});(O?O.pastas:[]).forEach(function(f){porR[f.id]=f});
+      (M?M.pastas:[]).forEach(function(f){if(!f.del){var k=_espCaminho(f,porL);if(!cam[k])cam[k]=f.id}});
+      if(M&&O)O.pastas.forEach(function(f){if(porL[f.id]||f.del)return;var k=_espCaminho(f,porR);if(cam[k]){mapa[f.id]=cam[k];r.somadas=(r.somadas||0)+1;p.rever.push({tipo:'pasta',nome:f.name,mundo:id,pasta:cam[k]})}});
+      var chaveDe=function(fid,lado){var por=lado==='la'?porR:porL,f=por[fid];return f?_espCaminho(f,por):''};
       if(M&&!O&&la.trancados.indexOf(M.meta.nome)>=0){rel.mundos.push(r);continue}
       if(!M&&eu.trancados.indexOf(O.meta.nome)>=0){rel.mundos.push(r);continue}
       var anc=await _espAncLer(laId,id);
@@ -67591,8 +67655,14 @@ html:not(.esp-on) .esp-so{display:none!important}
       var sel=_espSelecao(meuRec,id),dentro=sel&&sel!=='tudo'?_espDentro(sel,(O||M).pastas):null;
       var noRecorte=function(it){return sel==='tudo'||(dentro&&dentro.has(it.folder||''))};
       var eids=Object.keys(L).concat(Object.keys(R).filter(function(e){return !L[e]}));
+      /* v2 · 6/11: o mesmo conteúdo, criado à parte (eid diferente), fica um só */
+      var contL={},contR={};
+      Object.keys(L).forEach(function(e){var x=L[e];if(!x.del&&!x.fantasma&&!R[e]){var c=_espConteudo(x);if(c!=='||')contL[c]=e}});
+      Object.keys(R).forEach(function(e){var x=R[e];if(!x.del&&!x.fantasma&&!L[e]&&!lapL.has(e)){var c=_espConteudo(x);if(c!=='||')contR[c]=e}});
+      var gemeo={};Object.keys(contR).forEach(function(c){if(contL[c]){gemeo[contR[c]]=1;gemeo[contL[c]]=1}});
       eids.forEach(function(e){
         var l=L[e],o=R[e];
+        if(gemeo[e]){if(o&&!l){r.iguais++;rel.total.iguaisConteudo++}return}
         if(l&&!o){
           if(lapR.has(e)&&!l.del){r.apagados.aqui++;p.itens.push(Object.assign({},l,{del:1,delAt:new Date().toISOString()}))}
           else if(!l.fantasma&&!(O&&O.lapides&&lapR.has(e)))r.novos.aqui++;
@@ -67622,8 +67692,37 @@ html:not(.esp-on) .esp-so{display:none!important}
         if(j.conflito){r.precisamDeVoce++;p.conflitos.push({eid:e,mundo:id,outro:{id:laId,nome:la.aparelho.nome,tipo:la.aparelho.tipo},quando:Date.now(),local:j.item,remoto:o,anc:anc[e]?anc[e].text:null});if(_espFp(j.item)!==_espFp(l))p.itens.push(j.item)}
         else{p.itens.push(j.item);p.ancestrais.push(j.item)}
       });
-      /* pastas que só existem lá */
-      if(O){var tem={};(M?M.pastas:[]).forEach(function(f){tem[f.id]=1});O.pastas.forEach(function(f){if(!tem[f.id])p.pastasNovas.push(f)})}
+      /* v2 · 6/11: mesmo título, conteúdo diferente, na mesma pasta → "(2)".
+         Fica com o nome o card que já existia nos dois; entre dois novos, o do
+         lado que guarda o nome. Mesma conta nos dois aparelhos. */
+      var grupos={},usadosT={};
+      var poe=function(x,e,orig,lado){
+        if(!x||x.del||x.fantasma||gemeo[e])return;var tt=_espNorm(_espTitulo(x.text));if(!tt)return;
+        var pk=chaveDe(x.folder||'',lado),g=pk+'\u0001'+tt;(grupos[g]=grupos[g]||[]).push({e:e,orig:orig,x:x});
+        (usadosT[pk]=usadosT[pk]||new Set()).add(tt);
+      };
+      Object.keys(L).forEach(function(e){poe(L[e],e,R[e]?'S':'E','eu')});
+      Object.keys(R).forEach(function(e){if(!L[e]&&!lapL.has(e))poe(R[e],e,'L','la');else if(L[e]){var tt=_espNorm(_espTitulo(R[e].text));if(tt){var pk=chaveDe(R[e].folder||'','la');(usadosT[pk]=usadosT[pk]||new Set()).add(tt)}}});
+      var novoTit={};
+      Object.keys(grupos).sort().forEach(function(g){
+        var ms=grupos[g],os={};ms.forEach(function(m){os[m.orig]=1});
+        if(Object.keys(os).length<2)return;
+        var fica=os.S?'S':(guardo?'E':'L');
+        var pk=g.split('\u0001')[0];
+        ms.filter(function(m){return m.orig!==fica&&m.orig!=='S'}).sort(function(a,b){return a.e<b.e?-1:1}).forEach(function(m){
+          var cont=ms.filter(function(o){return o.orig===fica}).some(function(o){return _espConteudo(o.x)===_espConteudo(m.x)});if(cont)return;
+          novoTit[m.e]=_espLivre(_espTitulo(m.x.text).trim(),usadosT[pk]);
+        });
+      });
+      Object.keys(novoTit).forEach(function(e){
+        r.renomeados=(r.renomeados||0)+1;p.rever.push({tipo:'card',eid:e,nome:novoTit[e],mundo:id});
+        if(L[e]){p.itens.push(_espComTitulo(L[e],novoTit[e]))}   /* o meu: renomeia aqui */
+      });
+      if(Object.keys(novoTit).length)p.itens=p.itens.map(function(it){return novoTit[it.eid]&&!L[it.eid]?_espComTitulo(it,novoTit[it.eid]):it});
+      /* pastas que só existem lá (as somadas não entram de novo) */
+      if(O){var tem={};(M?M.pastas:[]).forEach(function(f){tem[f.id]=1});O.pastas.forEach(function(f){if(!tem[f.id]&&!mapa[f.id])p.pastasNovas.push(f.parentId&&mapa[f.parentId]?Object.assign({},f,{parentId:mapa[f.parentId]}):f)})}
+      /* o que chegou numa pasta somada entra na pasta daqui */
+      if(Object.keys(mapa).length)p.itens=p.itens.map(function(it){return it.folder&&mapa[it.folder]?Object.assign({},it,{folder:mapa[it.folder]}):it});
       /* fotos que este aparelho precisa, no jeito dele */
       if(meuJeito!=='texto')p.itens.forEach(function(it){
         (it.fantasma?(it.images||[]).slice(0,1):(it.images||[])).forEach(function(i){if(i&&i.k){var modo=(it.fantasma||meuJeito==='mini')?'mini':'cheia';if(!querFotos.has(i.k)||modo==='cheia')querFotos.set(i.k,modo)}});
@@ -67631,6 +67730,7 @@ html:not(.esp-on) .esp-so{display:none!important}
       });
       rel.mundos.push(r);plano.push(p);
       ['iguais','mudaramNosDois','precisamDeVoce'].forEach(function(k){rel.total[k]+=r[k]});
+      rel.total.somadas+=r.somadas||0;rel.total.renomeados+=r.renomeados||0;
       ['novos','maisNovos','apagados'].forEach(function(k){rel.total[k].aqui+=r[k].aqui;rel.total[k].la+=r[k].la});
     }
     var laTem=new Set(la.fotos),oferta=new Map();
@@ -67692,6 +67792,8 @@ html:not(.esp-on) .esp-so{display:none!important}
     for(var i=0;i<calc.plano.length;i++){
       var p=calc.plano[i];
       if(p.novoMundo){lista.push(p.meta);mudouLista=true}
+      if(p.renomearMeu){lista.forEach(function(m){if(m.id===p.mundo)m.nome=p.renomearMeu});mudouLista=true}
+      if(p.rever&&p.rever.length){try{var rv=lsJ('vox_esp_rever',[]);if(!Array.isArray(rv))rv=[];var ag=Date.now();lsS('vox_esp_rever',p.rever.map(function(x){return Object.assign({id:'rv'+ag.toString(36)+Math.random().toString(36).slice(2,6),quando:ag,com:cx.outro.nome||''},x)}).concat(rv).slice(0,200))}catch(e){}}
       /* pastas novas */
       if(p.pastasNovas.length){
         if(p.mundo===_mundoAtivo&&typeof folders!=='undefined'){p.pastasNovas.forEach(function(f){if(!folders.some(function(x){return x.id===f.id}))folders.push(Object.assign({},f))});try{saveFolders();renderFolders()}catch(e){}}
@@ -68676,7 +68778,9 @@ html:not(.esp-on) .esp-so{display:none!important}
     try{jb=V.juntouBase?V.juntouBase():0}catch(e){}
     try{var fm=V.familia()||[],me=((window._espFluxo&&_espFluxo.chama&&_espFluxo.chama('eu'))||(V.eu&&V.eu())||{}).id;var b=fm.filter(function(x){return x.papel==='base'})[0];souBase=!b||b.id===me}catch(e){}
     dt.hidden=!!n||!jb;dt.textContent=jb?V.juntouData(jb):'';
-    var tb=el.querySelector('[data-esp-item="tornarbase"]');if(tb)tb.parentNode.hidden=souBase;
+    /* aparece também na Base "por padrão" (sozinha, nunca escolhida): o Rafa quer dizer "o Windows é o cofre" */
+    var fixa=true;try{fixa=typeof V.baseFixa==='function'?!!V.baseFixa():true}catch(e){}
+    var tb=el.querySelector('[data-esp-item="tornarbase"]');if(tb)tb.parentNode.hidden=souBase&&fixa;
     el.querySelector('.esp-astro-bt').setAttribute('aria-label',t('Espelho: seus aparelhos')+(n?' · '+sm.textContent:' · '+t('tudo em dia'))+(jb?' · '+t('a Base juntou {d}').replace('{d}',dt.textContent):''));
     el.querySelector('.esp-astro-bt').title=jb?t('A Base juntou por último: {d}').replace('{d}',dt.textContent):'';
   }
@@ -69175,6 +69279,13 @@ html:not(.esp-on) .esp-so{display:none!important}
   /* v2 · 5/11: "Tornar este aparelho a Base" (menu do planetoide) abre Seus aparelhos
      com o botão deste aparelho já armado; o segundo toque confirma, como sempre */
   window._espTornarEsteBase=function(){
+    var me0=eu().id,base0=(lista().filter(function(x){return x.papel==='base'})[0]||{}).id;
+    if(me0&&base0===me0){ /* já é a Base por padrão: só fixa a escolha */
+      try{V.tornarBase(me0)}catch(e){}
+      toast(t('Este aparelho é a Base: o que vier dos outros entra aqui, e nome repetido de lá ganha “(2)”.'));
+      try{window._espAstro&&window._espAstro.sinc()}catch(e){}
+      return true;
+    }
     if(!window._espAbrirFamilia())return false;
     setTimeout(function(){
       var me=eu().id,b=document.querySelector('#espFluxo [data-esp-fx="fambase"][data-id="'+(window.CSS&&CSS.escape?CSS.escape(me):me)+'"]');
@@ -70792,6 +70903,9 @@ span.esp-mem-pt{cursor:default;pointer-events:none}
 .esp-rl-mu li b{color:var(--text);font-weight:700;flex:0 0 auto;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .esp-rl-mu li span{color:var(--text3);text-align:right}
 .esp-rl-alt{display:block;margin:10px auto 0;background:none;border:0;color:var(--text3);font:600 12px var(--font);text-decoration:underline;cursor:pointer}
+.esp-rl-win{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:var(--accent-glow);font-size:12.5px;color:var(--text2)}
+.esp-rl-win b{display:block;color:var(--text);font-size:13px;margin-bottom:3px}
+.esp-rl-win ul{margin:0;padding-left:18px}
 .esp-rl-nada{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:12.5px;color:var(--text2)}
 .esp-rl-nada .ck{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--accent-glow);color:var(--accent);flex:none}
 .esp-rl-nada .ck svg{width:12px;height:12px}
@@ -70835,7 +70949,7 @@ span.esp-mem-pt{cursor:default;pointer-events:none}
     V.relatorio=function(){return new Promise(function(r){setTimeout(function(){r({
       mundos:[{id:'m1',nome:t('Meu espaço'),iguais:118,novos:{aqui:3,la:5},maisNovos:{aqui:1,la:4},mudaramNosDois:3,precisamDeVoce:1,apagados:{aqui:0,la:2}},
               {id:'m2',nome:t('Trabalho'),iguais:42,novos:{aqui:0,la:2},maisNovos:{aqui:0,la:1},mudaramNosDois:1,precisamDeVoce:0,apagados:{aqui:1,la:0}}],
-      total:{iguais:160,novos:{aqui:3,la:7},maisNovos:{aqui:1,la:5},mudaramNosDois:4,precisamDeVoce:1,apagados:{aqui:1,la:2}},
+      total:{iguais:160,novos:{aqui:3,la:7},maisNovos:{aqui:1,la:5},mudaramNosDois:4,precisamDeVoce:1,apagados:{aqui:1,la:2},somadas:2,renomeados:3,iguaisConteudo:1},
       fotos:{vemPraCa:6,vaoPraLa:2},trancados:[t('Diário')]})},700)})};
     V.atualizar=function(){return new Promise(function(res){
       var i=0,tot=6,tm=setInterval(function(){i++;window.dispatchEvent(new CustomEvent('vox-esp',{detail:{tipo:'progresso',etapa:'fotos',fotosProntas:i,fotosTotal:tot}}));
@@ -70888,6 +71002,12 @@ span.esp-mem-pt{cursor:default;pointer-events:none}
       cartao(4,voce,voce===1?t('espera sua escolha'):t('esperam sua escolha'),'<small>'+E(t('mudou a mesma parte nos dois'))+'</small>',voce?'voce':'')+
       cartao(5,n(ap.aqui)+n(ap.la),t('apagados'),'<small>'+E(t('vão para a lixeira do outro'))+'</small>')+
       '</div>';
+    /* v2 · 6/11: o que o Vox resolve sozinho, do jeito do Windows */
+    var jw=[],qn=function(q,um,v){if(n(q))jw.push(n(q)===1?t(um):t(v).replace('{n}',n(q)))};
+    qn(T.somadas,'1 pasta com o mesmo nome vira uma só','{n} pastas com o mesmo nome viram uma só');
+    qn(T.renomeados,'1 nome repetido ganha “(2)”','{n} nomes repetidos ganham “(2)”');
+    qn(T.iguaisConteudo,'1 card igual, feito à parte, fica um só','{n} cards iguais, feitos à parte, ficam um só');
+    if(jw.length)h+='<div class="esp-rl-win"><b>'+E(t('Como no Windows: nada é escrito por cima.'))+'</b><ul>'+jw.map(function(x){return '<li>'+E(x)+'</li>'}).join('')+'</ul></div>';
     if(n(fo.vemPraCa)||n(fo.vaoPraLa))h+='<p class="esp-pl-nota">'+E(t('Fotos: {a} vêm para cá e {b} vão para lá.').replace('{a}',n(fo.vemPraCa)).replace('{b}',n(fo.vaoPraLa)))+'</p>';
     if((r.trancados||[]).length)h+='<p class="esp-pl-nota">'+E(t('Mundos com senha ({m}) vão inteiros, sem abrir.').replace('{m}',r.trancados.join(', ')))+'</p>';
     var mus=(r.mundos||[]).filter(function(m){return n(m.novos&&m.novos.aqui)+n(m.novos&&m.novos.la)+n(m.maisNovos&&m.maisNovos.aqui)+n(m.maisNovos&&m.maisNovos.la)+n(m.mudaramNosDois)+n(m.apagados&&m.apagados.aqui)+n(m.apagados&&m.apagados.la)});

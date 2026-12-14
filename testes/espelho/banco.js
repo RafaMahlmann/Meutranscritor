@@ -538,8 +538,8 @@ async function destinoComCards({ A, B, ok }) {
   const r = await clonar(A, B);
   ok(r.rA.ok, 'clone ok');
   const b = (await retrato(B)).m1, a = await retrato(A);
-  const ab = b.pastas.find(p => p[1] === 'Antes da Base');
-  ok(!!ab && ab[2] === null, 'nasceu a pasta "Antes da Base" na raiz');
+  const ab = b.pastas.find(p => p[1] === 'Guardado de antes');
+  ok(!!ab && ab[2] === null, 'nasceu a pasta "Guardado de antes" na raiz');
   const coisas = b.pastas.find(p => p[1] === 'Coisas do B'), igual = b.pastas.find(p => p[1] === 'Pasta do B com id igual');
   ok(coisas && coisas[2] === ab[0] && igual && igual[2] === ab[0] && igual[0] !== 'fEsp1', 'as pastas do B foram para dentro dela (a de id igual ganhou outro id)');
   const doB = antesB.m1.cards.map(c => c[0]);
@@ -553,7 +553,7 @@ async function destinoComCards({ A, B, ok }) {
   const r2 = await clonar(A, B);
   const b2 = (await retrato(B)).m1;
   ok(r2.rA.ok && a.m1.cards.every(c => b2.cards.filter(x => x[1] === c[1]).length === 1) && b2.cards.length === b.cards.length, `clonar de novo não repete nenhuma nota (${b2.cards.length} = ${b.cards.length})`);
-  ok(b2.pastas.filter(p => p[1] === 'Antes da Base').length === 1 && b2.pastas.length === b.pastas.length, `nem pasta: "Antes da Base" continua uma só (${b2.pastas.length} = ${b.pastas.length})`);
+  ok(b2.pastas.filter(p => p[1] === 'Guardado de antes').length === 1 && b2.pastas.length === b.pastas.length, `nem pasta: "Antes da Base" continua uma só (${b2.pastas.length} = ${b.pastas.length})`);
 }
 
 async function desfazer({ A, B, ok }) {
@@ -727,6 +727,41 @@ async function atualizarJuntar({ A, B, ok }) {
   const [ra2, rb2] = await Promise.all([A.ver(() => VoxEsp.atualizar()), B.ver(() => VoxEsp.atualizar())]);
   ok(ra2.ok && rb2.ok && (await cardDe(A, e.v)).text === (await cardDe(B, e.v)).text && (await cardDe(A, e.v)).text.includes('às 7') && !ra2.conflitos.includes(e.v), 'o segundo Atualizar leva a escolha de B para A');
   ok((await cardDe(B, e.w)).text.includes('linha dois de A') && !(await B.ver(() => VoxEsp.conflitos())).some(x => x.eid === e.w), 'M18 depois que B parou de escrever, o card de A chegou (e o rascunho saiu da lista)');
+}
+
+// v2 · 6/11: dois aparelhos que nunca se viram juntam pelo Atualizar, do jeito
+// do Windows: pasta de mesmo nome soma, card igual fica um, título repetido e
+// mundo de mesmo nome ganham "(2)" — e os dois aparelhos chegam ao MESMO nome.
+async function juntarWindows({ A, B, ok }) {
+  await A.ver(() => { const e = VoxEsp.eu(); VoxEsp.tornarBase(e.id); return true; });
+  await A.semear({ pastas: [{ id: 'fA1', nome: 'Trabalho' }], cards: [
+    { texto: 'Casa\ntem quintal' }, { texto: 'Igual nos dois\nmesmo texto' }, { texto: 'Relatório\nversão do A', pasta: 'fA1' } ] });
+  await B.semear({ pastas: [{ id: 'fB1', nome: 'Trabalho' }], cards: [
+    { texto: 'Casa\napartamento' }, { texto: 'Igual nos dois\nmesmo texto' }, { texto: 'Planilha\nsó no B', pasta: 'fB1' } ] });
+  for (const [X, id] of [[A, 'mPA'], [B, 'mPB']]) await X.ver(i => { const l = _mundosLista(); l.push({ id: i, nome: 'Projetos', desc: '', criado: Date.now() }); _mundosSalvar(l); return true; }, id);
+  ok(await conectar(A, B), 'encontro (sem clone antes)');
+  const rel = await A.ver(() => VoxEsp.relatorio());
+  ok(rel && rel.total.somadas === 1 && rel.total.iguaisConteudo === 1 && rel.total.renomeados >= 2, `relatório conta: ${JSON.stringify(rel && { s: rel.total.somadas, r: rel.total.renomeados, i: rel.total.iguaisConteudo })}`);
+  const [ra, rb] = await Promise.all([A.ver(() => VoxEsp.atualizar()), B.ver(() => VoxEsp.atualizar())]);
+  ok(ra.ok && rb.ok, 'Atualizar terminou dos dois lados');
+  const ver = X => X.ver(() => { saveHistory(); const v = _historyCache.filter(x => !x.del); return {
+    pastas: folders.filter(f => !f.del).map(f => f.name).sort(),
+    textos: v.map(x => x.text).sort(),
+    planilha: (v.find(x => x.text.startsWith('Planilha')) || {}).folder, relatorio: (v.find(x => x.text.startsWith('Relatório')) || {}).folder,
+    trabalho: (folders.find(f => f.name === 'Trabalho') || {}).id,
+    mundos: _mundosLista().map(m => m.nome).filter(n => /Projetos/.test(n)).sort(),
+    rever: JSON.parse(VOX_LS.get('vox_esp_rever') || '[]').map(x => x.tipo).sort() }; });
+  const a = await ver(A), b = await ver(B);
+  ok(a.pastas.filter(n => n === 'Trabalho').length === 1 && b.pastas.filter(n => n === 'Trabalho').length === 1, `uma pasta "Trabalho" só, nos dois (A: ${a.pastas}; B: ${b.pastas})`);
+  ok(a.planilha === a.trabalho && a.relatorio === a.trabalho && b.planilha === b.trabalho && b.relatorio === b.trabalho, 'o que estava em "Trabalho" nos dois ficou na mesma pasta "Trabalho"');
+  ok(a.textos.filter(t => t.startsWith('Igual nos dois')).length === 1 && b.textos.filter(t => t.startsWith('Igual nos dois')).length === 1, 'o card igual, feito à parte, ficou um só nos dois');
+  ok(a.textos.includes('Casa\ntem quintal') && a.textos.includes('Casa (2)\napartamento'), `na Base (A), o "Casa" de A fica e o de B vira "Casa (2)": ${a.textos.filter(t => t.startsWith('Casa')).join(' | ')}`);
+  ok(JSON.stringify(a.textos) === JSON.stringify(b.textos), 'os dois aparelhos ficaram com os mesmos cards, com os mesmos nomes');
+  ok(JSON.stringify(a.mundos) === '["Projetos","Projetos (2)"]' && JSON.stringify(b.mundos) === JSON.stringify(a.mundos), `mundo de mesmo nome: os dois ficam, um vira "(2)" (A: ${a.mundos}; B: ${b.mundos})`);
+  ok(['card', 'mundo', 'pasta'].every(t => a.rever.includes(t)), `Para rever guardou o que foi somado e renomeado: ${a.rever}`);
+  const [ra2, rb2] = await Promise.all([A.ver(() => VoxEsp.atualizar()), B.ver(() => VoxEsp.atualizar())]);
+  const a2 = await ver(A), b2 = await ver(B);
+  ok(ra2.ok && rb2.ok && JSON.stringify(a2.textos) === JSON.stringify(a.textos) && JSON.stringify(b2.textos) === JSON.stringify(b.textos) && JSON.stringify(a2.mundos) === JSON.stringify(a.mundos), 'atualizar de novo não muda nada (nem "(3)", nem pasta repetida)');
 }
 
 async function arquivoVox({ A, B, ok }) {
@@ -913,6 +948,7 @@ const TESTES_ESP = [
   ['M11/M14: miniatura e medição por pasta', miniEPastas],
   ['M12/M13: recorte, jeito e trazer ao tocar', recorteETrazer],
   ['M15-M18: Atualizar, juntar, lixeira, rascunho', atualizarJuntar],
+  ['v2 6/11: juntar do jeito do Windows', juntarWindows],
   ['M19/M20: arquivo .vox', arquivoVox],
 ];
 
@@ -947,7 +983,7 @@ async function motorSemCanal({ A, B, ok }) {
   await B.page.reload(); await B.page.waitForFunction(() => typeof addCard === 'function' && Array.isArray(_historyCache), null, { timeout: 30000 }); await B.page.waitForTimeout(1500);
   const dep = await retrato(B), a = await retrato(A);
   ok(Object.keys(dep).length === 3 && JSON.stringify(dep.mEsp2.cards) === JSON.stringify(a.mEsp2.cards), 'os 3 mundos chegaram, com os mesmos cards');
-  ok(dep.m1.pastas.some(p => p[1] === 'Antes da Base') && dep.m1.cards.some(c => c[0] === 'Nota do B.'), 'a nota do B foi para "Antes da Base"');
+  ok(dep.m1.pastas.some(p => p[1] === 'Guardado de antes') && dep.m1.cards.some(c => c[0] === 'Nota do B.'), 'a nota do B foi para "Antes da Base"');
   const tx = await abrirTrancado(B);
   ok(tx && tx[0] === 'Segredo guardado.', 'a mesma senha abre o mundo trancado');
   const ks = pac.fotos.map(f => f.k);
