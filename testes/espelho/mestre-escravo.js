@@ -46,9 +46,13 @@ const cabe = pg => pg.evaluate(() => { const m = document.querySelector('#espFlu
   const srv = await servidor();
   const base = 'http://127.0.0.1:' + srv.address().port;
   for (const motor of QUAIS) {
-    const b = await PW[motor].launch();
     for (const larg of [1280, 375]) {
-      const ok = (c, m) => { console.log((c ? 'OK      ' : 'FALHOU  ') + `[${motor} ${larg}] ` + m); if (!c) falhas++; return c; };
+    // O WebKit da CI às vezes fecha a página sozinho, cada vez num passo diferente:
+    // nesse caso, abre um navegador novo e refaz a largura (até 3 vezes).
+    for (let tentativa = 1; tentativa <= 3; tentativa++) {
+      const b = await PW[motor].launch();
+      const linhas = []; let falhasAqui = 0, caiu = false;
+      const ok = (c, m) => { linhas.push((c ? 'OK      ' : 'FALHOU  ') + `[${motor} ${larg}] ` + m); if (!c) falhasAqui++; return c; };
       const ctx = await b.newContext({ locale: 'pt-BR', viewport: { width: larg, height: larg > 600 ? 860 : 812 } });
       await ctx.addInitScript(() => { try { localStorage.setItem('vox_cortesia_recusou', '1'); } catch (e) {} });
       await ctx.route(u => !u.href.startsWith(base), r => r.abort());
@@ -180,14 +184,20 @@ const cabe = pg => pg.evaluate(() => { const m = document.querySelector('#espFlu
       const en = await pg.evaluate(() => { const ks = ['Mestre ou escravo?', 'Este aparelho é o mestre de todos', 'Este aparelho segue o mestre (escravo)', 'Aparelhos da família', 'Trocar aparelho', 'Procurar aparelho', 'mestre', 'escravo', 'Este aparelho mostra o QR', 'Este aparelho lê o QR']; return ks.filter(k => !I18N_EN[k]); });
       ok(!en.length, 'frases novas com tradução em inglês' + (en.length ? ': faltam ' + en.join(', ') : ''));
       } catch (e) {
-        ok(false, 'o teste parou: ' + String(e && e.message || e).split('\n')[0]);
-        ok(false, 'diagnóstico: ' + JSON.stringify(await pg.evaluate(() => { const g = document.getElementById('galaxia'), b = document.querySelector('#espAstro .esp-astro-bt'); return { galaxia: g && g.className, astro: b && JSON.stringify(b.getBoundingClientRect()), tela: (document.querySelector('#espFluxo.on .tx-modal') || {}).getAttribute ? document.querySelector('#espFluxo.on .tx-modal').getAttribute('data-esp-tela') : null }; }).catch(() => null)));
-        await foto('erro');
+        if (/has been closed|Target crashed|crash/i.test(String(e && e.message || e))) caiu = true;
+        else ok(false, 'o teste parou: ' + String(e && e.message || e).split('\n')[0]);
+        if (!caiu) ok(false, 'diagnóstico: ' + JSON.stringify(await pg.evaluate(() => { const g = document.getElementById('galaxia'), b = document.querySelector('#espAstro .esp-astro-bt'); return { galaxia: g && g.className, astro: b && JSON.stringify(b.getBoundingClientRect()), tela: (document.querySelector('#espFluxo.on .tx-modal') || {}).getAttribute ? document.querySelector('#espFluxo.on .tx-modal').getAttribute('data-esp-tela') : null }; }).catch(() => null)));
+        if (!caiu) await foto('erro');
       }
       ok(!erros.length, 'sem erro de página' + (erros.length ? ': ' + erros.slice(0, 3).join(' | ') : ''));
-      await ctx.close();
+      await ctx.close().catch(() => {});
+      await b.close().catch(() => {});
+      if (caiu && tentativa < 3) { console.log(`AVISO   [${motor} ${larg}] o navegador fechou a página sozinho na tentativa ${tentativa} (${linhas.length} checagens feitas); refazendo`); continue; }
+      if (caiu) { linhas.push(`FALHOU  [${motor} ${larg}] o navegador fechou a página sozinho nas 3 tentativas`); falhasAqui++; }
+      linhas.forEach(l => console.log(l)); falhas += falhasAqui;
+      break;
     }
-    await b.close();
+    }
   }
   srv.close();
   console.log(`\n${falhas ? 'FALHOU' : 'PASSOU'} · ${falhas} falha(s)`);
