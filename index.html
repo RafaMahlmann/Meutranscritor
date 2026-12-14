@@ -13277,7 +13277,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.13.15';
+const VOX_VERSION='2026.12.14.4';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -15901,6 +15901,35 @@ let I18N_EN={
 "falado às {h} · {d} · {n} palavras":"spoken at {h} · {d} · {n} words",
 "Guardar a voz neste aparelho":"Save the voice on this device",
 "Para ouvir de novo e ver a frase acender. Fica cifrada, só aqui, e se apaga sozinha em 30 dias. Desligar apaga as que já estão guardadas.":"To listen again and watch the sentence light up. It stays encrypted, only here, and deletes itself after 30 days. Turning it off deletes the ones already saved.",
+"Este mundo ainda está vazio.":"This world is still empty.",
+"Nenhuma pasta marcada ainda":"No folder picked yet",
+"O que você criar aqui depois segue esta escolha.":"Whatever you create here later follows this choice.",
+"Nada mudou: a escolha de antes continua.":"Nothing changed: the earlier choice stays.",
+"Escolheu o que vai para o {n}":"Chose what goes to {n}",
+"Escolheu o que vai para outro aparelho":"Chose what goes to another device",
+"vai tudo":"everything goes",
+"só uma parte · vale no próximo encontro":"only a part · applies next time they meet",
+"Vai 1 card · {f} fotos · {m}":"1 card goes · {f} photos · {m}",
+"Tornar Base":"Make Base",
+"Toque de novo":"Tap again",
+"hoje {h}":"today {h}",
+"ontem {h}":"yesterday {h}",
+"Juntou com a Base: {d}":"Met the Base: {d}",
+"Ainda não juntou com a Base":"Hasn’t met the Base yet",
+"Juntou com este aparelho: {d}":"Met this device: {d}",
+"Ainda não juntou com este aparelho":"Hasn’t met this device yet",
+"1 para decidir":"1 to decide",
+"{n} para decidir":"{n} to decide",
+"Copiar tudo para outro aparelho":"Copy everything to another device",
+"guardado de antes":"kept from before",
+"Guardado de antes":"Kept from before",
+"O que já existe no {n} ({c} cards) fica numa pasta chamada “Guardado de antes”. Nada é apagado, e dá para desfazer depois.":"What already exists on {n} ({c} cards) goes into a folder called “Kept from before”. Nothing is deleted, and you can undo it later.",
+"O que havia aqui antes está na pasta “Guardado de antes”. Se quiser voltar atrás, segure Desfazer.":"What was here before is in the “Kept from before” folder. To go back, hold Undo.",
+"esperam sua escolha":"wait for your choice",
+"Nada é apagado de vez: o que sai vai para a lixeira, e o Registro desfaz tudo.":"Nothing is deleted for good: what leaves goes to the trash, and the Log undoes it all.",
+"Copiar tudo de novo, do zero":"Copy everything again, from scratch",
+"O que já existe aqui fica numa pasta chamada “Guardado de antes”. Nada é apagado, e dá para desfazer pelo Registro. O Vox recarrega no fim.":"What’s already here goes into a folder called “Kept from before”. Nothing is deleted, and you can undo it from the Log. Vox reloads at the end.",
+"espera sua escolha":"waits for your choice",
 // [EQUIPE A] traduções novas entram ACIMA desta linha
 // ── separador entre as equipes: não apagar, não escrever aqui ──
 "Revisão da semana":"Weekly review",
@@ -56335,6 +56364,7 @@ function _dica(d){
 }
 function _dicaLivre(){
   if(!_dicaLivreBase())return false;
+  if(document.body.classList.contains('esp-rc-body'))return false;// Espelho v2 2/11: nada de dica por cima do "Escolher o que vai"
   if(document.querySelector('.tx-overlay.on,#galaxia.on'))return false;
   return true;
 }
@@ -66746,7 +66776,7 @@ html:not(.esp-on) .esp-so{display:none!important}
       if(meuPac.cofre||pac.cofre||!Array.isArray(meuHist)||!Array.isArray(pac.idb.vox_history||[])){
         var novo='m'+Date.now().toString(36)+sorte();
         await _espMundoEscrever(novo,meuPac);
-        var nm=Object.assign({},meu,{id:novo,nome:(meu.nome||t('Mundo'))+' ('+t('antes da Base')+')'});
+        var nm=Object.assign({},meu,{id:novo,nome:(meu.nome||t('Mundo'))+' ('+t('guardado de antes')+')'});
         await _espMundoEscrever(pac.id,pac);
         lista.push(pac.meta);lista.push(nm);usados.add(novo);
         if(ativo===pac.id)ativo=novo;
@@ -66770,7 +66800,7 @@ html:not(.esp-on) .esp-so{display:none!important}
     var iguais=new Set(meuF.filter(function(f){return pastaBase[f.id]&&pastaBase[f.id].name===f.name}).map(function(f){return f.id}));
     /* um "Antes da Base" que já existe na raiz é reaproveitado (não aninha) */
     var abVelha=null;meuF.forEach(function(f){if(!abVelha&&/^fab/.test(f.id)&&!f.parentId&&!pastaBase[f.id])abVelha=f});
-    var ab=abVelha?Object.assign({},abVelha):{id:'fab'+Date.now().toString(36)+sorte(),name:t('Antes da Base'),parentId:null};
+    var ab=abVelha?Object.assign({},abVelha):{id:'fab'+Date.now().toString(36)+sorte(),name:t('Guardado de antes'),parentId:null};
     var remap={};
     meuF.forEach(function(f){if(pastaBase[f.id]&&!iguais.has(f.id))remap[f.id]='f'+Date.now().toString(36)+sorte()});
     var mf=meuF.filter(function(f){return !iguais.has(f.id)&&f.id!==ab.id}).map(function(f){
@@ -68556,6 +68586,12 @@ html:not(.esp-on) .esp-so{display:none!important}
 .esp-astro.aberto .esp-astro-bt{transform:scale(1.08)}
 .esp-astro.aberto .esp-esfera{animation:none;box-shadow:inset -6px -8px 14px rgba(10,20,35,.55),inset 4px 5px 10px rgba(255,255,255,.55),0 0 0 3px rgba(159,231,211,.5),0 0 30px rgba(159,231,211,.55)}
 @media (max-width:640px){.esp-astro{right:max(4px,env(safe-area-inset-right));top:calc(56px + env(safe-area-inset-top,0px));transform:scale(.86);transform-origin:right top}}
+/* v2 · 1/11: o planetoide morava embaixo da barra do céu e da dica "Mude o jeito dos seus mundos"
+   (teste de 14/12: a pessoa levou 5 toques para achar). Agora desce para um lugar livre. */
+.esp-astro{top:calc(160px + env(safe-area-inset-top,0px))}
+@media (max-width:640px){.esp-astro{top:calc(250px + env(safe-area-inset-top,0px))}
+  .galaxia.rec-topo .esp-astro{top:calc(120px + env(safe-area-inset-top,0px))}}
+.galaxia:has(.esp-astro.aberto) .gx-pers-mao{display:none!important}
 @media (prefers-reduced-motion:reduce){
   .esp-astro .esp-esfera,.esp-lua{animation:none!important}
   .esp-lua{transform:rotate(-35deg)}
@@ -68586,7 +68622,7 @@ html:not(.esp-on) .esp-so{display:none!important}
 
   function ic(p){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>'}
   var ITENS=[
-    {k:'clonar',t:'Clonar',ic:ic('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),abre:'_espAbrirClonar'},
+    {k:'clonar',t:'Copiar tudo',ic:ic('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),abre:'_espAbrirClonar'},
     {k:'atualizar',t:'Atualizar',ic:ic('<path d="M20 11a8 8 0 0 0-14.9-3.5M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3.5M20 20v-4h-4"/>'),abre:'_espAbrirAtualizar'},
     {k:'comparar',t:'Comparar',ic:ic('<rect x="3" y="5" width="8" height="14" rx="1.6"/><rect x="13" y="5" width="8" height="14" rx="1.6"/>'),abre:'_espAbrirComparar'},
     {k:'familia',t:'Seus aparelhos',ic:ic('<rect x="2" y="5" width="13" height="9" rx="1.5"/><path d="M1 17h15"/><rect x="17" y="8" width="6" height="11" rx="1.5"/>'),abre:'_espAbrirFamilia'},
@@ -68624,13 +68660,14 @@ html:not(.esp-on) .esp-so{display:none!important}
     el.classList.toggle('emdia',!!s.emDia&&!aberto);
     el.classList.toggle('espera',n>0);
     var sm=el.querySelector('.esp-astro-nome small');
-    sm.hidden=!n;sm.textContent=n===1?t('1 esperando'):t('{n} esperando').replace('{n}',n);
+    sm.hidden=!n;sm.textContent=n===1?t('1 para decidir'):t('{n} para decidir').replace('{n}',n);
     var c=el.querySelector('.esp-n');if(c){c.hidden=!n;c.textContent=n}
     el.querySelector('.esp-astro-bt').setAttribute('aria-label',t('Espelho: seus aparelhos')+(n?' · '+sm.textContent:' · '+t('tudo em dia')));
   }
   function alterna(){aberto?fecha():abre()}
+  var abertoEm=0;
   function abre(){
-    if(!el)return;aberto=true;el.classList.add('aberto');el.classList.remove('emdia');
+    if(!el)return;aberto=true;abertoEm=Date.now();el.classList.add('aberto');el.classList.remove('emdia');
     var bt=el.querySelector('.esp-astro-bt');bt.setAttribute('aria-expanded','true');
     el.querySelectorAll('[data-esp-item]').forEach(function(b){b.tabIndex=0});
     setTimeout(function(){var p=el&&el.querySelector('[data-esp-item]');p&&p.focus({preventScroll:true})},reduz()?0:120);
@@ -68652,6 +68689,8 @@ html:not(.esp-on) .esp-so{display:none!important}
       var w=b.parentNode;w.classList.remove('nega');void w.offsetWidth;w.classList.add('nega');
       toast(t('Isso chega numa próxima versão do Espelho.'));return;
     }
+    /* v2 · 1/11: enquanto o menu ainda abre, os itens andam; um toque nessa hora caía no item errado */
+    if(Date.now()-abertoEm<320&&!reduz())return;
     fecha();
     window[it.abre]();
   }
@@ -68794,7 +68833,7 @@ html:not(.esp-on) .esp-so{display:none!important}
 
   /* ── telas da T2 ── */
   X.telas.inicio=function(){
-    return {html:'<div class="tx-title">'+E(t('Clonar para outro aparelho'))+'</div><p class="esp-fx-sub">'+E(t('Os dois precisam estar com o Vox aberto e no mesmo Wi-Fi.'))+'</p>'+
+    return {html:'<div class="tx-title">'+E(t('Copiar tudo para outro aparelho'))+'</div><p class="esp-fx-sub">'+E(t('Os dois precisam estar com o Vox aberto e no mesmo Wi-Fi.'))+'</p>'+
       carteiro(E(t('No outro aparelho, abra o Vox, toque no Espelho no céu dos Mundos e em Clonar. Um mostra o código, o outro lê.')))+
       '<div class="esp-fx-dois"><button type="button" class="esp-fx-op" data-esp-fx="mostrar"><span class="svgi">'+I.qr+'</span><span><b>'+E(t('Mostrar o código daqui'))+'</b><small>'+E(t('O outro aparelho lê o QR ou digita o código.'))+'</small></span></button>'+
       '<button type="button" class="esp-fx-op" data-esp-fx="ler"><span class="svgi">'+I.camera+'</span><span><b>'+E(t('Ler o código do outro'))+'</b><small>'+E(t('Aponte a câmera ou digite as 6 letras.'))+'</small></span></button></div>'};
@@ -68990,6 +69029,19 @@ html:not(.esp-on) .esp-so{display:none!important}
 .esp-voa-coroa{position:fixed;z-index:10003;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#ffc46b;color:#4a3000;pointer-events:none;box-shadow:0 4px 14px rgba(201,138,0,.6)}
 .esp-voa-coroa svg{width:13px;height:13px}
 @media (max-width:420px){.esp-fam-b span{display:none}.esp-fam-it{gap:10px;padding:10px}}
+/* v2 · 3/11: "Tornar Base" é um botão de verdade (antes parecia um rótulo) e pede um segundo toque */
+.esp-fam-b.esp-fam-tb{background:transparent;border:1.5px solid var(--border2);color:var(--text);padding:0 11px}
+.esp-fam-b.esp-fam-tb:hover{border-color:var(--accent);color:var(--accent)}
+.esp-fam-b.esp-fam-tb.armado{background:#ffc46b;border-color:#e0a03a;color:#3a2600;animation:espTbArma 300ms cubic-bezier(.34,1.56,.64,1)}
+@keyframes espTbArma{40%{transform:scale(1.08)}}
+@media (max-width:420px){.esp-fam-b.esp-fam-tb span{display:inline}
+  .esp-fam-it{flex-wrap:wrap}.esp-fam-ac{flex-basis:100%;justify-content:flex-end;margin-top:-2px}}
+/* a barra só nomeia o jeito escolhido; os três nomes já estão nos botões, na mesma ordem */
+.esp-mem-rot:not(.on){display:none}.esp-mem-rot.b{top:15px}
+.esp-fam-d2{font-size:11.5px;color:var(--text3);margin-top:1px;display:flex;align-items:center;gap:5px}
+.esp-fam-d2 i{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none}
+.esp-fam-d2.nunca i{background:var(--text3);opacity:.5}
+@media (prefers-reduced-motion:reduce){.esp-fam-b.esp-fam-tb.armado{animation:none}}
 @media (prefers-reduced-motion:reduce){.esp-fam-it,.esp-lim-bar i.on{animation:none!important}}
 </style>
 <script>
@@ -69026,11 +69078,15 @@ html:not(.esp-on) .esp-so{display:none!important}
       h+='<li class="esp-fam-it'+(base?' base':'')+'" style="--i:'+i+'" data-esp-ap="'+E(a.id)+'"><span class="esp-fam-ic">'+(X.I[a.tipo]||X.I.computador)+(base?'<span class="esp-fam-cr" title="'+E(t('Base'))+'">'+I.coroa+'</span>':'')+'</span><div class="esp-fam-tx">';
       if(editando===a.id)h+='<input class="esp-fam-in" id="espFamNome" maxlength="60" value="'+E(a.nome)+'" aria-label="'+E(t('Nome do aparelho'))+'" data-esp-foco>';
       else h+='<div class="esp-fam-nome"><span>'+E(a.nome)+'</span>'+(a.id===me?'<em class="esp-fam-eu">'+E(t('este'))+'</em>':'')+'</div>';
-      h+='<div class="esp-fam-d">'+E(base?t('Base · guarda tudo'):t(JEITO[a.jeito]||JEITO.mini))+' · '+E(a.id===me?t('aberto agora'):quando(a.vistoEm))+'</div></div><div class="esp-fam-ac">';
+      h+='<div class="esp-fam-d">'+E(base?t('Base · guarda tudo'):t(JEITO[a.jeito]||JEITO.mini))+' · '+E(a.id===me?t('aberto agora'):quando(a.vistoEm))+'</div>';
+      /* v2 · 3/11: "visto" é quando apareceu na rede; "juntou" é quando as notas se encontraram de verdade */
+      var jt=(typeof V.juntouLinha==='function')?V.juntouLinha(a,me):null;
+      if(jt)h+='<div class="esp-fam-d2'+(jt.nunca?' nunca':'')+'"><i></i>'+E(jt.txt)+'</div>';
+      h+='</div><div class="esp-fam-ac">';
       if(editando===a.id)h+='<button type="button" class="esp-fam-b" data-esp-fx="famsalva" aria-label="'+E(t('Salvar o nome'))+'">'+I.ok+'</button>';
       else{
         h+='<button type="button" class="esp-fam-b" data-esp-fx="famrenomeia" data-id="'+E(a.id)+'" aria-label="'+E(t('Renomear {n}').replace('{n}',a.nome))+'">'+I.lapis+'</button>';
-        if(!base)h+='<button type="button" class="esp-fam-b" data-esp-fx="fambase" data-id="'+E(a.id)+'" aria-label="'+E(t('Tornar {n} a Base').replace('{n}',a.nome))+'">'+I.coroa+'<span>'+E(t('Base'))+'</span></button>';
+        if(!base)h+='<button type="button" class="esp-fam-b esp-fam-tb" data-esp-fx="fambase" data-id="'+E(a.id)+'" aria-label="'+E(t('Tornar {n} a Base').replace('{n}',a.nome))+'">'+I.coroa+'<span>'+E(t('Tornar Base'))+'</span></button>';
       }
       h+='</div></li>';
     });
@@ -69042,7 +69098,7 @@ html:not(.esp-on) .esp-so{display:none!important}
       if(cheio)h+=X.carteiro(E(t('A família está cheia. Para pôr outro aparelho, mude de plano ou use um que já está aqui.')),'erro');
     }
     if(d.aviso)h+=X.carteiro(E(d.aviso),'erro');
-    h+='<div class="tx-row"><button type="button" class="tx-btn primary" data-esp-fx="clonar">'+E(t('Clonar para outro aparelho'))+'</button></div>';
+    h+='<div class="tx-row"><button type="button" class="tx-btn primary" data-esp-fx="clonar">'+E(t('Copiar tudo para outro aparelho'))+'</button></div>';
     return {html:h,depois:function(el){
       var i=el.querySelector('#espFamNome');
       if(i){i.select();i.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();X.acoes.famsalva()}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();editando=null;X.tela_('familia')}})}
@@ -69060,6 +69116,14 @@ html:not(.esp-on) .esp-so{display:none!important}
   };
   X.acoes.fambase=function(b){
     var id=b.getAttribute('data-id'),a=lista().filter(function(x){return x.id===id})[0];if(!a)return;
+    /* v2 · 3/11: trocar a Base é grande; o primeiro toque só arma ("Toque de novo"), o segundo troca */
+    if(b.dataset.armado!=='1'){
+      document.querySelectorAll('#espFluxo .esp-fam-tb.armado').forEach(function(o){if(o!==b){o.classList.remove('armado');o.dataset.armado='';var s=o.querySelector('span');if(s)s.textContent=t('Tornar Base')}});
+      b.dataset.armado='1';b.classList.add('armado');var sp=b.querySelector('span');if(sp)sp.textContent=t('Toque de novo');
+      try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}
+      clearTimeout(b._tbT);b._tbT=setTimeout(function(){if(!b.isConnected)return;b.dataset.armado='';b.classList.remove('armado');if(sp)sp.textContent=t('Tornar Base')},3500);
+      return;
+    }
     var de=document.querySelector('#espFluxo .esp-fam-cr');var r=de&&de.getBoundingClientRect();
     try{V.tornarBase(id)}catch(e){}
     var aviso=(a.tipo==='celular'||a.tipo==='tablet')?t('Num celular ou tablet, o navegador pode apagar os dados de um site pouco usado. Uma Base num computador é mais segura.'):'';
@@ -69194,7 +69258,7 @@ html:not(.esp-on) .esp-so{display:none!important}
       '<div class="esp-pl-leg"><span><i style="background:var(--text4)"></i>'+E(t('já usado'))+'</span><span><i style="background:var(--accent)"></i>'+E(t('o que vai chegar'))+'</span><span>'+E(t('o espaço é uma estimativa do navegador'))+'</span></div></div>'+
       '<ul class="esp-pl-ls">'+(p.linhas||[]).map(function(l){return '<li><span>'+E(l.texto)+'</span><b>'+E(gb(l.gb))+'</b></li>'}).join('')+'</ul>';
     var ab=p.antesDaBase||{};
-    if(ab.cards>0)h+=X.carteiro(E(t('O que já existe no {n} ({c} cards) vai para a pasta “Antes da Base”. Nada é apagado, e dá para desfazer depois.').replace('{n}',de.nome).replace('{c}',ab.cards)));
+    if(ab.cards>0)h+=X.carteiro(E(t('O que já existe no {n} ({c} cards) fica numa pasta chamada “Guardado de antes”. Nada é apagado, e dá para desfazer depois.').replace('{n}',de.nome).replace('{c}',ab.cards)));
     if(cabe==='nao')h+=X.carteiro(E(t('Falta espaço no {n}. Libere memória nele, ou troque: talvez o outro aparelho seja a Base.').replace('{n}',de.nome)),'erro');
     if(!P.pedido&&p.sugeridaId&&p.sugeridaId!==p.baseId)h+='<p class="esp-pl-nota">'+E(t('O Vox sugeriu o {n} como Base, porque tem mais memória.').replace('{n}',lado(p.sugeridaId).nome))+'</p>';
     if(P.pedido)h+='<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="plrecusa">'+E(t('Agora não'))+'</button><button type="button" class="tx-btn primary" data-esp-fx="plconfirma"'+(cabe==='nao'?' disabled':'')+'>'+E(t('Confirmar'))+'</button></div>';
@@ -69891,7 +69955,7 @@ async function _vxCadTrancarMundo(){
       '<div class="esp-rc-n"><div><b>'+(r.mundos||0)+'</b><span>'+E(t('mundos'))+'</span></div><div><b>'+(r.cards||0)+'</b><span>'+E(t('cards'))+'</span></div><div><b>'+(r.fotos||0)+'</b><span>'+E(t('fotos'))+'</span></div></div></div>';
     if(!r.conferido&&!r.desfeito)h+=X.carteiro(E(t('Algumas fotos não chegaram. Encontre os aparelhos de novo e clone: vem só o que faltou.')),'erro');
     if(r.desfeito)h+=X.carteiro(E(t('Este aparelho voltou a ser exatamente como era antes do clone.')));
-    else if(dest)h+=X.carteiro(E(t('O que havia aqui antes está na pasta “Antes da Base”. Se quiser voltar atrás, segure Desfazer.')),'ok');
+    else if(dest)h+=X.carteiro(E(t('O que havia aqui antes está na pasta “Guardado de antes”. Se quiser voltar atrás, segure Desfazer.')),'ok');
     else h+='<p class="esp-pl-nota">'+E(t('Se precisar voltar atrás, o Desfazer fica no {n}.').replace('{n}',para))+'</p>';
     h+='<div class="tx-row">'+(podeDesfazer(r)?'<button type="button" class="tx-btn ghost esp-hold" data-esp-hold="'+E(r.id)+'"><span>'+E(t('Segure para desfazer'))+'</span></button>':'')+
       '<button type="button" class="tx-btn primary" data-esp-fx="fechar">'+E(t('Pronto'))+'</button></div>'+
@@ -70012,6 +70076,8 @@ async function _vxCadTrancarMundo(){
 /* ── ESPELHO · T8: escolher no Mapa das pastas o que vai para cada aparelho ── */
 .fc-overlay.esp-rc-on .fc-modal{position:relative}
 body.esp-rc-body .ibar{display:none!important}
+/* v2 · 2/11: a dica do Mapa, o "Seu Mapa ainda está vazio" e o selo de truque cobriam o Guardar */
+body.esp-rc-body #dicaBalao,body.esp-rc-body #dicaMao,body.esp-rc-body #truqueSelo,body.esp-rc-body #fcOverlay .tela-vazia{display:none!important}
 .fc-overlay.esp-rc-on .fc-broto,.fc-overlay.esp-rc-on .fc-new-card-btn,.fc-overlay.esp-rc-on .fc-float-toggle-btn{display:none!important}
 .fc-overlay.esp-rc-on .fc-node{transition:translate 430ms var(--fc-curva),opacity 260ms,border-color 260ms,box-shadow 260ms}
 .fc-overlay.esp-rc-on .fc-node.esp-rc-fora{opacity:.5;border-style:dashed;box-shadow:none;background:transparent}
@@ -70151,11 +70217,15 @@ body.esp-rc-body .ibar{display:none!important}
   function barra(){
     var b=document.getElementById('espRcBarra');if(!b)return;
     var n=b.querySelector('.esp-rc-tot-n'),sm=b.querySelector('.esp-rc-tot small'),x=conta(),txt;
+    /* v2 · 2/11: mundo vazio dizia "Vão 0 cards" e "Tudo deste mundo vai inteiro" ao mesmo tempo */
+    var vazio=!!(S.medida&&!S.medida.trancado&&!S.medida.total);
     if(S.medida&&S.medida.trancado)txt=t('Mundo trancado: vai sempre inteiro.');
+    else if(vazio)txt=t('Este mundo ainda está vazio.');
     else if(!x)txt=t('Medindo…');
-    else txt=t('Vão {c} cards · {f} fotos · {m}').replace('{c}',x.cards).replace('{f}',x.fotos).replace('{m}',mb(x.bytes));
+    else if(!x.cards&&x.fantasmas)txt=t('Nenhuma pasta marcada ainda');
+    else txt=(x.cards===1?t('Vai 1 card · {f} fotos · {m}'):t('Vão {c} cards · {f} fotos · {m}')).replace('{c}',x.cards).replace('{f}',x.fotos).replace('{m}',mb(x.bytes));
     if(n.textContent!==txt){n.textContent=txt;n.classList.remove('pulou');void n.offsetWidth;n.classList.add('pulou')}
-    sm.textContent=x&&x.fantasmas?t('{n} cards ficam na Base e chegam como fantasma (tocar traz).').replace('{n}',x.fantasmas):t('Tudo deste mundo vai inteiro.');
+    sm.textContent=vazio?t('O que você criar aqui depois segue esta escolha.'):x&&x.fantasmas?t('{n} cards ficam na Base e chegam como fantasma (tocar traz).').replace('{n}',x.fantasmas):t('Tudo deste mundo vai inteiro.');
     var so=b.querySelector('.esp-rc-soltas');if(so)so.setAttribute('aria-pressed',S.soltas?'true':'false');
     b.querySelectorAll('.esp-rc-jeito button').forEach(function(x){x.setAttribute('aria-pressed',x.dataset.j===S.jeito?'true':'false')});
   }
@@ -70165,6 +70235,7 @@ body.esp-rc-body .ibar{display:none!important}
     var o=ov(),modal=o&&o.querySelector('.fc-modal'),wrap=document.getElementById('fcCanvasWrap');if(!modal||!wrap)return;
     desmontarUI();
     o.classList.add('esp-rc-on');document.body.classList.add('esp-rc-body');
+    try{if(document.getElementById('dicaBalao')&&typeof _dicaFechar==='function')_dicaFechar(true)}catch(e){}
     var l=aparelhos().filter(function(a){return a.papel!=='base'});
     var topo=document.createElement('div');topo.className='esp-rc-topo';topo.id='espRcTopo';
     topo.innerHTML='<span>'+E(t('Escolha o que vai para'))+'</span><span class="esp-rc-chips">'+
@@ -70184,8 +70255,21 @@ body.esp-rc-body .ibar{display:none!important}
     document.querySelectorAll('#fcNodes .esp-rc-dentro,#fcNodes .esp-rc-fora').forEach(function(el){el.classList.remove('esp-rc-dentro','esp-rc-fora','esp-rc-pula');el.removeAttribute('aria-pressed')})}
   function sair(){var o=ov();if(o)o.classList.remove('esp-rc-on');desmontarUI();S=null}
 
+  /* v2 · 2/11: ao guardar ou cancelar, volta para onde a pessoa estava (antes caía no Diário) */
+  var _rcVolta='ceu';
+  function voltar(){
+    var v=_rcVolta;_rcVolta='ceu';
+    setTimeout(function(){
+      try{
+        if(v==='familia'&&typeof window._espAbrirFamilia==='function'){window._espAbrirFamilia();return}
+        if(typeof abrirGalaxia==='function')abrirGalaxia();
+        var a=document.getElementById('espAstro');if(a){a.classList.remove('chega');void a.offsetWidth;a.classList.add('chega');setTimeout(function(){a.classList.remove('chega')},700)}
+      }catch(e){}
+    },180);
+  }
   window._espAbrirRecorte=function(dev){
     if(!V.ligado())return false;
+    _rcVolta=document.querySelector('#espFluxo.on')?'familia':'ceu';
     S={medida:null,laco:false};
     carregar(dev||devPadrao());
     try{if(window._espFluxo&&document.querySelector('#espFluxo.on'))_espFluxo.fechar()}catch(e){}
@@ -70211,12 +70295,12 @@ body.esp-rc-body .ibar{display:none!important}
     try{ok2=V.definirJeito?V.definirJeito(S.dev,S.jeito):false}catch(e){}
     if(V.falso){var F=_espFalso._dados;F.recortes=F.recortes||{};F.recortes[S.dev]=rec;var a=F.familia.filter(function(x){return x.id===S.dev})[0];if(a)a.jeito=S.jeito;ok1=ok2=true}
     var nome=(aparelhos().filter(function(a){return a.id===S.dev})[0]||{}).nome||'';
-    if(ok1){var dv=S.dev;toast(t('Guardado. No próximo encontro, o {n} recebe assim.').replace('{n}',nome));window._espFecharRecorte();try{window.dispatchEvent(new CustomEvent('vox-esp',{detail:{tipo:'recorte',aparelhoId:dv}}))}catch(e){}}
+    if(ok1){var dv=S.dev;toast(t('Guardado. No próximo encontro, o {n} recebe assim.').replace('{n}',nome));window._espFecharRecorte();try{window.dispatchEvent(new CustomEvent('vox-esp',{detail:{tipo:'recorte',aparelhoId:dv,nome:nome,tudo:!rec}}))}catch(e){}voltar()}
     else toast(t('Não deu para guardar agora.'));
   }
   function sair_pergunta(){
-    if(S&&JSON.stringify(estadoAtual())!==S.inicial){toast(t('Recorte não guardado.'))}
-    window._espFecharRecorte();
+    if(S&&JSON.stringify(estadoAtual())!==S.inicial){toast(t('Nada mudou: a escolha de antes continua.'))}
+    window._espFecharRecorte();voltar();
   }
 
   /* ── cliques, segurar e laço ── */
@@ -70328,7 +70412,8 @@ body.esp-rc-body .ibar{display:none!important}
 .esp-mem-pt::after{content:'';position:absolute;inset:-12px}
 .esp-mem-pt:hover{transform:scale(1.2)}
 .esp-mem-pt:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.esp-mem-pt[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);transform:scale(1.25);box-shadow:0 0 0 4px var(--accent-glow)}
+.esp-mem-pt[aria-pressed="true"],.esp-mem-pt[data-on="1"]{background:var(--accent);border-color:var(--accent);transform:scale(1.25);box-shadow:0 0 0 4px var(--accent-glow)}
+span.esp-mem-pt{cursor:default;pointer-events:none}
 .esp-mem-pt.nao{border-color:#d64545}
 .esp-mem-pt.pop{animation:espMemPop 460ms cubic-bezier(.34,1.56,.64,1)}
 @keyframes espMemPop{40%{transform:scale(1.7)}}
@@ -70359,7 +70444,8 @@ body.esp-rc-body .ibar{display:none!important}
   var X=window._espFluxo,V=window.VoxEsp;if(!X||!V||!X.telas.familia)return;
   var E=function(s){return escHtml(s==null?'':String(s))};
   var KEY='vox_esp_medidas',GB=1073741824,MINI=25600;
-  var J=[['tudo',t('Tudo')],['mini',t('Miniaturas')],['texto',t('Só texto')]];
+  /* v2 · 3/11: na mesma ordem da barra (do menor para o maior); antes os botões vinham ao contrário */
+  var J=[['texto',t('Só texto')],['mini',t('Miniaturas')],['tudo',t('Tudo')]];
   var POP=null;
   function lerMed(){try{var o=JSON.parse(VOX_LS.get(KEY)||'{}');return o&&typeof o==='object'?o:{}}catch(e){return {}}}
   function gravaMed(id,m){
@@ -70400,7 +70486,8 @@ body.esp-rc-body .ibar{display:none!important}
       ord.forEach(function(o,i){if(i&&disp[o.k]<disp[ord[i-1].k]+6)disp[o.k]=disp[ord[i-1].k]+6});
       J.forEach(function(x,i){
         var pos=disp[x[0]],nao=(U+c[x[0]])>Q;
-        h+='<button type="button" class="esp-mem-pt'+(nao?' nao':'')+(POP===a.id+x[0]?' pop':'')+'" style="left:'+pos.toFixed(1)+'%" data-esp-fx="famjeito" data-id="'+E(a.id)+'" data-j="'+x[0]+'" aria-pressed="'+(x[0]===j)+'" aria-label="'+E(x[1]+': '+gbTxt(c[x[0]])+(nao?' · '+t('não cabe'):''))+'" title="'+E(x[1]+' · '+gbTxt(c[x[0]]))+'"></button>';
+        /* v2 · 3/11: o pontinho só mostra; quem escolhe são os botões logo abaixo (antes eram duas escolhas iguais) */
+        h+='<span class="esp-mem-pt'+(nao?' nao':'')+(POP===a.id+x[0]?' pop':'')+'" style="left:'+pos.toFixed(1)+'%" aria-hidden="true" data-on="'+(x[0]===j?1:0)+'" title="'+E(x[1]+' · '+gbTxt(c[x[0]]))+'"></span>';
       });
       /* rótulos: se dois pontinhos ficam colados, um desce */
       var ps=J.map(function(x){return disp[x[0]]}).map(function(v,i){return {v:v,i:i}}).sort(function(a,b){return a.v-b.v});
@@ -70454,6 +70541,52 @@ body.esp-rc-body .ibar{display:none!important}
     'O {n} recebe tudo: fotos e áudio inteiros.':'{n} gets everything: full photos and audio.','O {n} recebe as fotos leves; o áudio fica na Base.':'{n} gets light photos; audio stays on the Base.',
     'O {n} recebe só o texto.':'{n} gets text only.'
   });
+})();
+</script>
+<script>
+/* ── ESPELHO v2 · 3/11: quando cada aparelho juntou ───────────────────────
+   "Visto" é quando o aparelho apareceu na rede; "juntou" é quando as notas
+   dos dois se encontraram de verdade (clone ou atualização que terminou).
+   Guardado em VOX_LS 'vox_esp_juntou' = {idDoOutro: quando}. A data da Base
+   (V.juntouBase) é a que o planetoide mostra (5/11). */
+(function(){
+  var V=window.VoxEsp,X=window._espFluxo;if(!V||!X)return;
+  var CH='vox_esp_juntou';
+  function ler(){try{var o=JSON.parse(VOX_LS.get(CH)||'{}');return o&&typeof o==='object'?o:{}}catch(e){return {}}}
+  function grava(o){try{VOX_LS.set(CH,JSON.stringify(o))}catch(e){}}
+  function outroId(d){var o=(d&&d.outro)||{};if(!o.id){try{o=X.estado().outro||{}}catch(e){}}return o.id||''}
+  window.addEventListener('vox-esp',function(e){
+    var d=e.detail||{};if(d.tipo!=='pronto'&&d.tipo!=='atualizado')return;
+    var id=outroId(d);if(!id)return;var o=ler();o[id]=Date.now();grava(o);
+    try{window._espAstro&&window._espAstro.sinc()}catch(e){}
+  });
+  function fam(){try{return V.familia()||[]}catch(e){return []}}
+  function base(){return fam().filter(function(x){return x.papel==='base'})[0]||null}
+  function euId(){try{return ((V.eu&&V.eu())||X.chama('eu')||{}).id||''}catch(e){return ''}}
+  V.juntouEm=function(id){var q=+ler()[id]||0;if(!q&&V.falso&&id&&id!==euId())q=Date.now()-2*36e5;return q};
+  V.juntouBase=function(){
+    var b=base(),me=euId();if(!b)return 0;
+    if(b.id===me){var m=0;fam().forEach(function(a){if(a.id!==me)m=Math.max(m,V.juntouEm(a.id))});return m}
+    return V.juntouEm(b.id);
+  };
+  V.juntouData=function(ms){
+    if(!ms)return '';
+    var loc=typeof getLocale==='function'?getLocale():'pt-BR',d=new Date(ms),h=new Date();h.setHours(0,0,0,0);
+    var dd=new Date(d);dd.setHours(0,0,0,0);var df=Math.round((h-dd)/864e5);
+    var hr='';try{hr=d.toLocaleTimeString(loc,{hour:'2-digit',minute:'2-digit'})}catch(e){}
+    if(df===0)return t('hoje {h}').replace('{h}',hr);
+    if(df===1)return t('ontem {h}').replace('{h}',hr);
+    try{return d.toLocaleDateString(loc,{day:'numeric',month:'short'})}catch(e){return ''}
+  };
+  V.juntouLinha=function(a,me){
+    if(a.id===me){
+      if(a.papel==='base')return null;
+      var b=base(),q=b?V.juntouEm(b.id):0;
+      return q?{txt:t('Juntou com a Base: {d}').replace('{d}',V.juntouData(q))}:{txt:t('Ainda não juntou com a Base'),nunca:1};
+    }
+    var q2=V.juntouEm(a.id);
+    return q2?{txt:t('Juntou com este aparelho: {d}').replace('{d}',V.juntouData(q2))}:{txt:t('Ainda não juntou com este aparelho'),nunca:1};
+  };
 })();
 </script>
 <style>
@@ -70633,6 +70766,15 @@ body.esp-rc-body .ibar{display:none!important}
 .esp-rl-mu li b{color:var(--text);font-weight:700;flex:0 0 auto;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .esp-rl-mu li span{color:var(--text3);text-align:right}
 .esp-rl-alt{display:block;margin:10px auto 0;background:none;border:0;color:var(--text3);font:600 12px var(--font);text-decoration:underline;cursor:pointer}
+.esp-rl-nada{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:12.5px;color:var(--text2)}
+.esp-rl-nada .ck{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--accent-glow);color:var(--accent);flex:none}
+.esp-rl-nada .ck svg{width:12px;height:12px}
+.esp-rl-mais{margin:8px 0 0;text-align:center}
+.esp-rl-mais summary{display:inline-block;cursor:pointer;font:600 12px var(--font);color:var(--text3);list-style:none;padding:4px 10px;border-radius:999px}
+.esp-rl-mais summary::-webkit-details-marker{display:none}
+.esp-rl-mais summary::after{content:' ▾'}
+.esp-rl-mais[open] summary::after{content:' ▴'}
+.esp-rl-mais .esp-rl-alt{margin-top:4px}
 .esp-rl-bar{height:10px;border-radius:5px;background:var(--bg-input);overflow:hidden;margin:14px 0 6px}
 .esp-rl-bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:5px;transition:width .35s cubic-bezier(.22,1,.36,1)}
 .esp-rl-bar.vai i{width:35%;animation:espRlVai 1.3s ease-in-out infinite}
@@ -70717,7 +70859,7 @@ body.esp-rc-body .ibar{display:none!important}
       cartao(1,n(nv.aqui)+n(nv.la),t('novos'),dir(n(nv.aqui),n(nv.la)))+
       cartao(2,n(mn.aqui)+n(mn.la),t('mais novos'),dir(n(mn.aqui),n(mn.la)))+
       cartao(3,sozinho,t('o Vox junta sozinho'),'<small>'+E(t('mudaram nos dois, em partes diferentes'))+'</small>')+
-      cartao(4,voce,t('precisam de você'),'<small>'+E(t('mudou a mesma parte nos dois'))+'</small>',voce?'voce':'')+
+      cartao(4,voce,voce===1?t('espera sua escolha'):t('esperam sua escolha'),'<small>'+E(t('mudou a mesma parte nos dois'))+'</small>',voce?'voce':'')+
       cartao(5,n(ap.aqui)+n(ap.la),t('apagados'),'<small>'+E(t('vão para a lixeira do outro'))+'</small>')+
       '</div>';
     if(n(fo.vemPraCa)||n(fo.vaoPraLa))h+='<p class="esp-pl-nota">'+E(t('Fotos: {a} vêm para cá e {b} vão para lá.').replace('{a}',n(fo.vemPraCa)).replace('{b}',n(fo.vaoPraLa)))+'</p>';
@@ -70727,8 +70869,11 @@ body.esp-rc-body .ibar{display:none!important}
       var c=n(m.novos.aqui)+n(m.novos.la),x=n(m.maisNovos.aqui)+n(m.maisNovos.la),a=n(m.apagados.aqui)+n(m.apagados.la),p=[];
       if(c)p.push(t('{n} novos').replace('{n}',c));if(x)p.push(t('{n} mais novos').replace('{n}',x));if(n(m.mudaramNosDois))p.push(t('{n} nos dois').replace('{n}',n(m.mudaramNosDois)));if(a)p.push(t('{n} apagados').replace('{n}',a));
       return '<li><b>'+E(m.nome||'')+'</b><span>'+E(p.join(' · '))+'</span></li>'}).join('')+'</ul></details>';
+    /* v2 · 4/11: a frase que tira o medo, antes do botão */
+    h+='<p class="esp-rl-nada"><span class="ck">'+CK+'</span>'+E(t('Nada é apagado de vez: o que sai vai para a lixeira, e o Registro desfaz tudo.'))+'</p>';
     h+='<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="rlnao">'+E(t('Agora não'))+'</button><button type="button" class="tx-btn primary" data-esp-fx="rlsim">'+E(R.pedido?t('Atualizar'):t('Atualizar os dois'))+'</button></div>';
-    if(!R.pedido)h+='<button type="button" class="esp-rl-alt" data-esp-fx="rlclonar">'+E(t('Prefiro clonar tudo de novo'))+'</button>';
+    /* v2 · 4/11: "Prefiro clonar tudo de novo" ficava ao lado de Atualizar e assustava; agora mora em "Mais" */
+    if(!R.pedido)h+='<details class="esp-rl-mais"><summary>'+E(t('Mais'))+'</summary><button type="button" class="esp-rl-alt" data-esp-fx="rlclonar">'+E(t('Copiar tudo de novo, do zero'))+'</button></details>';
     return {html:h,depois:function(el){el.setAttribute('data-esp-tela','relatorio');conta(el)}};
   };
   function conta(el){
@@ -70897,6 +71042,7 @@ body.esp-rc-body .ibar{display:none!important}
     atualizar:ic('<path d="M20 11a8 8 0 0 0-14.9-3.5M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3.5M20 20v-4h-4"/>'),
     juntar:ic('<rect x="3" y="5" width="8" height="14" rx="1.6"/><rect x="13" y="5" width="8" height="14" rx="1.6"/>'),
     trouxe:ic('<path d="M12 4v12M7 11l5 5 5-5"/><path d="M5 20h14"/>'),
+    recorte:ic('<path d="M4 6h16M7 12h10M10 18h4"/>'),
     vazio:ic('<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>')
   };
   function ler(){try{var l=JSON.parse(VOX_LS.get(CH)||'[]');return Array.isArray(l)?l:[]}catch(e){return []}}
@@ -70932,6 +71078,7 @@ body.esp-rc-body .ibar{display:none!important}
     if(d.tipo==='juntado'&&d.juncaoId)anota({tipo:'juntar',eid:d.eid,juncaoId:d.juncaoId,titulo:tituloDe(d.eid)});
     else if(d.tipo==='desfeito'&&d.juncaoId)marca(null,{porJuncao:d.juncaoId,campos:{desfeito:Date.now()}});
     else if(d.tipo==='trouxe')anota({tipo:'trouxe',cards:(d.eids||[]).length,fotos:(d.fotos||[]).length,titulo:(d.eids||[]).length===1?tituloDe(d.eids[0]):''});
+    else if(d.tipo==='recorte')anota({tipo:'recorte',com:d.nome||'',tudo:!!d.tudo});
   });
 
   /* ── a linha do tempo ── */
@@ -70979,6 +71126,9 @@ body.esp-rc-body .ibar{display:none!important}
     }else if(x.tipo==='trouxe'){
       tit=n(x.cards)?(n(x.cards)===1?t('Trouxe um card da Base'):t('Trouxe {n} cards da Base').replace('{n}',n(x.cards))):t('Trouxe a foto inteira da Base');
       sub=x.titulo?'“'+x.titulo+'”':'';
+    }else if(x.tipo==='recorte'){
+      tit=x.com?t('Escolheu o que vai para o {n}').replace('{n}',x.com):t('Escolheu o que vai para outro aparelho');
+      sub=x.tudo?t('vai tudo'):t('só uma parte · vale no próximo encontro');
     }
     if(x._pode)ac+='<button type="button" class="tx-btn ghost esp-hold" data-esp-rghold="'+E(x.id)+'"><span>'+E(t('Segure para desfazer'))+'</span></button>';
     if(x._desf)tag='<i class="esp-rg-tag">'+E(t('Desfeito'))+'</i>';
@@ -71470,7 +71620,7 @@ body.esp-rc-body .ibar{display:none!important}
     h+='<p class="esp-fx-sub">'+E(t('Feito no {a}, em {d}.').replace('{a}',ap).replace('{d}',quando(ix.criadoEm)))+'</p>';
     h+='<ul class="esp-vx-ls">'+ms.map(function(m){return '<li><b>'+E(m.nome||t('Sem nome'))+'</b>'+(m.trancado?'<span class="cad">'+E(t('com senha'))+'</span>':'')+'<small>'+E(m.trancado?t('fechado'):t('{c} cards · {p} pastas').replace('{c}',n(m.cards)).replace('{p}',n(m.pastas)))+'</small></li>'}).join('')+'</ul>';
     if((ix.fotos||[]).length)h+='<p class="esp-pl-nota">'+E(t('{f} fotos e áudios ({t}).').replace('{f}',ix.fotos.length).replace('{t}',mb(fb)))+'</p>';
-    h+=X.carteiro(E(t('O que já existe aqui vai para a pasta “Antes da Base”. Nada é apagado, e dá para desfazer pelo Registro. O Vox recarrega no fim.')));
+    h+=X.carteiro(E(t('O que já existe aqui fica numa pasta chamada “Guardado de antes”. Nada é apagado, e dá para desfazer pelo Registro. O Vox recarrega no fim.')));
     h+='<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="vxabrir">'+E(t('Outro arquivo'))+'</button><button type="button" class="tx-btn primary" data-esp-fx="vxabre">'+E(t('Abrir no Vox'))+'</button></div>';
     return {html:h};
   }
