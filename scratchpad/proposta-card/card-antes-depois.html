@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark" data-skin="teal">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vox · card com cabeçalho aberto — antes e depois</title>
+<style>
+/* Só nesta página de demonstração, pra ficar com a mesma letra do app.
+   O Vox de verdade já faz este mesmo @import — não é nada novo. */
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&display=swap');
+/* ══════════════════════════════════════════════════════════════════
+   TOKENS — copiados do index.html do Vox (:root e [data-theme=dark]),
+   skin "teal", que é a que está no print do Rafa.
+   ══════════════════════════════════════════════════════════════════ */
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#f2f2f7;--bg2:#ffffff;--bg-card:#ffffff;--bg-input:rgba(118,118,128,0.12);
+  --border:rgba(0,0,0,0.07);--border2:rgba(0,0,0,0.12);
+  --shadow-card:0 1px 3px rgba(0,0,0,0.07),0 5px 18px rgba(0,0,0,0.07);
+  --shadow-hover:0 2px 8px rgba(0,0,0,0.08),0 12px 32px rgba(0,0,0,0.1);
+  --text:#1d1d1f;--text2:#48484a;--text3:#8e8e93;--text4:#aeaeb2;
+  --danger:#ff3b30;--warning:#ff9500;
+  --groq:#22c55e;--groq-glow:rgba(34,197,94,0.18);
+  --accent:#0e8a8f;--accent2:#0b6e72;--accent-glow:rgba(14,138,143,0.20);
+  --radius-card:20px;
+  --font:'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  --card-tap-min:44px;
+  /* ─── NOVOS (só a proposta usa) ─── */
+  --ink-icon:#78787f;      /* 4,38:1 no branco (o de hoje dá 2,69:1) */
+  --tray:rgba(0,0,0,0.030);/* bandeja de ferramentas */
+  --tray-line:rgba(0,0,0,0.05);
+  --stamp:rgba(0,0,0,0.05);
+  --amber:#d97706;
+  --menu-bg:#ffffff;--menu-shadow:0 2px 8px rgba(0,0,0,.10),0 18px 48px rgba(0,0,0,.16);
+}
+[data-theme="dark"]{
+  --bg:#131315;--bg2:#202023;--bg-card:#212124;--bg-input:rgba(255,255,255,0.10);
+  --border:rgba(255,255,255,0.11);--border2:rgba(255,255,255,0.18);
+  --shadow-card:0 1px 3px rgba(0,0,0,0.55),0 6px 22px rgba(0,0,0,0.55);
+  --shadow-hover:0 2px 12px rgba(0,0,0,0.6),0 16px 48px rgba(0,0,0,0.7);
+  --text:#f5f5f7;--text2:#cfcfd4;--text3:#9d9da4;--text4:#8a8a93;
+  --ink-icon:#a4a4ad;      /* 6,4:1 no card escuro */
+  --tray:rgba(255,255,255,0.045);
+  --tray-line:rgba(255,255,255,0.06);
+  --stamp:rgba(255,255,255,0.08);
+  --amber:#fbbf24;
+  --menu-bg:#2b2b30;--menu-shadow:0 2px 10px rgba(0,0,0,.6),0 20px 50px rgba(0,0,0,.65);
+}
+.card{--ca:var(--accent);--cag:var(--accent-glow)}
+
+html{background:var(--bg)}
+body{font-family:var(--font);background:var(--bg);color:var(--text);
+  -webkit-font-smoothing:antialiased;padding:0 0 60px;
+  transition:background .3s cubic-bezier(.22,1,.36,1),color .3s cubic-bezier(.22,1,.36,1)}
+
+/* ── CROMO DA PÁGINA DE DEMONSTRAÇÃO (não faz parte da proposta) ── */
+.page{max-width:1180px;margin:0 auto;padding:0 20px}
+.masthead{padding:34px 0 20px}
+.masthead h1{font-size:23px;font-weight:700;letter-spacing:-.4px}
+.masthead p{font-size:14px;color:var(--text3);margin-top:6px;line-height:1.55;max-width:70ch}
+.controls{display:flex;gap:10px;flex-wrap:wrap;padding:0 0 26px}
+.seg{display:inline-flex;background:var(--bg-input);border-radius:11px;padding:3px;gap:2px}
+.seg button{border:none;background:none;font-family:var(--font);font-size:12.5px;font-weight:600;
+  color:var(--text3);padding:7px 13px;border-radius:9px;cursor:pointer;
+  transition:color .18s,background .18s;white-space:nowrap}
+.seg button.on{background:var(--bg-card);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.seg button:active{transform:scale(.96)}
+
+.stage{display:flex;gap:26px;align-items:flex-start;flex-wrap:wrap}
+.col{flex:0 0 auto;min-width:0}
+.col-head{display:flex;align-items:baseline;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.col-tag{font-size:10.5px;font-weight:700;letter-spacing:.9px;text-transform:uppercase;
+  padding:3px 9px;border-radius:20px}
+.col-antes .col-tag{background:rgba(255,59,48,.14);color:#e5493f}
+[data-theme=dark] .col-antes .col-tag{color:#ff7a70}
+.col-depois .col-tag{background:var(--accent-glow);color:var(--accent)}
+[data-theme=dark] .col-depois .col-tag{color:#3fbfc4}
+.col-sub{font-size:12px;color:var(--text3)}
+.holder{transition:width .35s cubic-bezier(.22,1,.36,1)}
+
+/* ══════════════════════════════════════════════════════════════════
+   ANTES — regras copiadas literalmente do index.html
+   ══════════════════════════════════════════════════════════════════ */
+.card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-card);
+  box-shadow:var(--shadow-card);overflow:hidden;position:relative;
+  transition:box-shadow .2s cubic-bezier(.4,0,.2,1),background .2s}
+.ch{display:flex;align-items:center;justify-content:space-between;padding:10px 14px 9px;border-bottom:1px solid var(--border)}
+.ch-left{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.drag-handle{cursor:grab;padding:2px 8px;color:var(--text4);font-size:16px;line-height:1;user-select:none;flex-shrink:0;border-radius:6px;display:flex;align-items:center}
+.rec-rank{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--ca);color:#fff;font-size:10px;font-weight:700}
+.cdot-wrap{position:relative;display:inline-flex;align-items:center}
+.cdot-btn{width:15px;height:15px;border-radius:50%;flex-shrink:0;cursor:pointer;border:1.5px solid var(--border2);background:transparent;padding:0}
+.badge{font-size:10px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;padding:2px 8px;border-radius:20px;background:var(--cag);color:var(--ca)}
+.badge.groq{background:var(--groq-glow);color:var(--groq)}
+.ch-mode-badge{border:1px solid var(--ca)!important;font-family:var(--font);cursor:pointer;display:inline-flex;align-items:center;gap:3px;background:transparent}
+.ch-mode-chev{font-size:9px;line-height:1}
+.sname-badge{font-size:11px;font-weight:600;color:var(--text2);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;border-radius:6px;padding:1px 4px;margin:-1px -4px}
+.ts{font-size:11px;color:var(--text3);font-weight:500}
+.ca-wrap{display:flex;gap:2px;flex-wrap:wrap}
+.icon-btn{width:30px;height:30px;border:none;background:none;color:var(--text3);border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s}
+.icon-btn:hover{background:var(--bg-input);color:var(--text2)}
+.icon-btn:disabled{opacity:.28;cursor:default}
+.icon-btn svg{width:13px;height:13px}
+.icon-btn-copy{color:#eab308}
+.icon-btn.rec-here{color:var(--ca);background:var(--cag)}
+.icon-btn.on-danger{color:var(--danger)}
+.conversa-bar{display:flex;gap:8px;padding:2px 14px 10px}
+.conversa-btn{flex:1;border:1px solid var(--border2);background:var(--bg-input);color:var(--text2);border-radius:11px;padding:9px 12px;font-size:12.5px;font-weight:700;font-family:var(--font);cursor:pointer;transition:all .2s}
+.conversa-btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.conversa-btn:active{transform:scale(.97)}
+.cb{padding:12px 14px 10px}
+.cb .ta{width:100%;color:var(--text);font-size:14px;line-height:1.75;min-height:72px}
+.ctags-header{display:flex;align-items:center;gap:6px;padding:6px 14px 2px;cursor:pointer;user-select:none}
+.ctags-header-chev{font-size:10px;color:var(--ca);display:inline-flex;line-height:1;transform:rotate(-90deg)}
+.ctags-header-label{font-size:10.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--text3)}
+.ctags-header-count{font-size:10px;font-weight:600;color:var(--text4);margin-left:auto;opacity:.6}
+/* fantasma vermelho que mostra as fileiras irregulares */
+.card.diag .ca-wrap .icon-btn{outline:1px dashed rgba(255,59,48,.55);outline-offset:-1px}
+.card.diag .ch-left>*{outline:1px dashed rgba(59,130,246,.6)}
+
+/* ══════════════════════════════════════════════════════════════════
+   DEPOIS — a proposta
+   Grade de 4px. Três faixas de altura previsível. Nada quebra linha.
+   ══════════════════════════════════════════════════════════════════ */
+.vcard{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-card);
+  box-shadow:var(--shadow-card);position:relative;
+  transition:box-shadow .2s cubic-bezier(.4,0,.2,1);
+  container-type:inline-size}
+[data-theme=dark] .vcard{box-shadow:var(--shadow-card),inset 0 1px 0 rgba(255,255,255,.045)}
+.vcard:hover{box-shadow:var(--shadow-hover)}
+.vcard{--ca:var(--accent);--cag:var(--accent-glow)}
+
+/* ── FAIXA 1 · IDENTIDADE — a única que existe no estado recolhido.
+      É o "elemento que persiste": recolher/expandir NÃO recria nada aqui. ── */
+.v-id{display:flex;align-items:center;gap:6px;padding:0 8px 0 6px;min-height:44px}
+.v-stamp{display:inline-flex;align-items:center;gap:4px;flex-shrink:0;
+  padding:3px 7px 3px 4px;border-radius:9px;background:var(--stamp);cursor:grab;user-select:none}
+.v-stamp-grip{font-size:13px;line-height:1;color:var(--text4);letter-spacing:-1px}
+.v-stamp-n{font-size:11px;font-weight:700;color:var(--text3);font-variant-numeric:tabular-nums;line-height:1}
+.v-fold{width:26px;height:44px;border:none;background:none;cursor:pointer;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;color:var(--ca);padding:0;
+  -webkit-tap-highlight-color:transparent}
+.v-fold svg{width:13px;height:13px;transition:transform .22s cubic-bezier(.22,1,.36,1)}
+.vcard:not(.open) .v-fold svg{transform:rotate(-90deg)}
+.v-fold:active{transform:scale(.9)}
+.v-name{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1px;
+  cursor:text;padding:2px 0}
+.v-name b{font-size:13px;font-weight:600;color:var(--text);line-height:1.25;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.v-name b.empty{color:var(--text4);font-weight:500;font-style:italic}
+.v-meta{font-size:10.5px;font-weight:500;color:var(--text3);line-height:1.3;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  max-height:0;opacity:0;transition:max-height .2s cubic-bezier(.22,1,.36,1),opacity .16s}
+.vcard.open .v-meta{max-height:15px;opacity:1}
+.v-meta .sep{opacity:.45;margin:0 3px}
+.v-meta .prov{font-weight:700;color:var(--groq)}
+.v-pin{width:30px;height:44px;border:none;background:none;cursor:pointer;flex-shrink:0;
+  display:none;align-items:center;justify-content:center;color:var(--amber);padding:0}
+.vcard.pinned .v-pin{display:flex}
+.v-pin svg{width:13px;height:13px}
+.v-dot{width:22px;height:44px;border:none;background:none;padding:0;flex-shrink:0;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
+.v-dot i{display:block;width:15px;height:15px;border-radius:50%;
+  border:1.5px solid var(--border2);transition:transform .14s cubic-bezier(.22,1,.36,1),border-color .14s}
+.v-dot:hover i{transform:scale(1.22);border-color:var(--ca)}
+.v-dot:active i{transform:scale(.9)}
+
+/* ── FAIXA 2 · BANDEJA DE FERRAMENTAS ─────────────────────────────
+      Fila ÚNICA, nunca quebra. 4 alvos de 44×44 + o "…" na ponta.
+      Fundo levemente mais claro = superfície elevada (regra do escuro). */
+.v-tray{display:flex;align-items:center;gap:2px;padding:0 6px;height:48px;
+  background:var(--tray);border-top:1px solid var(--tray-line);border-bottom:1px solid var(--tray-line)}
+.v-tool{width:44px;height:44px;border:none;background:none;padding:0;cursor:pointer;flex-shrink:0;
+  color:var(--ink-icon);border-radius:12px;display:flex;align-items:center;justify-content:center;
+  transition:background .13s linear,color .13s linear,transform .12s cubic-bezier(.22,1,.36,1);
+  -webkit-tap-highlight-color:transparent}
+.v-tool svg{width:16px;height:16px}
+.v-tool:hover{background:var(--bg-input);color:var(--text)}
+.v-tool:active{transform:scale(.9)}
+.v-tool:disabled{opacity:.3;cursor:default;pointer-events:none}
+.v-tool.on-pin.is-on{color:var(--amber)}
+.v-tool.on-rec{color:var(--ca);background:var(--cag)}
+.v-tool.on-rec:hover{background:var(--ca);color:#fff}
+/* par indissociável desfazer/refazer: uma cápsula, dois cliques */
+.v-pair{display:inline-flex;flex-shrink:0;border:1px solid var(--border);border-radius:13px;
+  overflow:hidden;background:var(--bg-card);height:34px;align-items:center}
+.v-pair .v-tool{width:30px;height:34px;border-radius:0}
+.v-pair .v-tool+.v-tool{border-left:1px solid var(--border)}
+.v-tray-gap{flex:1;min-width:4px}
+/* fiozinho antes do "…": diz "daqui pra frente é overflow", e faz o vão
+   parecer proposital em vez de sobra. Some quando o "…" some. */
+.v-tray-sep{width:1px;height:20px;background:var(--border2);opacity:.7;flex-shrink:0;margin:0 5px 0 1px}
+.v-more{position:relative}
+
+/* menu de overflow — nasce do próprio botão, com RÓTULO em texto
+   (hoje esses 7 ícones não têm nome nenhum no celular) */
+.v-menu{position:absolute;top:calc(100% + 4px);right:0;min-width:196px;z-index:40;
+  background:var(--menu-bg);border:1px solid var(--border);border-radius:15px;
+  box-shadow:var(--menu-shadow);padding:5px;
+  transform-origin:top right;transform:scale(.95);opacity:0;pointer-events:none;
+  transition:transform .18s cubic-bezier(.22,1,.36,1),opacity .13s linear}
+.v-menu.on{transform:scale(1);opacity:1;pointer-events:auto}
+.v-mi{display:flex;align-items:center;gap:10px;width:100%;border:none;background:none;
+  font-family:var(--font);font-size:13px;font-weight:500;color:var(--text2);
+  padding:0 10px;height:38px;border-radius:11px;cursor:pointer;text-align:left;
+  transition:background .12s linear,color .12s linear}
+.v-mi svg{width:15px;height:15px;flex-shrink:0;color:var(--ink-icon)}
+.v-mi:hover{background:var(--bg-input);color:var(--text)}
+.v-mi:active{transform:scale(.98)}
+.v-mi.danger{color:var(--danger)}.v-mi.danger svg{color:var(--danger)}
+.v-mi.danger:hover{background:rgba(255,59,48,.12)}
+.v-msep{height:1px;background:var(--border);margin:5px 8px}
+.v-menu.on .v-mi{animation:miIn .22s cubic-bezier(.22,1,.36,1) backwards}
+@keyframes miIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+
+/* ── FAIXA 3 · AÇÕES DE IA ────────────────────────────────────────
+      Uma linha de 40px. Rótulo curto, nunca quebra. */
+.v-ai{display:flex;gap:6px;padding:8px 10px}
+.v-ai button{flex:1 1 auto;min-width:0;height:40px;border-radius:13px;cursor:pointer;
+  font-family:var(--font);font-size:12.5px;font-weight:700;white-space:nowrap;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  border:1px solid var(--border2);background:var(--bg-input);color:var(--text2);
+  padding:0 12px;transition:background .15s,color .15s,border-color .15s,transform .12s cubic-bezier(.22,1,.36,1)}
+.v-ai button svg{width:15px;height:15px;flex-shrink:0}
+.v-ai button:active{transform:scale(.965)}
+.v-ai .prim{background:var(--accent);border-color:var(--accent);color:#fff;flex-grow:1.15}
+.v-ai .prim:hover{background:var(--accent2)}
+.v-ai .sec:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ── TEXTO ── */
+.v-body{padding:2px 14px 12px}
+.v-body .ta{font-size:14px;line-height:1.75;color:var(--text);min-height:72px}
+
+/* ── RODAPÉ · tags (o contador virou botão de verdade) ── */
+.v-foot{display:flex;align-items:center;gap:8px;padding:0 8px 0 6px;height:38px;
+  border-top:1px solid var(--tray-line)}
+.v-foot-open{display:inline-flex;align-items:center;gap:7px;border:none;background:none;
+  font-family:var(--font);cursor:pointer;padding:0 6px;height:38px;color:var(--text3);
+  -webkit-tap-highlight-color:transparent}
+.v-foot-open svg{width:11px;height:11px;color:var(--ca);
+  transition:transform .22s cubic-bezier(.22,1,.36,1)}
+.vcard:not(.tags-open) .v-foot-open svg{transform:rotate(-90deg)}
+.v-foot-open span{font-size:10.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+.v-foot-open:active{transform:scale(.96)}
+.v-foot-count{margin-left:auto;min-width:30px;height:26px;border-radius:13px;border:1px solid var(--border);
+  background:var(--bg-input);color:var(--text2);font-family:var(--font);font-size:11px;font-weight:700;
+  cursor:pointer;padding:0 9px;transition:border-color .15s,color .15s,transform .12s}
+.v-foot-count:hover{border-color:var(--ca);color:var(--ca)}
+.v-foot-count:active{transform:scale(.94)}
+
+/* ── RECOLHER / EXPANDIR ──
+      Só translate+opacity. Escalonado 24ms entre as faixas: lê como "abriu",
+      não como "apareceu". Curva de saída forte, nunca ease-in. */
+.vcard:not(.open) .v-tray,
+.vcard:not(.open) .v-ai{display:none}
+.vcard.open .v-tray{animation:bandIn .26s cubic-bezier(.22,1,.36,1) backwards}
+.vcard.open .v-ai{animation:bandIn .26s cubic-bezier(.22,1,.36,1) .024s backwards}
+@keyframes bandIn{from{opacity:0;transform:translateY(-7px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){
+  .vcard.open .v-tray,.vcard.open .v-ai,.v-menu.on .v-mi{animation:none}
+  .v-menu{transition:opacity .1s}
+}
+
+/* ── ADAPTAÇÃO POR LARGURA DO PRÓPRIO CARD (container query) ──
+      Coluna estreita: 4 ferramentas + "…".
+      Coluna larga (Lista, Documento): as 11 aparecem, o "…" some.
+      Nada fica escondido por falta de espaço quando há espaço.
+      A ordem importa: a regra base vem ANTES da container query, senão a
+      base (mesma especificidade, declarada depois) vence e o card largo
+      nunca mostra as ferramentas extras. */
+.v-tool.ov1,.v-tool.ov2{display:none}
+/* 320px (card de celular em retrato, que mede ~350px): entram copiar e anexar.
+   Conta: 4 botões de 44 + a cápsula de 62 + 5 vãos de 2 + respiro + borda = 310px. */
+@container (min-width:320px){
+  .v-tool.ov2{display:flex}
+  .v-mi.ov2{display:none}
+}
+/* 500px (Lista, Documento, card flutuante largo): entram TODAS. O "…" some.
+   500 não é gosto: 9 botões de 44 + a cápsula de 62 + 10 vãos de 2 + 12 de
+   respiro lateral + 2 de borda = 492px. Abaixo disso não cabe fila única. */
+@container (min-width:500px){
+  .v-tool.ov1{display:flex}
+  .v-mi.ov1{display:none}
+  .v-more,.v-tray-sep{display:none}
+  .v-name b{font-size:14px}
+}
+
+/* ── PAINEL DE MEDIDAS ── */
+.meas{margin-top:38px;border-top:1px solid var(--border);padding-top:22px}
+.meas h2{font-size:15px;font-weight:700;margin-bottom:12px;letter-spacing:-.2px}
+table{border-collapse:collapse;font-size:13px;width:100%;max-width:720px}
+th,td{text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--border);white-space:nowrap}
+th{font-size:10.5px;letter-spacing:.7px;text-transform:uppercase;color:var(--text3);font-weight:700}
+td.n{font-variant-numeric:tabular-nums}
+td.bad{color:#e5493f;font-weight:700}
+[data-theme=dark] td.bad{color:#ff7a70}
+td.good{color:var(--accent);font-weight:700}
+[data-theme=dark] td.good{color:#3fbfc4}
+.legend{margin-top:14px;font-size:12.5px;color:var(--text3);line-height:1.6;max-width:76ch}
+@media(max-width:820px){
+  .stage{flex-direction:column;gap:30px}
+  .page{padding:0 14px}
+  .masthead h1{font-size:19px}
+  th,td{padding:7px 6px 7px 0;font-size:11.5px}
+  table{table-layout:fixed}
+  td:first-child,th:first-child{white-space:normal;width:52%;line-height:1.35}
+  td.n,th:not(:first-child){width:24%}
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="masthead">
+    <h1>Card com o cabeçalho aberto — como está e como pode ficar</h1>
+    <p>Mesma coluna, mesmo card, mesmo conteúdo. À esquerda é o Vox de hoje (CSS copiado do <code>index.html</code>).
+       À direita, a proposta. Os números lá embaixo são medidos ao vivo nos dois cards desta página.</p>
+  </div>
+
+  <div class="controls">
+    <div class="seg" id="segTema">
+      <button data-v="light">Claro</button><button data-v="dark" class="on">Escuro</button>
+    </div>
+    <div class="seg" id="segLarg">
+      <button data-v="255" class="on">Masonry 255px</button>
+      <button data-v="330">Celular 330px</button>
+      <button data-v="520">Lista 520px</button>
+    </div>
+    <div class="seg" id="segEstado">
+      <button data-v="open" class="on">Cabeçalho aberto</button><button data-v="closed">Recolhido</button>
+    </div>
+    <div class="seg" id="segDiag">
+      <button data-v="off" class="on">Normal</button><button data-v="on">Mostrar as fileiras</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="col col-antes">
+      <div class="col-head">
+        <span class="col-tag">Antes</span>
+        <span class="col-sub" id="subAntes"></span>
+      </div>
+      <div class="holder" id="holdAntes"></div>
+    </div>
+    <div class="col col-depois">
+      <div class="col-head">
+        <span class="col-tag">Depois</span>
+        <span class="col-sub" id="subDepois"></span>
+      </div>
+      <div class="holder" id="holdDepois"></div>
+    </div>
+  </div>
+
+  <div class="meas">
+    <h2>Medido agora, nesta página</h2>
+    <table id="tbl"><tbody></tbody></table>
+    <p class="legend" id="legend"></p>
+  </div>
+</div>
+
+<script>
+/* ═══ ícones: os mesmos do objeto ICO do Vox, sem nada novo ═══ */
+var ICO={
+ pinOutline:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v6l-2 4v2h10v-2l-2 -4v-6"/><path d="M12 16v5"/><path d="M8 4h8"/></svg>',
+ pinFilled:'<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v6l-2 4v2h10v-2l-2 -4v-6"/><path d="M12 16v5"/><path d="M8 4h8"/></svg>',
+ undo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 13 5 9l4-4"/><path d="M5 9h7a4 4 0 1 1 0 8h-1"/></svg>',
+ redo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 13l4-4-4-4"/><path d="M19 9h-7a4 4 0 1 0 0 8h1"/></svg>',
+ mic:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="9" y="2" width="6" height="12" rx="3"/><path fill="none" stroke="currentColor" stroke-width="2" d="M5 10a7 7 0 0 0 14 0"/><line stroke="currentColor" stroke-width="2" x1="12" y1="19" x2="12" y2="22"/></svg>',
+ attach:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>',
+ eye:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
+ checkSquare:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
+ copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+ export:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>',
+ expand:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>',
+ trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
+ chevronDown:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>',
+ magicWand:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21l15 -15l-3 -3l-15 15l3 3z"/><path d="M15 6l3 3"/><path d="M9 3a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2"/><path d="M19 13a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2"/></svg>',
+ messageCircle:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+ dots:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>'
+};
+
+var TXT='Reunião de alinhamento sobre o novo fluxo de cadastro. Ficou combinado que o time de produto entrega o protótipo até sexta e o time de dados prepara a base para o teste A/B.';
+var NOME='Alinhamento de produto';
+
+/* ═══════════ ANTES — estrutura idêntica à do addCard() ═══════════ */
+function cardAntes(){
+  var acoes=[
+    ['Fixar',ICO.pinOutline,''],
+    ['Desfazer (Ctrl+Z)',ICO.undo,' disabled'],
+    ['Refazer (Ctrl+Shift+Z)',ICO.redo,' disabled'],
+    ['Gravar aqui',ICO.mic,'|rec-here'],
+    ['Anexar áudio ou texto aqui',ICO.attach,''],
+    ['Ver em Markdown',ICO.eye,''],
+    ['Revisar',ICO.checkSquare,''],
+    ['Copiar',ICO.copy,'|icon-btn-copy'],
+    ['Exportar',ICO.export,''],
+    ['Ver como documento',ICO.expand,''],
+    ['Excluir',ICO.trash,'|on-danger']
+  ];
+  var btns=acoes.map(function(a){
+    var p=a[2].split('|');
+    return '<button class="icon-btn'+(p[1]?' '+p[1]:'')+'" title="'+a[0]+'"'+(p[0]||'')+'>'+a[1]+'</button>';
+  }).join('');
+  return '<div class="card">'
+   +'<div class="ch">'
+     +'<div class="drag-handle">⠿</div>'
+     +'<div class="ch-left">'
+       +'<span class="rec-rank">1</span>'
+       +'<span class="cdot-wrap"><button class="cdot-btn"></button></span>'
+       +'<span class="badge groq">🟢 Groq</span>'
+       +'<button class="badge ch-mode-badge"><span class="ch-mode-chev">▼</span> Menu</button>'
+       +'<span class="sname-badge">'+NOME+'</span>'
+       +'<span class="ts">15:18 · 18/08</span>'
+     +'</div>'
+     +'<div class="ca-wrap">'+btns+'</div>'
+   +'</div>'
+   +'<div class="conversa-bar">'
+     +'<button class="conversa-btn primary">💬 Conversar sobre este texto</button>'
+     +'<button class="conversa-btn">✨ Transformar</button>'
+   +'</div>'
+   +'<div class="cb"><div class="ta">'+TXT+'</div></div>'
+   +'<div class="ctags-header"><span class="ctags-header-chev">▼</span>'
+     +'<span class="ctags-header-label">Tags</span><span class="ctags-header-count">2</span></div>'
+  +'</div>';
+}
+
+/* ═══════════ DEPOIS — a proposta ═══════════ */
+function cardDepois(){
+  function tool(t,ico,cls,extra){
+    return '<button class="v-tool'+(cls?' '+cls:'')+'" title="'+t+'" aria-label="'+t+'"'+(extra||'')+'>'+ico+'</button>';
+  }
+  function mi(t,ico,cls){
+    return '<button class="v-mi'+(cls?' '+cls:'')+'">'+ico+t+'</button>';
+  }
+  return '<article class="vcard open">'
+   /* FAIXA 1 — identidade (a única que sobrevive ao recolher) */
+   +'<header class="v-id">'
+     +'<span class="v-stamp" title="Arrastar para mesclar · este é o card nº 1">'
+       +'<span class="v-stamp-grip">⠿</span><span class="v-stamp-n">1</span></span>'
+     +'<button class="v-fold" aria-label="Recolher cabeçalho">'+ICO.chevronDown+'</button>'
+     +'<div class="v-name">'
+       +'<b>'+NOME+'</b>'
+       +'<span class="v-meta">15:18<span class="sep">·</span>18/08<span class="sep">·</span>'
+         +'<span class="prov">Groq</span><span class="sep">·</span>Livre</span>'
+     +'</div>'
+     +'<button class="v-pin" title="Fixado">'+ICO.pinFilled+'</button>'
+     +'<button class="v-dot" title="Cor do card"><i></i></button>'
+   +'</header>'
+   /* FAIXA 2 — bandeja de ferramentas: fila única */
+   +'<div class="v-tray">'
+     +tool('Fixar',ICO.pinOutline,'on-pin')
+     +'<span class="v-pair">'+tool('Desfazer',ICO.undo,'',' disabled')+tool('Refazer',ICO.redo,'',' disabled')+'</span>'
+     +tool('Gravar aqui',ICO.mic,'on-rec')
+     +tool('Copiar',ICO.copy,'ov2')
+     +tool('Anexar áudio ou texto',ICO.attach,'ov2')
+     +tool('Ver em Markdown',ICO.eye,'ov1')
+     +tool('Revisar texto',ICO.checkSquare,'ov1')
+     +tool('Exportar',ICO.export,'ov1')
+     +tool('Ver como documento',ICO.expand,'ov1')
+     +'<span class="v-tray-gap"></span>'
+     +tool('Excluir',ICO.trash,'ov1 on-danger')
+     +'<span class="v-tray-sep"></span>'
+     +'<span class="v-more">'
+       +tool('Mais ações',ICO.dots,'v-more-btn')
+       +'<div class="v-menu">'
+         +mi('Copiar',ICO.copy,'ov2')
+         +mi('Anexar áudio ou texto',ICO.attach,'ov2')
+         +mi('Ver em Markdown',ICO.eye,'ov1')
+         +mi('Revisar texto',ICO.checkSquare,'ov1')
+         +mi('Exportar…',ICO.export,'ov1')
+         +mi('Ver como documento',ICO.expand,'ov1')
+         +'<div class="v-msep"></div>'
+         +mi('Excluir card',ICO.trash,'danger ov1')
+       +'</div>'
+     +'</span>'
+   +'</div>'
+   /* FAIXA 3 — as duas ações de IA, uma linha, rótulo curto */
+   +'<div class="v-ai">'
+     +'<button class="prim">'+ICO.messageCircle+'Conversar</button>'
+     +'<button class="sec">'+ICO.magicWand+'Transformar</button>'
+   +'</div>'
+   +'<div class="v-body"><div class="ta">'+TXT+'</div></div>'
+   +'<footer class="v-foot">'
+     +'<button class="v-foot-open">'+ICO.chevronDown+'<span>Tags</span></button>'
+     +'<button class="v-foot-count" title="Ver as 2 tags">2</button>'
+   +'</footer>'
+  +'</article>';
+}
+
+/* ═══════════ montagem + controles ═══════════ */
+var holdA=document.getElementById('holdAntes'),holdD=document.getElementById('holdDepois');
+holdA.innerHTML=cardAntes();
+holdD.innerHTML=cardDepois();
+
+var estado={larg:255,aberto:true};
+
+function seg(id,fn){
+  var box=document.getElementById(id);
+  box.addEventListener('click',function(e){
+    var b=e.target.closest('button'); if(!b)return;
+    [].forEach.call(box.children,function(c){c.classList.remove('on')});
+    b.classList.add('on'); fn(b.dataset.v);
+  });
+}
+/* espera a transição de cor terminar antes de medir contraste — senão
+   getComputedStyle devolve a cor do meio da animação. */
+seg('segTema',function(v){document.documentElement.setAttribute('data-theme',v);setTimeout(medir,280)});
+seg('segLarg',function(v){estado.larg=+v;aplicar()});
+seg('segEstado',function(v){estado.aberto=(v==='open');aplicar()});
+seg('segDiag',function(v){holdA.querySelector('.card').classList.toggle('diag',v==='on');medir()});
+
+function aplicar(){
+  holdA.style.width=estado.larg+'px';
+  holdD.style.width=estado.larg+'px';
+  var vc=holdD.querySelector('.vcard');
+  vc.classList.toggle('open',estado.aberto);
+  /* o "antes" recolhido: só a linha do menu, como é hoje */
+  var c=holdA.querySelector('.card');
+  c.querySelector('.ca-wrap').style.display=estado.aberto?'':'none';
+  c.querySelector('.conversa-bar').style.display=estado.aberto?'':'none';
+  c.querySelector('.cdot-wrap').style.display=estado.aberto?'':'none';
+  c.querySelector('.badge.groq').style.display=estado.aberto?'':'none';
+  c.querySelector('.ts').style.display=estado.aberto?'':'none';
+  c.querySelector('.rec-rank').style.display=estado.aberto?'':'none';
+  c.querySelector('.drag-handle').style.display=estado.aberto?'':'none';
+  setTimeout(medir,340);
+}
+
+/* menu de overflow */
+document.addEventListener('click',function(e){
+  var btn=e.target.closest('.v-more-btn');
+  var menu=holdD.querySelector('.v-menu');
+  if(btn){
+    var on=menu.classList.toggle('on');
+    if(on)[].forEach.call(menu.querySelectorAll('.v-mi'),function(el,i){
+      el.style.animationDelay=(i*20)+'ms';
+    });
+    e.stopPropagation(); return;
+  }
+  if(!e.target.closest('.v-menu'))menu.classList.remove('on');
+});
+/* fixar liga/desliga só pra mostrar o pin da faixa 1 */
+holdD.addEventListener('click',function(e){
+  var p=e.target.closest('.on-pin'); if(!p)return;
+  var vc=holdD.querySelector('.vcard');
+  vc.classList.toggle('pinned'); p.classList.toggle('is-on');
+  medir();
+});
+holdD.addEventListener('click',function(e){
+  var f=e.target.closest('.v-fold'); if(!f)return;
+  estado.aberto=!estado.aberto;
+  var box=document.getElementById('segEstado');
+  [].forEach.call(box.children,function(c){c.classList.toggle('on',(c.dataset.v==='open')===estado.aberto)});
+  aplicar();
+});
+holdD.addEventListener('click',function(e){
+  var t=e.target.closest('.v-foot-open,.v-foot-count'); if(!t)return;
+  holdD.querySelector('.vcard').classList.toggle('tags-open');
+});
+
+/* ═══════════ medição ao vivo ═══════════ */
+function R(el){var b=el.getBoundingClientRect();return{w:b.width,h:b.height,y:b.y,x:b.x}}
+function pct(a,b){return Math.round(a/b*100)+'%'}
+function fileiras(els){var s={};[].forEach.call(els,function(e){s[Math.round(e.getBoundingClientRect().y)]=1});return Object.keys(s).length}
+/* conta as linhas de verdade que o rótulo ocupa (Range sobre o nó de texto) */
+function nLinhas(btn){
+  var no=null;
+  [].forEach.call(btn.childNodes,function(n){if(!no&&n.nodeType===3&&n.textContent.trim())no=n});
+  if(!no)return '—';
+  var r=document.createRange();r.selectNodeContents(no);
+  var ys={};[].forEach.call(r.getClientRects(),function(b){if(b.height>2)ys[Math.round(b.top)]=1});
+  return Object.keys(ys).length||1;
+}
+
+function medir(){
+  var a=holdA.querySelector('.card'), d=holdD.querySelector('.vcard');
+  var ra=R(a), rd=R(d);
+  var chA=R(a.querySelector('.ch'));
+  var convA=a.querySelector('.conversa-bar');
+  var convAh=convA.style.display==='none'?0:R(convA).h;
+  var txtA=R(a.querySelector('.cb'));
+  var tagA=R(a.querySelector('.ctags-header'));
+  var cromoA=chA.h+convAh+tagA.h;
+
+  var idD=R(d.querySelector('.v-id'));
+  var trayEl=d.querySelector('.v-tray'), aiEl=d.querySelector('.v-ai');
+  var trayD=d.classList.contains('open')?R(trayEl).h:0;
+  var aiD=d.classList.contains('open')?R(aiEl).h:0;
+  var txtD=R(d.querySelector('.v-body'));
+  var footD=R(d.querySelector('.v-foot'));
+  var cromoD=idD.h+trayD+aiD+footD.h;
+
+  var icoA=a.querySelectorAll('.ca-wrap .icon-btn');
+  var linhasIcoA=convAh?fileiras(icoA):0;
+  var linhasEsqA=fileiras(a.querySelectorAll('.ch-left>*'));
+  var alvoA=icoA.length?R(icoA[0]):{w:0,h:0};
+  var alvoD=R(d.querySelector('.v-tray .v-tool'));
+
+  var cb=a.querySelectorAll('.conversa-btn')[0], cb2=a.querySelectorAll('.conversa-btn')[1];
+  var vb=d.querySelectorAll('.v-ai button')[0], vb2=d.querySelectorAll('.v-ai button')[1];
+  var rcb=convAh?R(cb):{w:0,h:0}, rvb=aiD?R(vb):{w:0,h:0};
+
+  var linhas=[
+    ['Altura total do card',Math.round(ra.h)+' px',Math.round(rd.h)+' px','menor'],
+    ['Cromo (tudo que não é o texto)',Math.round(cromoA)+' px',Math.round(cromoD)+' px','menor'],
+    ['Fatia do card que é o texto',pct(txtA.h,ra.h),pct(txtD.h,rd.h),'maior'],
+    ['Fileiras que os ícones ocupam',linhasIcoA?linhasIcoA:'—',(trayD?1:'—'),'menor'],
+    ['Fileiras do bloco da esquerda',linhasEsqA,(d.classList.contains('open')?2:1),'menor'],
+    ['Alvo de toque de cada ícone',Math.round(alvoA.w)+'×'+Math.round(alvoA.h)+' px',
+      Math.round(alvoD.w)+'×'+Math.round(alvoD.h)+' px','maior'],
+    ['Altura do bloco Conversar / Transformar',convAh?Math.round(R(convA).h)+' px':'—',aiD?Math.round(aiD)+' px':'—','menor'],
+    ['Linhas que o rótulo do botão principal ocupa',convAh?nLinhas(cb):'—',aiD?nLinhas(vb):'—','menor']
+  ];
+  var tb=document.querySelector('#tbl tbody');
+  tb.innerHTML='<tr><th>O que</th><th>Antes</th><th>Depois</th></tr>'+linhas.map(function(l){
+    var melhor='';
+    var na=parseFloat(l[1]),nd=parseFloat(l[2]);
+    if(!isNaN(na)&&!isNaN(nd)){
+      melhor=(l[3]==='menor')?(nd<na?'good':'') : (nd>na?'good':'');
+    }
+    return '<tr><td>'+l[0]+'</td><td class="n'+(melhor?' bad':'')+'">'+l[1]
+      +'</td><td class="n'+(melhor?' '+melhor:'')+'">'+l[2]+'</td></tr>';
+  }).join('');
+
+  /* contraste dos ícones, medido de verdade */
+  function lum(c){var v=c.map(function(x){x/=255;return x<=0.03928?x/12.92:Math.pow((x+0.055)/1.055,2.4)});
+    return 0.2126*v[0]+0.7152*v[1]+0.0722*v[2]}
+  function cr(c1,c2){var a=lum(c1),b=lum(c2);return ((Math.max(a,b)+0.05)/(Math.min(a,b)+0.05)).toFixed(2)}
+  function px(s){return s.match(/\d+/g).slice(0,3).map(Number)}
+  var bgc=px(getComputedStyle(a).backgroundColor);
+  var c1=cr(px(getComputedStyle(a.querySelector('.icon-btn')).color),bgc);
+  var c2=cr(px(getComputedStyle(d.querySelector('.v-tool')).color),bgc);
+  document.getElementById('legend').innerHTML=
+    'Contraste do ícone contra o fundo do card: <b>antes '+c1+':1</b> · <b>depois '+c2+':1</b>'
+    +' (o mínimo para um controle sem texto é 3:1). '
+    +'Coluna de <b>'+estado.larg+'px</b>, tema '+(document.documentElement.getAttribute('data-theme')==='dark'?'escuro':'claro')+'.';
+
+  document.getElementById('subAntes').textContent=Math.round(ra.w)+'×'+Math.round(ra.h)+' px';
+  document.getElementById('subDepois').textContent=Math.round(rd.w)+'×'+Math.round(rd.h)+' px';
+}
+
+aplicar();
+setTimeout(medir,60);
+window.addEventListener('resize',medir);
+</script>
+</body>
+</html>

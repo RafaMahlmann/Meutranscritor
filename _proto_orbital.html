@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="color-scheme" content="dark">
+<title>Vox · protótipo orbital</title>
+<style>
+/* ══════════════════════════════════════════════════════════════════════
+   IDENTIDADE VISUAL — protótipo orbital
+   Escuro de verdade: o fundo não é preto puro (#000 achata tudo), as
+   superfícies mais próximas do usuário são mais CLARAS que o fundo, e o
+   brilho — que só funciona no escuro — entra com moderação, sempre
+   ancorado na cor da pasta.
+   ══════════════════════════════════════════════════════════════════════ */
+:root{
+  color-scheme:dark;
+
+  /* Fundo: entre #0d0d10 e #16161a. Preto puro não tem para onde escurecer,
+     e sem essa margem não existe sombra nem profundidade. */
+  --fundo:#0d0e12;
+
+  /* Superfícies. Regra do tema escuro: elevado = mais claro. O foco é a
+     superfície mais alta da tela, então é a mais clara. */
+  --sat-alto:#282c37;  --sat-baixo:#1b1e26;   /* satélite  ~ +11% de luz */
+  --foco-alto:#3b4152; --foco-baixo:#242832;  /* foco      ~ +22% de luz */
+
+  /* Borda clara sutil: no escuro é ela que desenha o contorno, não a sombra. */
+  --borda-sat:rgba(255,255,255,.10);
+  --borda-foco:rgba(255,255,255,.2);
+
+  /* Branco puro cansa a vista no escuro. */
+  --texto:#f0f0f4;
+  --texto2:#d6dae6;
+  --texto3:#8d92a2;
+  --texto4:#6e7382;
+
+  /* Curva única: saída forte, zero ease-in. Entrega quase tudo no começo,
+     que é quando o olho está olhando. */
+  --curva:cubic-bezier(0.22,1,0.36,1);
+  /* Só o nó que chega ao centro passa ~2,5% do alvo e volta — uns 4px de
+     assentamento. É o único lugar do protótipo onde passar do ponto se
+     justifica: é o movimento principal. Medido: com 1.12 no lugar do 1.28 a
+     passada dava 0,4%, ou seja, não existia. */
+  --curva-foco:cubic-bezier(0.2,1.28,0.36,1);
+  --t-mover:430ms;
+
+  /* Lado da caixa do nó = diâmetro do foco. O JS reescreve por tamanho de
+     tela, então CSS e layout nunca saem de sincronia. */
+  --cx:136px;
+}
+
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI Variable Display","Segoe UI",system-ui,Roboto,sans-serif;
+  background:var(--fundo);color:var(--texto);
+  /* No escuro o subpixel engorda o texto claro. Antialias devolve o peso certo. */
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+  display:flex;flex-direction:column;
+}
+
+/* ── trilha ─────────────────────────────────────────────────────────── */
+.trilha{
+  display:flex;align-items:center;gap:1px;flex-wrap:nowrap;overflow-x:auto;
+  padding:13px 14px;flex-shrink:0;scrollbar-width:none;
+  background:linear-gradient(180deg,#15171e 0%,#101218 100%);
+  border-bottom:1px solid rgba(255,255,255,.055);
+}
+.trilha::-webkit-scrollbar{display:none}
+.trilha button{
+  appearance:none;-webkit-appearance:none;background:none;border:0;font:inherit;
+  font-size:12.5px;font-weight:600;letter-spacing:-.006em;
+  color:var(--texto3);cursor:pointer;padding:5px 9px;border-radius:9px;
+  white-space:nowrap;
+  transition:color 160ms var(--curva),background-color 160ms var(--curva);
+}
+.trilha button:hover{color:var(--texto);background:rgba(255,255,255,.06)}
+.trilha button:last-child{color:var(--texto);pointer-events:none}
+.trilha .sep{color:#474c5c;font-size:12px;flex-shrink:0;user-select:none}
+
+/* ── palco ──────────────────────────────────────────────────────────── */
+.palco{
+  position:relative;flex:1;overflow:hidden;touch-action:none;cursor:grab;
+  /* Vinheta discreta: escurece as bordas em vez de clarear o meio, para não
+     competir com a aura, que é quem marca o centro. */
+  background:radial-gradient(115% 95% at 50% 42%, #14161e 0%, #101218 55%, var(--fundo) 100%);
+}
+.palco:active{cursor:grabbing}
+.mundo{position:absolute;left:50%;top:50%;width:0;height:0;transform-origin:0 0}
+
+/* Aura: poça de luz presa ao foco (mora DENTRO do mundo, então acompanha o
+   pan e o zoom). É ela que faz o centro parecer elevado com a tela parada. */
+.aura{
+  position:absolute;left:-230px;top:-230px;width:460px;height:460px;
+  border-radius:50%;pointer-events:none;
+  background:radial-gradient(closest-side,rgba(146,166,255,.13),rgba(146,166,255,.045) 46%,transparent 74%);
+}
+
+/* ── raios ──
+   O SVG mora DENTRO do .mundo — assim herda a mesma transformação em vez de
+   receber uma cópia dela. Duas cópias podem divergir; herança não pode.
+   Tela grande e viewBox centrado no zero: SVG com width:0 tem viewport
+   degenerado e simplesmente não pinta, nem linha vermelha de 3px. */
+.linhas{position:absolute;left:-2000px;top:-2000px;width:4000px;height:4000px;
+  overflow:visible;pointer-events:none}
+.linha{stroke-width:1.4;fill:none;stroke-linecap:round}
+.orbita{fill:none;stroke:rgba(255,255,255,.055);stroke-width:1}
+@keyframes raio-nasce{from{opacity:0}to{opacity:1}}
+.linha,.orbita{animation:raio-nasce 380ms var(--curva) both}
+.grupo-raios{transition:opacity 240ms var(--curva)}
+
+/* ── nós ──
+   Peso em REPOUSO é metade da sensação. Todo nó tem a MESMA caixa; a
+   diferença entre foco e satélite é só escala — ou seja, só transform.
+   Isso importa por dois motivos: o texto nunca reflui no meio do movimento
+   (animar width/height faz a linha quebrar de novo a cada quadro), e o
+   satélite chega ao centro CRESCENDO, que é o que dá a sensação de vir
+   para frente. Profundidade de verdade, não uma troca de posição. */
+.no{
+  position:absolute;left:0;top:0;
+  width:var(--cx);height:var(--cx);
+  margin:calc(var(--cx) / -2) 0 0 calc(var(--cx) / -2);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:2px;padding:12px;
+  border-radius:50%;border:1.5px solid var(--borda-sat);
+  /* Duas camadas: a luz vindo de cima (o disco é iluminado, não chapado) e um
+     véu da cor da pasta, pra identidade não morar só no anel. */
+  background:
+    radial-gradient(122% 108% at 50% -14%, var(--tinta,transparent), transparent 68%),
+    linear-gradient(168deg,var(--sat-alto) 0%,var(--sat-baixo) 100%);
+  appearance:none;-webkit-appearance:none;
+  font-family:inherit;font-size:17px;color:var(--texto2);
+  cursor:pointer;text-align:center;touch-action:manipulation;
+  z-index:2;will-change:transform;
+  transition:
+    transform var(--t-mover) var(--curva),
+    opacity 280ms var(--curva),
+    box-shadow 320ms var(--curva),
+    border-color 320ms var(--curva),
+    color 320ms var(--curva);
+  /* Sombra em duas camadas + fio de luz na aresta de cima: no escuro a
+     sombra sozinha some, quem separa o disco do fundo é o fio claro. */
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.05),
+    0 10px 20px -8px rgba(0,0,0,.7),
+    0 0 20px -10px var(--brilho,transparent);
+}
+/* A superfície do foco é uma CAMADA por cima, não outra cor de fundo.
+   Gradiente não interpola em transição — trocar `background` estalaria bem no
+   meio do deslize. Trocando a opacidade de uma camada, ele acende. */
+.no::before{
+  content:'';position:absolute;inset:0;border-radius:50%;pointer-events:none;
+  background:
+    radial-gradient(122% 108% at 50% -14%, var(--tinta2,transparent), transparent 70%),
+    linear-gradient(168deg,var(--foco-alto) 0%,var(--foco-baixo) 100%);
+  opacity:0;transition:opacity 340ms var(--curva);
+}
+.no-foco::before{opacity:1}
+.no-foco{
+  z-index:6;
+  color:var(--texto);
+  border-color:var(--borda-foco);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255,255,255,.14),
+    0 26px 50px -14px rgba(0,0,0,.9),
+    0 6px 16px -6px rgba(0,0,0,.6),
+    0 0 64px -10px var(--brilho,transparent);
+  transition-timing-function:var(--curva-foco);
+}
+.no-saindo{pointer-events:none;z-index:1}
+
+/* Ordem importa: :active depois de :hover para ganhar dele. Ambos precisam de
+   !important porque o transform de posição vive no style inline. */
+@media(hover:hover){
+  .no:hover{transform:var(--tr) scale(calc(var(--esc) * 1.055)) !important;transition-duration:200ms}
+  .no:hover .anel{opacity:.9}
+}
+.no:active{transform:var(--tr) scale(calc(var(--esc) * .955)) !important;transition-duration:120ms}
+
+/* position:relative é obrigatório, não enfeite: a camada ::before do foco é
+   posicionada e, por ordem de pintura, cobriria qualquer irmão em fluxo
+   normal. Sem isto o nome do foco some — e some SÓ o nome, porque o contador
+   tem transform e por isso já sobe pra camada posicionada. */
+.no-rotulo,.no-cont{position:relative;z-index:1}
+.no-rotulo{
+  font-size:1em;font-weight:600;line-height:1.16;letter-spacing:-.015em;
+  overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;
+  word-break:break-word;
+}
+/* Nome comprido no lugar de nome curto quebra o desenho. Um passo de escada
+   a menos de corpo resolve sem precisar cortar a palavra. */
+.nome-longo .no-rotulo{font-size:.84em}
+
+/* O contador é o único texto que NÃO acompanha a escala do nó por inteiro —
+   a 0.72 ele viraria poeira de 8px. A contra-escala é transform, então
+   continua sendo transição barata e anima junto, sem estalo. */
+.no-cont{
+  font-size:11.5px;font-weight:650;color:var(--texto4);
+  font-variant-numeric:tabular-nums;letter-spacing:.01em;
+  transform:scale(1);
+  transition:transform var(--t-mover) var(--curva),color 320ms var(--curva);
+}
+.no-sat .no-cont{transform:scale(1.26)}
+.no-foco .no-cont{color:var(--texto3)}
+
+/* Anel de cor: a cor da pasta contorna, não preenche. Com 8 cores diferentes
+   na tela, preencher viraria festa junina. No escuro ele ganha bloom — é o
+   único lugar onde o brilho vira identidade em vez de enfeite. */
+.anel{
+  position:absolute;inset:-7px;border-radius:50%;
+  border:2px solid var(--cor,transparent);
+  opacity:.62;transform:scale(.955);
+  box-shadow:0 0 10px -1px var(--brilho,transparent);
+  transition:opacity 320ms var(--curva),transform var(--t-mover) var(--curva),
+             box-shadow 320ms var(--curva);
+  pointer-events:none;
+}
+.no-foco .anel{
+  opacity:1;transform:scale(1);
+  box-shadow:0 0 18px -1px var(--brilho,transparent),
+             inset 0 0 14px -4px var(--brilho,transparent);
+}
+
+/* Pontinhos = quantas subpastas tem lá dentro. Profundidade anunciada sem
+   precisar abrir. Herdam a cor da pasta para não virarem sujeira cinza. */
+.pontos{
+  position:absolute;bottom:-13px;left:50%;transform:translateX(-50%);
+  display:flex;gap:4px;pointer-events:none;
+}
+.pontos i{
+  width:4.5px;height:4.5px;border-radius:50%;
+  background:var(--cor,var(--texto4));opacity:.7;display:block;
+}
+
+/* Seta de subir, só quando há para onde subir. */
+.subir{
+  position:absolute;top:12px;left:50%;transform:translateX(-50%);
+  font-size:13px;line-height:1;color:var(--texto3);pointer-events:none;
+  z-index:1;
+}
+
+/* ── vazio ── */
+.vazio{
+  position:absolute;left:50%;top:calc(50% + 104px);transform:translateX(-50%);
+  font-size:12.5px;font-weight:500;color:var(--texto4);white-space:nowrap;
+  opacity:0;transition:opacity 320ms var(--curva);
+}
+.vazio.on{opacity:1}
+
+/* ── rodapé ── */
+.rodape{
+  position:absolute;left:0;right:0;bottom:0;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  padding:14px;pointer-events:none;
+}
+.dica,.btn-enq{
+  background:linear-gradient(180deg,rgba(46,50,62,.92),rgba(28,31,39,.92));
+  border:1px solid rgba(255,255,255,.09);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 8px 20px -8px rgba(0,0,0,.8);
+  pointer-events:auto;
+}
+.dica{
+  font-size:11.5px;font-weight:500;color:var(--texto3);text-align:center;
+  border-radius:18px;padding:7px 14px;white-space:nowrap;
+  transition:opacity 400ms var(--curva);
+}
+.btn-enq{
+  color:var(--texto2);width:36px;height:36px;border-radius:50%;
+  cursor:pointer;font-size:14px;line-height:1;
+  transition:transform 140ms var(--curva),border-color 160ms var(--curva);
+}
+.btn-enq:hover{border-color:rgba(255,255,255,.2)}
+.btn-enq:active{transform:scale(.94)}
+
+@media(max-width:640px){
+  .no{font-size:15.5px;padding:10px}
+  .no-cont{font-size:11px}
+  .no-sat .no-cont{transform:scale(1.22)}
+  .vazio{top:calc(50% + 88px)}
+  /* Numa tela de 360px a dica não cabe numa linha só; deixa quebrar em vez
+     de empurrar o botão de enquadrar pra fora. */
+  .dica{white-space:normal;max-width:min(100%,300px)}
+}
+</style>
+</head>
+<body>
+
+<nav class="trilha" id="trilha"></nav>
+
+<div class="palco" id="palco">
+  <div class="mundo" id="mundo">
+    <div class="aura"></div>
+    <svg class="linhas" id="linhas" viewBox="-2000 -2000 4000 4000">
+      <defs>
+        <!-- Raio que nasce forte na borda do foco e se apaga chegando ao
+             satélite: um gradiente radial em coordenadas do mundo serve os
+             oito raios de uma vez, sem um degradê por linha. -->
+        <radialGradient id="gRaio" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="240">
+          <stop offset="0.18" stop-color="#ffffff" stop-opacity="0.38"/>
+          <stop offset="1"    stop-color="#ffffff" stop-opacity="0.14"/>
+        </radialGradient>
+      </defs>
+    </svg>
+  </div>
+  <div class="vazio" id="vazio">nada aqui dentro ainda</div>
+  <div class="rodape">
+    <span class="dica" id="dica">toque numa bolinha pra entrar · toque no centro pra voltar</span>
+    <button class="btn-enq" id="btnEnq" title="Enquadrar">⛶</button>
+  </div>
+</div>
+
+<script>
+/* ══════════════════════════════════════════════════════════════════════
+   PROTÓTIPO — visualização orbital do Vox
+   Não é o app. É uma maquete pra sentir o movimento antes de codar no
+   index.html. Dados falsos, imitando a estrutura real de pastas.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* Cores calibradas pra fundo escuro: as originais (#10b981, #3b82f6…) são
+   de tema claro e no escuro pulam da tela. Estas têm luminosidade um pouco
+   mais alta e saturação um pouco mais baixa — brilham sem gritar. */
+const CORES=['#4fd6a0','#5fa2f7','#a58ff5','#f59b53','#f07fb0','#48c9db','#e0bd52','#f4788b'];
+const COR_RAIZ='#9aa1b8';   /* a raiz não tem cor de pasta; ganha um cinza-azulado */
+
+// Árvore de mentira, no mesmo formato do app real: {id,nome,cor,paiId}
+const PASTAS=[
+  {id:'consultas', nome:'Consultas',  cor:CORES[0], paiId:null, cards:34},
+  {id:'reunioes',  nome:'Reuniões',   cor:CORES[1], paiId:null, cards:12},
+  {id:'projetos',  nome:'Projetos',   cor:CORES[2], paiId:null, cards:3},
+  {id:'estudos',   nome:'Estudos',    cor:CORES[3], paiId:null, cards:21},
+  {id:'pessoal',   nome:'Pessoal',    cor:CORES[4], paiId:null, cards:8},
+  {id:'ideias',    nome:'Ideias soltas', cor:CORES[5], paiId:null, cards:17},
+
+  {id:'p_vox',     nome:'Vox — My Transcriber', cor:CORES[5], paiId:'projetos', cards:9},
+  {id:'p_cliente', nome:'Cliente Almeida',      cor:CORES[6], paiId:'projetos', cards:14},
+  {id:'p_livro',   nome:'Livro',                cor:CORES[7], paiId:'projetos', cards:6},
+
+  {id:'v_bugs',    nome:'Bugs relatados', cor:CORES[0], paiId:'p_vox', cards:23},
+  {id:'v_ideias',  nome:'Ideias de função', cor:CORES[1], paiId:'p_vox', cards:11},
+  {id:'v_textos',  nome:'Textos da interface', cor:CORES[2], paiId:'p_vox', cards:5},
+  {id:'v_bugs_ios',nome:'Só no iPad', cor:CORES[3], paiId:'v_bugs', cards:4},
+
+  {id:'r_sem',     nome:'Semanais', cor:CORES[6], paiId:'reunioes', cards:7},
+  {id:'r_cli',     nome:'Com cliente', cor:CORES[7], paiId:'reunioes', cards:5},
+
+  {id:'c_2026',    nome:'2026', cor:CORES[1], paiId:'consultas', cards:19},
+  {id:'c_2025',    nome:'2025', cor:CORES[2], paiId:'consultas', cards:15},
+];
+
+const RAIZ={id:null,nome:'Tudo',cor:null,paiId:undefined,cards:0};
+const acha=id=>id===null?RAIZ:PASTAS.find(p=>p.id===id);
+const filhos=id=>PASTAS.filter(p=>p.paiId===id);
+const totalCards=id=>{
+  const p=acha(id);
+  let n=(p&&p.cards)||0;
+  filhos(id).forEach(f=>n+=totalCards(f.id));
+  return n;
+};
+
+/* Hex -> rgba. O brilho precisa da cor da pasta com alfa, e montar isso em
+   CSS dependeria de color-mix(), que nem todo WebKit em uso tem. */
+function comAlfa(hex,a){
+  const h=hex.replace('#','');
+  const c=h.length===3?h.split('').map(x=>x+x).join(''):h;
+  const n=parseInt(c,16);
+  return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;
+}
+
+/* ── estado ── */
+let foco=null;            // id da pasta no centro
+let camX=0,camY=0,camS=1; // pan e zoom do palco
+let subindo=false;        // direção do último movimento (muda como as coisas nascem)
+const elems=new Map();    // id -> elemento vivo, pra reaproveitar e o CSS animar
+const saindo=new Map();   // id -> elemento em fuga, resgatável se voltar rápido
+
+const palco=document.getElementById('palco');
+const mundo=document.getElementById('mundo');
+const svg=document.getElementById('linhas');
+const gradRaio=document.getElementById('gRaio');
+const trilhaEl=document.getElementById('trilha');
+const vazioEl=document.getElementById('vazio');
+let grupoRaios=null;
+
+/* ── layout radial ─────────────────────────────────────────────────────
+   O foco fica em (0,0). Os filhos se distribuem num anel.
+   O raio cresce com a quantidade: 4 filhos ficam perto, 12 ficam largos —
+   assim nunca encostam um no outro, em nenhuma tela.
+   Começa às 12h e anda no sentido horário: dá pra prever onde a próxima
+   vai nascer, o que faz a coisa parecer ordenada em vez de sorteada.      */
+const ESC_SAT=0.72;       // satélite = 72% do foco. Hierarquia forte e legível.
+function medidas(){
+  const peq=window.innerWidth<=640;
+  // Uma única fonte de verdade: o JS escreve o tamanho da caixa no CSS, e o
+  // CSS lê. Antes o mesmo número vivia em dois lugares (aqui e na media
+  // query); estavam de acordo, mas nada garantia que continuassem.
+  const cx=peq?108:136;
+  document.documentElement.style.setProperty('--cx',cx+'px');
+  return {
+    peq, cx, escSat:ESC_SAT,
+    rFoco:cx/2,             // metade do nó do centro
+    rSat:cx*ESC_SAT/2,      // metade do satélite
+    porNo:peq?60:78,        // arco que cada satélite precisa pra não encostar
+    /* O vão entre as duas bordas é onde o raio cabe, e é o número mais
+       apertado do arquivo. Antes valia 34 nas duas telas — e 34 nunca
+       coube: o raio começa 9px depois do foco e para 8px antes do satélite,
+       sobrando 17px, abaixo do mínimo de 22 pra existir. No desktop a conta
+       se salvava porque sobrava tela e o anel era empurrado pra fora; no
+       celular o anel ficava no piso e NENHUM raio era desenhado. Medido:
+       6 raios de 28px agora, contra 0 antes. */
+    folga:peq?41:40,
+  };
+}
+function posicoes(n){
+  if(!n)return [];
+  const m=medidas();
+  const palcoR=palco.getBoundingClientRect();
+  // Teto: o maior anel que ainda cabe na tela, com margem pro anel de cor.
+  // É isso que impede o satélite de nascer fora da vista num celular estreito.
+  const teto=Math.min(palcoR.width,palcoR.height)/2-m.rSat-14;
+  // Piso: perto o suficiente pra leitura, longe o suficiente pra caber o raio.
+  const piso=m.rFoco+m.rSat+m.folga;
+  // Necessário: com muitos filhos o anel precisa crescer, senão eles colidem.
+  const preciso=(m.porNo*n)/(2*Math.PI);
+  const base=Math.max(piso,preciso);
+  // Sobrou espaço? O anel toma parte dele. Sem isso, uma pasta com 3 filhos
+  // ficaria com as bolinhas grudadas no centro numa tela de desktop — cabendo,
+  // mas parecendo apertada. E com o anel colado não sobra raio pra desenhar.
+  const raio=teto>base ? base+(teto-base)*0.38 : Math.max(piso,Math.min(base,teto));
+  return Array.from({length:n},(_,i)=>{
+    const ang=-Math.PI/2+(i*2*Math.PI/n);
+    return {x:Math.cos(ang)*raio,y:Math.sin(ang)*raio,raio};
+  });
+}
+
+function aplicarCam(){
+  // Só o .mundo recebe a transformação; o SVG está dentro dele e vai junto.
+  mundo.style.transform=`translate(${camX}px,${camY}px) scale(${camS})`;
+}
+
+/* ── desenho ──────────────────────────────────────────────────────────
+   A graça está aqui: os elementos que continuam existindo NÃO são
+   recriados. Só ganham posição/escala novas — e a transição do CSS faz o
+   resto. É por isso que o nó tocado desliza até o centro em vez de piscar
+   lá. Nada teleporta.                                                    */
+function desenhar(){
+  const p=acha(foco);
+  const fs=filhos(foco);
+  const pos=posicoes(fs.length);
+  const vistos=new Set();
+
+  // De onde a câmera "veio": a posição que o novo foco ocupava antes. É a
+  // partir dela que os nós que saem são empurrados pra fora — o que faz a
+  // cena inteira ler como "voamos pra dentro daquela bolinha".
+  const jaEra=elems.get(chave(foco));
+  const oX=jaEra?(+jaEra.dataset.x||0):0;
+  const oY=jaEra?(+jaEra.dataset.y||0):0;
+
+  // 1. o foco, no meio
+  vistos.add(chave(foco));
+  no(foco,p,0,0,true,0);
+
+  // 2. os filhos, no anel
+  fs.forEach((f,i)=>{
+    vistos.add(chave(f.id));
+    no(f.id,f,pos[i].x,pos[i].y,false,i);
+  });
+
+  // 3. quem não faz mais parte da cena sai empurrado pra longe do novo foco
+  elems.forEach((el,k)=>{
+    if(vistos.has(k))return;
+    elems.delete(k);
+    despachar(el,k,oX,oY);
+  });
+
+  linhas(pos);
+  trilha();
+  vazioEl.classList.toggle('on',fs.length===0);
+  subindo=false;
+}
+
+const chave=id=>id===null?'__raiz__':id;
+
+/* Saída dirigida: o nó não some no lugar, ele foge do ponto pra onde a
+   câmera foi. Descendo, todos se afastam da bolinha escolhida; subindo, o
+   ponto é o centro e a ninhada toda se espalha pra fora. Mesma conta,
+   dois sentidos. */
+function despachar(el,k,oX,oY){
+  const x=+el.dataset.x||0, y=+el.dataset.y||0;
+  const dx=x-oX, dy=y-oY;
+  const d=Math.hypot(dx,dy);
+  const fuga=d>1?70:0;
+  const fx=x+(d?dx/d:0)*fuga, fy=y+(d?dy/d:0)*fuga;
+  el.classList.add('no-saindo');
+  el.style.transitionDelay='';
+  el.style.opacity='0';
+  el.style.transform=`translate(${fx}px,${fy}px) scale(${(+el.dataset.esc||1)*0.82})`;
+  saindo.set(k,el);
+  clearTimeout(el._t);
+  el._t=setTimeout(()=>{el.remove();if(saindo.get(k)===el)saindo.delete(k)},320);
+}
+
+function no(id,dados,x,y,ehFoco,ordem){
+  const k=chave(id);
+  let el=elems.get(k);
+  let nasceu=false;
+
+  if(!el){
+    // Resgate: se o nó ainda está em fuga (clique rápido de ida e volta),
+    // agarra o mesmo elemento em vez de criar um sósia. Sem isso, dois nós
+    // iguais se sobrepõem por 300ms e a cena pisca.
+    el=saindo.get(k);
+    if(el){
+      clearTimeout(el._t);
+      saindo.delete(k);
+      el.classList.remove('no-saindo');
+    }else{
+      nasceu=true;
+      el=document.createElement('button');
+      el.type='button';
+      el.className='no';
+      el.innerHTML='<span class="anel"></span>'+
+        '<span class="subir"></span>'+
+        '<span class="no-rotulo"></span>'+
+        '<span class="no-cont"></span>'+
+        '<span class="pontos"></span>';
+      el.addEventListener('click',()=>tocar(id));
+      mundo.appendChild(el);
+    }
+    elems.set(k,el);
+  }
+
+  const esc=ehFoco?1:ESC_SAT;
+  const tr=`translate(${x}px,${y}px)`;
+  el.dataset.x=x; el.dataset.y=y; el.dataset.esc=esc;
+  el.style.setProperty('--tr',tr);
+  el.style.setProperty('--esc',esc);
+  el.classList.toggle('no-foco',ehFoco);
+  el.classList.toggle('no-sat',!ehFoco);
+
+  const cor=dados.cor||COR_RAIZ;
+  el.style.setProperty('--cor',cor);
+  el.style.setProperty('--brilho',comAlfa(cor,ehFoco?0.6:0.35));
+  el.style.setProperty('--tinta',comAlfa(cor,0.115));   // véu no disco do satélite
+  el.style.setProperty('--tinta2',comAlfa(cor,0.16));   // idem, na camada do foco
+
+  el.querySelector('.no-rotulo').textContent=dados.nome;
+  el.classList.toggle('nome-longo',dados.nome.length>16);
+  const n=id===null?PASTAS.reduce((s,v)=>s+v.cards,0):totalCards(id);
+  el.querySelector('.no-cont').textContent=n?n+' cards':'';
+  el.querySelector('.subir').textContent=(ehFoco&&dados.paiId!==undefined)?'↑':'';
+
+  // pontinhos de profundidade — no máximo 5, senão vira poeira
+  const nf=filhos(id).length;
+  el.querySelector('.pontos').innerHTML=(!ehFoco&&nf)
+    ? '<i></i>'.repeat(Math.min(nf,5)) : '';
+
+  if(nasceu){
+    // De onde o nó nasce diz o que aconteceu. Descendo, os filhos brotam de
+    // perto do centro e se abrem em leque — a pasta abriu. Subindo, vêm de
+    // fora pra dentro e o novo foco encolhe até caber, como se a caixa que
+    // nos continha tivesse se fechado. Nada nasce de scale(0).
+    let nx,ny,ne;
+    if(ehFoco){ nx=0; ny=0; ne=subindo?1.18:0.94; }
+    else if(subindo){ nx=x*1.14; ny=y*1.14; ne=esc*1.04; }
+    else { nx=x*0.34; ny=y*0.34; ne=esc*0.9; }
+    el.style.transition='none';
+    el.style.opacity='0';
+    el.style.transform=`translate(${nx}px,${ny}px) scale(${ne})`;
+    // Entrada escalonada: 26ms entre um e outro. É o que faz ler como
+    // "abriu em leque" em vez de "apareceu tudo de uma vez".
+    const atraso=ehFoco?0:50+(ordem||0)*26;
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      el.style.transition='';
+      el.style.transitionDelay=atraso+'ms';
+      el.style.opacity='1';
+      el.style.transform=`${tr} scale(${esc})`;
+      clearTimeout(el._d);
+      el._d=setTimeout(()=>{el.style.transitionDelay=''},atraso+520);
+    }));
+  }else{
+    el.style.opacity='1';
+    el.style.transitionDelay='';
+    el.style.transform=`${tr} scale(${esc})`;
+  }
+}
+
+/* Raio destacado: começa DEPOIS da borda do foco e termina ANTES da borda do
+   satélite. Linha encostando nos dois círculos fica pesada e suja; com
+   folga vira um raio, e o desenho respira. */
+const RAIO_MIN_VISIVEL=18;  // abaixo disso é toquinho, não raio
+const NS='http://www.w3.org/2000/svg';
+function linhas(pos){
+  const m=medidas();
+  const folgaFoco=m.rFoco+(m.peq?7:9);
+  const folgaSat =m.rSat +(m.peq?6:8);
+  const g=document.createElementNS(NS,'g');
+  g.setAttribute('class','grupo-raios');
+
+  if(pos.length){
+    const raio=pos[0].raio;
+    gradRaio.setAttribute('r',Math.max(60,raio));
+    // Órbita: um fio de cabelo mostrando que aqueles nós são irmãos, no
+    // mesmo nível. Responde "isso aqui é um conjunto?" com um traço só.
+    const c=document.createElementNS(NS,'circle');
+    c.setAttribute('class','orbita');
+    c.setAttribute('r',raio.toFixed(1));
+    c.style.animationDelay='40ms';
+    g.appendChild(c);
+  }
+
+  pos.forEach((p,i)=>{
+    const d=Math.hypot(p.x,p.y);
+    const comp=d-folgaFoco-folgaSat;
+    // Se o raio não tem comprimento pra ser um raio, não desenha. Um risco
+    // de 12px entre dois círculos não informa nada — só suja.
+    if(comp<RAIO_MIN_VISIVEL)return;
+    const ux=p.x/d, uy=p.y/d;
+    const l=document.createElementNS(NS,'line');
+    l.setAttribute('class','linha');
+    l.setAttribute('stroke','url(#gRaio)');
+    l.setAttribute('x1',(ux*folgaFoco).toFixed(1));
+    l.setAttribute('y1',(uy*folgaFoco).toFixed(1));
+    l.setAttribute('x2',(ux*(d-folgaSat)).toFixed(1));
+    l.setAttribute('y2',(uy*(d-folgaSat)).toFixed(1));
+    // Mesmo escalonamento dos satélites: o raio acende junto com a bolinha
+    // que ele aponta, não antes.
+    l.style.animationDelay=(50+i*26)+'ms';
+    g.appendChild(l);
+  });
+
+  svg.appendChild(g);
+  // O grupo antigo sai desbotando em vez de sumir no mesmo quadro — senão os
+  // raios piscam enquanto os nós ainda estão deslizando.
+  if(grupoRaios){
+    const velho=grupoRaios;
+    velho.style.opacity='0';
+    setTimeout(()=>velho.remove(),260);
+  }
+  grupoRaios=g;
+}
+
+function trilha(){
+  const caminho=[];
+  let cur=foco;
+  while(cur!==undefined){
+    const p=acha(cur);
+    if(!p)break;
+    caminho.unshift(p);
+    if(p.paiId===undefined)break;
+    cur=p.paiId;
+  }
+  trilhaEl.innerHTML=caminho.map((p,i)=>
+    (i?'<span class="sep">›</span>':'')+
+    `<button data-id="${p.id===null?'':p.id}">${p.nome}</button>`
+  ).join('');
+  [...trilhaEl.querySelectorAll('button')].forEach(b=>{
+    b.onclick=()=>irPara(b.dataset.id||null);
+  });
+  trilhaEl.scrollLeft=trilhaEl.scrollWidth;
+}
+
+/* ── interação ── */
+function tocar(id){
+  if(id===foco){                      // tocar no centro sobe um nível
+    const p=acha(foco);
+    if(p&&p.paiId!==undefined)irPara(p.paiId);
+    return;
+  }
+  irPara(id);
+}
+function irPara(id){
+  if(id===foco)return;
+  const atual=acha(foco);
+  // Subiu se o foco de agora é pai do foco de antes. Guardado antes da troca.
+  subindo=!!(atual&&atual.paiId===id);
+  foco=id;
+  camX=0;camY=0;                       // recentraliza a câmera junto
+  aplicarCam();
+  desenhar();
+  if(navigator.vibrate)try{navigator.vibrate(8)}catch(e){}
+}
+
+/* ── pan e zoom ── */
+const pts=new Map();
+let pan=false,pX=0,pY=0,oX=0,oY=0,pinch=null,pinchS=1;
+palco.addEventListener('pointerdown',e=>{
+  if(e.target.closest('.no')||e.target.closest('.rodape'))return;
+  try{palco.setPointerCapture(e.pointerId)}catch(err){}
+  pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pts.size===1){pan=true;pX=e.clientX;pY=e.clientY;oX=camX;oY=camY}
+  else if(pts.size===2){
+    pan=false;
+    const a=[...pts.values()];
+    pinch=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);pinchS=camS;
+  }
+});
+palco.addEventListener('pointermove',e=>{
+  if(!pts.has(e.pointerId))return;
+  pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pts.size>=2&&pinch){
+    const a=[...pts.values()];
+    const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);
+    camS=Math.min(2.2,Math.max(0.45,pinchS*(d/pinch)));
+    aplicarCam();return;
+  }
+  if(pan){camX=oX+(e.clientX-pX);camY=oY+(e.clientY-pY);aplicarCam()}
+});
+const solta=e=>{
+  pts.delete(e.pointerId);
+  if(pts.size<2)pinch=null;
+  if(!pts.size)pan=false;
+  else if(pts.size===1){const[p]=[...pts.values()];pan=true;pX=p.x;pY=p.y;oX=camX;oY=camY}
+};
+palco.addEventListener('pointerup',solta);
+palco.addEventListener('pointercancel',solta);
+palco.addEventListener('wheel',e=>{
+  e.preventDefault();
+  camS=Math.min(2.2,Math.max(0.45,camS*(e.deltaY<0?1.1:0.9)));
+  aplicarCam();
+},{passive:false});
+
+document.getElementById('btnEnq').onclick=()=>{
+  camX=0;camY=0;camS=1;aplicarCam();
+};
+window.addEventListener('resize',()=>desenhar());
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'||e.key==='Backspace'){
+    const p=acha(foco);
+    if(p&&p.paiId!==undefined)irPara(p.paiId);
+  }
+});
+
+/* ── começa ── */
+aplicarCam();
+desenhar();
+setTimeout(()=>{document.getElementById('dica').style.opacity='0'},6000);
+</script>
+</body>
+</html>

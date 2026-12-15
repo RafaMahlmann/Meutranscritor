@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-tema="claro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vox · Pastas P2+P3 — os quatro momentos, no tamanho certo da linha</title>
+<style>
+/* ══════════════════════════════════════════════════════════════════════════
+   TOKENS — copiados do index.html (medidos com getComputedStyle em 25/08)
+   ══════════════════════════════════════════════════════════════════════════ */
+:root{
+  --bg:#f2f2f7; --bg-card:#ffffff; --bg-input:rgba(118,118,128,0.12);
+  --border:rgba(0,0,0,0.07); --border2:rgba(0,0,0,0.12);
+  --text:#1d1d1f; --text2:#48484a; --text3:#8e8e93; --text4:#aeaeb2;
+  --accent:#0e8a8f; --accent-glow:rgba(14,138,143,0.20); --danger:#ff3b30;
+  --shadow-card:0 1px 3px rgba(0,0,0,0.07),0 5px 18px rgba(0,0,0,0.07);
+  --font:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  --saida:cubic-bezier(.22,1,.36,1);
+  --painel:288px;      /* P2 no desktop: 252 + 36 */
+  --linha:36px;        /* P2: densidade do Gmail */
+  --vel:1;             /* multiplicador da câmera lenta */
+  /* tempos — todos passam pelo multiplicador */
+  --d-plaq:calc(190ms * var(--vel));
+  --d-filho:calc(240ms * var(--vel));
+  --d-varre:calc(300ms * var(--vel));
+  --d-soco:calc(260ms * var(--vel));
+  --d-anel:calc(340ms * var(--vel));
+  --d-flip:calc(230ms * var(--vel));
+  --d-menu:calc(200ms * var(--vel));
+  --d-press:calc(110ms * var(--vel));
+}
+html[data-tema="escuro"]{
+  --bg:#131315; --bg-card:#212124; --bg-input:rgba(255,255,255,0.10);
+  --border:rgba(255,255,255,0.11); --border2:rgba(255,255,255,0.18);
+  --text:#f5f5f7; --text2:#cfcfd4; --text3:#9d9da4; --text4:#8a8a93;
+  --shadow-card:0 1px 3px rgba(0,0,0,0.55),0 6px 22px rgba(0,0,0,0.55);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);
+  -webkit-font-smoothing:antialiased;padding:0 0 90px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+h1{font-size:25px;margin:0 0 6px;letter-spacing:-.4px;line-height:1.2}
+h2{font-size:19px;margin:46px 0 4px;letter-spacing:-.2px}
+h3{font-size:14px;margin:16px 0 6px}
+p{line-height:1.6;color:var(--text2);font-size:14px;margin:8px 0;max-width:74ch}
+.sub{color:var(--text3);font-size:13px}
+code{background:var(--bg-input);padding:1px 5px;border-radius:5px;font-size:12px}
+b{color:var(--text)}
+.caixa{background:var(--bg-card);border:1px solid var(--border);border-radius:20px;
+  padding:18px;box-shadow:var(--shadow-card);margin-top:14px}
+.duo{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+.rot{font-size:11px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:var(--text4);margin-bottom:7px}
+.nota{font-size:12.5px;color:var(--text3);line-height:1.55;margin-top:10px;
+  border-top:1px dashed var(--border2);padding-top:9px}
+.nota b{color:var(--text2)}
+.selo{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.5px;color:#fff;
+  background:var(--accent);border-radius:6px;padding:2px 8px;vertical-align:2px;margin-right:7px}
+.selo.fora{background:var(--danger)}
+.selo.ok{background:#0b7a5c}
+
+/* ── barra de controle ── */
+.topo{position:sticky;top:0;z-index:80;background:var(--bg);border-bottom:1px solid var(--border);
+  padding:10px 0;margin-bottom:18px}
+.ctrls{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.btn{background:var(--bg-card);border:1px solid var(--border2);color:var(--text2);border-radius:10px;
+  padding:7px 12px;font-family:var(--font);font-size:12.5px;font-weight:600;cursor:pointer;
+  transition:transform var(--d-press) var(--saida),background .16s linear,color .16s linear}
+.btn:hover{background:var(--bg-input);color:var(--text)}
+.btn:active{transform:scale(.96)}
+.btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.eti{font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--text4);margin-left:6px}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   O PAINEL P2 + O EMPRÉSTIMO DA P3
+   ══════════════════════════════════════════════════════════════════════════ */
+.painel{width:var(--painel);flex:0 0 auto;background:var(--bg-card);border:1px solid var(--border);
+  border-radius:18px;padding:9px;box-shadow:var(--shadow-card);position:relative}
+.cab{display:flex;align-items:center;justify-content:space-between;gap:6px;height:30px;padding:0 2px 0 6px}
+.cab-t{flex:1;font-size:12px;font-weight:700;letter-spacing:.3px;color:var(--text3);text-transform:uppercase}
+.mais-topo{width:30px;height:30px;border-radius:9px;border:none;background:none;color:var(--text3);
+  font-size:17px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
+  transition:transform var(--d-press) var(--saida),background .15s linear}
+.mais-topo:hover{background:var(--bg-input);color:var(--text)}
+.mais-topo:active{transform:scale(.93)}
+.lista{position:relative}
+
+/* ── A PLAQUETA: UM nó só, que atravessa a lista. Nunca é recriada. ──
+   É ela que carrega a superfície tingida da P3. Duas camadas empilhadas
+   (a cor velha e a nova) para poder trocar de cor só com opacity — degradê
+   não interpola sozinho. */
+.plaqueta{position:absolute;left:0;right:0;top:0;height:var(--linha);border-radius:9px;
+  z-index:0;pointer-events:none;opacity:0;overflow:hidden;
+  transition:transform var(--d-plaq) var(--saida),height var(--d-plaq) var(--saida),opacity calc(150ms*var(--vel)) linear}
+.plaqueta.on{opacity:1}
+.pl-cam{position:absolute;inset:0}
+.pl-b{opacity:0;transition:opacity var(--d-plaq) linear}
+/* O fio de luz da quina de cima — o MESMO recurso do card colorido
+   (.card[data-tc]::after no index.html), 1px, sem custo nenhum. */
+.plaqueta::after{content:'';position:absolute;inset:0 0 auto 0;height:1px;z-index:3;
+  background:linear-gradient(90deg,transparent,var(--quina),transparent)}
+/* Sombra da cor no chão, na escala da linha (no card ela tem 30px de borrão;
+   aqui isso invadiria a linha de baixo). No escuro vira halo — brilho só
+   funciona no escuro. */
+.plaqueta{box-shadow:0 3px 9px -6px var(--ca-sombra)}
+html[data-tema="escuro"] .plaqueta{box-shadow:0 0 14px -6px var(--ca-sombra),inset 0 0 0 1px rgba(255,255,255,.07)}
+
+/* ── LINHA DE PASTA (P2: 36px, bolinha de volta) ── */
+.fi{position:relative;z-index:1;display:flex;align-items:center;gap:7px;width:100%;
+  min-height:var(--linha);padding:4px 26px 4px 34px;border-radius:9px;
+  background:none;border:none;cursor:pointer;color:var(--text);margin-bottom:2px;
+  transition:background .16s linear,color var(--d-plaq) linear,transform var(--d-press) var(--saida)}
+.fi[data-lvl="1"]{padding-left:46px}
+.fi[data-lvl="2"]{padding-left:58px}
+.fi:not(.ativa):hover{background:var(--bg-input)}
+.fi:active{transform:scale(.985)}
+.fi.ativa{color:var(--tc-txt)}
+/* CUIDADO: aqui o `.mais` NÃO pode entrar junto. Ele nasce com opacity:0 e só
+   aparece no hover; dar opacity ao grupo inteiro deixava o "⋯" desenhado
+   permanentemente EM CIMA do contador na linha aberta (o "31" virava "3⋯").
+   Achado tirando print do próprio mockup — o tipo de coisa que só aparece
+   olhando. */
+.fi.ativa .cnt,.fi.ativa .seta{color:var(--tc-txt);opacity:.62}
+.fi.ativa .mais{color:var(--tc-txt)}
+/* alvo invisível da bolinha: 30 x altura da linha */
+.alvo{position:absolute;left:calc(4px + var(--lvl,0)*12px);top:0;bottom:0;width:30px;
+  border:none;background:none;padding:0;cursor:pointer;z-index:4;
+  -webkit-tap-highlight-color:transparent;touch-action:none;-webkit-user-select:none;user-select:none}
+.pt{position:absolute;left:calc(14px + var(--lvl,0)*12px);top:50%;width:9px;height:9px;margin-top:-4.5px;
+  z-index:2;pointer-events:none}
+.bolinha{position:absolute;inset:0;border-radius:50%;background:var(--ca);
+  box-shadow:0 0 0 1px rgba(0,0,0,.07) inset;transition:transform .18s var(--saida)}
+html[data-tema="escuro"] .bolinha{box-shadow:none}
+/* Na linha ABERTA a bolinha some dentro da própria superfície: ela é --ca e o
+   fundo dela é a mesma cor mais clara. Medido no print, não achado. Um fio de
+   1,5px na cor do texto separa as duas sem inventar cor nova — e é presença em
+   repouso, não movimento. */
+.fi.ativa .bolinha,html[data-tema="escuro"] .fi.ativa .bolinha{box-shadow:0 0 0 1.5px var(--halo-dot)}
+.alvo:hover ~ .pt .bolinha{transform:scale(1.3)}
+.anel{position:absolute;inset:0;border-radius:50%;border:1.5px solid var(--ca);opacity:0;pointer-events:none}
+.seta{width:12px;flex:0 0 12px;display:inline-flex;align-items:center;justify-content:center;
+  font-size:9px;color:var(--text4);transition:transform calc(200ms*var(--vel)) var(--saida)}
+.seta.aberta{transform:rotate(90deg)}
+.nome{font-size:13px;font-weight:500;line-height:1.25;flex:1 1 auto;min-width:0;text-align:left;
+  overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
+.fi[data-estado="2"] .nome,.fi[data-estado="3"] .nome{font-weight:800}
+.fi[data-estado="3"]{box-shadow:inset 0 0 0 1.5px var(--ca)}
+.cnt{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--text3);
+  font-weight:600;font-variant-numeric:tabular-nums;transition:opacity .12s linear;pointer-events:none}
+.fi:hover .cnt{opacity:0}
+.mais{position:absolute;right:2px;top:0;bottom:0;width:24px;display:flex;align-items:center;
+  justify-content:center;opacity:0;font-size:15px;color:var(--text4);cursor:pointer;
+  z-index:3;transition:opacity .12s linear}
+.fi:hover .mais{opacity:.6}
+body.toque .mais{opacity:.55}
+/* No dedo o "⋯" fica sempre visível, então o contador não pode mais dividir a
+   vaga com ele — cada um ganha a sua, e a linha paga 28px por isso. Sem este
+   padding o número encostava na última letra do nome a 272px: apareceu no
+   print de 360px, não na minha cabeça. */
+body.toque .fi{padding-right:56px}
+body.toque .cnt{right:30px}
+body.toque .fi:hover .cnt{opacity:1}
+body.toque{--linha:40px}   /* no dedo a linha volta para 40px */
+
+/* ── camada da tinta: mora DENTRO da plaqueta, recortada por ela ── */
+.varre{position:absolute;inset:0;z-index:2;transform:scaleX(0)}
+.pluma{position:absolute;top:0;bottom:0;width:24px;z-index:2;pointer-events:none;
+  background:linear-gradient(90deg,var(--pluma-c),transparent)}
+
+/* ── filhos entrando/saindo ── */
+@keyframes entra{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@keyframes sai{from{opacity:1}to{opacity:0;transform:translateY(-4px)}}
+.filho-entra{animation:entra var(--d-filho) var(--saida) both}
+.filho-sai{animation:sai calc(120ms*var(--vel)) linear both}
+@keyframes soco{0%{transform:scale(1)}38%{transform:scale(1.5)}100%{transform:scale(1)}}
+@keyframes anelabre{from{transform:scale(1);opacity:.62}to{transform:scale(3.4);opacity:0}}
+.bolinha.soco{animation:soco var(--d-soco) var(--saida)}
+.anel.abre{animation:anelabre var(--d-anel) var(--saida)}
+
+/* ── linha fantasma "Nova pasta" ── */
+.fantasma{position:relative;z-index:1;display:flex;align-items:center;gap:8px;width:100%;
+  min-height:var(--linha);padding:0 10px 0 12px;border-radius:9px;background:none;border:none;
+  color:var(--text4);font-size:12.5px;font-weight:600;font-family:var(--font);cursor:pointer;
+  opacity:.7;transition:opacity .15s linear,background .15s linear,color .15s linear}
+.fantasma:hover{opacity:1;background:var(--bg-input);color:var(--accent)}
+.fantasma .cruz{font-size:14px;line-height:1;width:12px;text-align:center}
+.nome-input{flex:1 1 auto;min-width:0;background:none;border:none;outline:none;color:inherit;
+  font-family:var(--font);font-size:13px;font-weight:500;padding:0}
+
+/* ── paleta que nasce na bolinha ── */
+.paleta{position:absolute;z-index:60;background:var(--bg-card);border:1px solid var(--border);
+  border-radius:13px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:8px;
+  transform-origin:left center;transform:scale(.95) translateY(-3px);opacity:0;
+  transition:transform var(--d-menu) var(--saida),opacity calc(140ms*var(--vel)) linear}
+html[data-tema="escuro"] .paleta{box-shadow:0 10px 30px rgba(0,0,0,.6)}
+.paleta.on{transform:none;opacity:1}
+.paleta .grade8{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.sw{width:26px;height:26px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0;
+  opacity:0;transform:scale(.8)}
+.paleta.on .sw{animation:entra calc(200ms*var(--vel)) var(--saida) both}
+.sw.sel{border-color:var(--text)}
+.menu-topo{position:absolute;z-index:60;background:var(--bg-card);border:1px solid var(--border);
+  border-radius:13px;box-shadow:0 10px 30px rgba(0,0,0,.18);min-width:196px;overflow:hidden;
+  transform-origin:top right;transform:scale(.95);opacity:0;
+  transition:transform var(--d-menu) var(--saida),opacity calc(140ms*var(--vel)) linear}
+html[data-tema="escuro"] .menu-topo{box-shadow:0 10px 30px rgba(0,0,0,.6)}
+.menu-topo.on{transform:none;opacity:1}
+.menu-topo button{display:flex;align-items:center;gap:10px;width:100%;background:none;border:none;
+  padding:10px 14px;font-size:13px;font-family:var(--font);font-weight:500;color:var(--text2);
+  cursor:pointer;text-align:left;opacity:0}
+.menu-topo.on button{animation:entra calc(220ms*var(--vel)) var(--saida) both}
+.menu-topo button:hover{background:var(--bg-input);color:var(--text)}
+.menu-topo hr{border:none;border-top:1px solid var(--border);margin:4px 0}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   PALCO DA SEÇÃO 1 (a conta do disco)
+   ══════════════════════════════════════════════════════════════════════════ */
+.palco{position:relative;overflow:hidden;border-radius:12px;background:var(--bg-card);
+  border:1px solid var(--border2)}
+.palco-carta{width:254px;height:244px}
+.palco-linha{width:270px;height:36px}
+.palco .conteudo{position:relative;z-index:2;padding:9px 12px;font-size:12.5px;color:var(--text2);
+  line-height:1.5;pointer-events:none}
+.palco-linha .conteudo{padding:0 12px 0 30px;height:100%;display:flex;align-items:center;font-size:13px}
+.dot-palco{position:absolute;z-index:3;width:12px;height:12px;border-radius:50%;background:#c9690c;
+  box-shadow:0 0 0 2px var(--bg-card)}
+.palco-carta .dot-palco{right:12px;top:12px}
+.palco-linha .dot-palco{left:10px;top:50%;margin-top:-6px}
+.disco{position:absolute;border-radius:50%;z-index:1;pointer-events:none;opacity:0;
+  background:#feceae;transform:scale(1);
+  transition:transform calc(420ms*var(--vel)) var(--saida),opacity calc(420ms*var(--vel)) linear}
+body.raiox .disco{background:rgba(201,105,12,.13);border:2px solid #c9690c;opacity:1!important}
+html[data-tema="escuro"] .disco{background:#5d2d03}
+html[data-tema="escuro"] body.raiox .disco{background:rgba(244,151,82,.14)}
+
+table{border-collapse:collapse;width:100%;margin-top:12px;font-size:13px;max-width:660px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--border);vertical-align:top}
+th{color:var(--text3);font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+td b{font-variant-numeric:tabular-nums}
+.mau{color:var(--danger);font-weight:700}
+.bom{color:#0b7a5c;font-weight:700}
+html[data-tema="escuro"] .bom{color:#5ee0b0}
+
+.aviso{border-left:3px solid var(--accent);background:var(--accent-glow);padding:11px 15px;
+  border-radius:0 10px 10px 0;margin:14px 0}
+.aviso p{margin:5px 0}
+.critica{border-left:3px solid var(--danger);background:rgba(255,59,48,.07);padding:11px 15px;
+  border-radius:0 10px 10px 0;margin:14px 0}
+
+body.sem-mov *{transition-duration:0ms!important;animation-duration:0ms!important}
+
+@media(max-width:820px){
+  .duo{gap:14px}
+  .wrap{padding:0 12px}
+  .painel{width:min(var(--painel),100%)}
+  .palco-carta,.palco-linha{width:100%;max-width:270px}
+  .palco-carta{height:220px}
+}
+</style>
+</head>
+<body>
+
+<div class="topo"><div class="wrap ctrls">
+  <button class="btn" id="btTema" onclick="virarTema()">🌙 Escuro</button>
+  <button class="btn" id="btToque" onclick="virarToque()">👆 Modo dedo</button>
+  <button class="btn" id="btLento" onclick="virarLento()">🐢 Câmera lenta</button>
+  <button class="btn" id="btMov" onclick="virarMov()">♿ Reduzir movimento</button>
+  <span class="eti">Painel</span>
+  <button class="btn on" data-larg="288" onclick="setLarg(this,288)">288 desktop</button>
+  <button class="btn" data-larg="272" onclick="setLarg(this,272)">272 celular</button>
+</div></div>
+
+<div class="wrap">
+
+<h1>Pastas P2+P3 · segunda rodada: os mesmos quatro momentos, redesenhados para uma linha de 36px</h1>
+<p class="sub">A P2 (linha de e-mail, 36px, painel de 288px, bolinha de volta) + o empréstimo da P3
+(só a pasta aberta ganha a superfície tingida) já está decidida. Isto aqui não mexe no layout.
+Mexe só na <b>sensação</b> de cada interação — e conserta a coisa que eu mesmo apontei como fraca
+na rodada passada.</p>
+
+<div class="aviso">
+<p><b>O que eu disse na rodada passada, e que agora está resolvido de verdade:</b>
+<i>"a tinta saindo do fio funciona, mas numa linha de 40px o efeito é bem menos impressionante que
+no card — o palco é pequeno demais para a metáfora render."</i></p>
+<p>Eu tinha razão pelo motivo errado. Não é que o palco seja pequeno: é que ele é
+<b>chato e comprido</b>. Numa linha de 36px o disco de tinta deixa de ser um disco —
+matematicamente. A seção 1 mostra a conta.</p>
+</div>
+
+<!-- ══════════════════════ 1 · A CONTA ══════════════════════ -->
+<h2>1 · Por que a tinta do card não cabe na linha (com número)</h2>
+<p>O <code>_corSaiDaBolinha</code> do app solta um disco na bolinha e o infla até cobrir a
+superfície. Num card isso é um <b>círculo crescendo</b> — dá pra ver a curva. Numa linha de pasta
+o mesmo código vira outra coisa: como a linha tem 36px de altura e 270 de largura, a borda do
+disco fica <b>quase reta</b> o tempo todo. Aperte o botão e ligue o raio-x pra ver o contorno.</p>
+
+<div class="caixa">
+  <div class="duo">
+    <div>
+      <div class="rot">Carta · 254 × 244 (coluna de masonry medida no app)</div>
+      <div class="palco palco-carta" id="palcoCarta">
+        <span class="dot-palco"></span>
+        <div class="conteudo">Reunião com a banca — trecho 3<br><span class="sub">18/08 · 12 min · 2.104 palavras</span></div>
+      </div>
+    </div>
+    <div>
+      <div class="rot">Linha de pasta P2 · 270 × 36</div>
+      <div class="palco palco-linha" id="palcoLinha">
+        <span class="dot-palco"></span>
+        <div class="conteudo">Entrevistas de campo</div>
+      </div>
+      <div style="height:14px"></div>
+      <div class="rot">A mesma linha, com a varredura que eu proponho</div>
+      <div class="palco palco-linha" id="palcoVarre">
+        <span class="dot-palco"></span>
+        <div class="conteudo">Entrevistas de campo</div>
+      </div>
+    </div>
+    <div style="flex:1 1 240px;min-width:230px">
+      <button class="btn" onclick="soltarTinta()">▶ Soltar a mesma tinta nos três</button>
+      <div style="height:8px"></div>
+      <button class="btn" id="btRaio" onclick="virarRaiox()">🔍 Raio-x do contorno</button>
+      <div class="nota" id="notaConta"></div>
+    </div>
+  </div>
+  <table id="tabConta"></table>
+  <div class="nota"><b>Como ler:</b> "barriga" é o quanto a frente da tinta avança a mais no meio
+  da altura do que nas pontas. É isso que faz o olho enxergar um círculo. Acima de uns 8px dá pra
+  ver; abaixo de 2px, não dá.</div>
+</div>
+
+<div class="aviso">
+<p><b>A decisão:</b> na linha, a tinta deixa de ser disco e vira <b>rolo</b> — uma varredura
+horizontal que nasce no mesmo ponto (a bolinha), com uma pluma de 24px na frente. Mesma origem,
+mesma promessa ("a cor nasce onde você tocou"), só que honesta com o formato. E o percurso
+encurta de <b>420ms para 300ms</b>: a área a cobrir é 6× menor que a do card
+(9.720 px² contra 61.976), e um movimento longo demais numa área pequena lê como lentidão.</p>
+</div>
+
+<!-- ══════════════════════ 2 · M1 ══════════════════════ -->
+<h2>2 · Momento 1 — a pasta vira "a aberta"</h2>
+<p><span class="selo">dezenas de vezes por dia</span> É a ação mais repetida do painel inteiro.
+Regra: quanto mais repetida, menos ela pode chamar atenção. Então aqui o movimento é o mais barato
+possível — e a maior parte do trabalho é feita pela tela <b>parada</b>.</p>
+<p><b>Em repouso</b>, a pasta aberta usa a mesma linguagem que você aprovou nos cards, não uma
+metáfora nova: degradê <code>--luz-a → --luz-b</code>, fio de luz de 1px na quina de cima,
+sombra da própria cor no chão (no escuro, halo). É literalmente o mesmo par de tokens do
+<code>.card[data-tc]</code>, só com o ângulo do degradê ajustado ao formato.</p>
+
+<div class="caixa">
+  <div class="duo">
+    <div>
+      <div class="rot">Proposta · clique nas pastas</div>
+      <div class="painel" id="painelM1"></div>
+      <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn on" id="btDesliza" onclick="setModoPlaq('desliza',this)">A plaqueta desliza</button>
+        <button class="btn" id="btAcende" onclick="setModoPlaq('acende',this)">Acende no lugar</button>
+      </div>
+    </div>
+    <div>
+      <div class="rot">Como está hoje (redesenha tudo com innerHTML)</div>
+      <div class="painel" id="painelHoje"></div>
+      <div class="nota" style="width:288px;max-width:100%"><b>Repare no piscar.</b>
+      Hoje <code>selectFolder()</code> chama <code>renderFolders()</code>, que faz
+      <code>list.innerHTML = html</code>. Toda linha é destruída e recriada a cada clique — por
+      isso o realce nunca pode deslizar, só nascer de novo. Este é o único ajuste de código de
+      verdade que a P2+P3 exige.</div>
+    </div>
+    <div style="flex:1 1 260px;min-width:250px">
+      <div class="nota" style="border-top:none;padding-top:0">
+        <p style="margin-top:0"><b>O que anima:</b> <code>translateY</code> da plaqueta em 190ms
+        com <code>cubic-bezier(.22,1,.36,1)</code>, e a cor nova entrando por <code>opacity</code>
+        numa segunda camada empilhada (degradê não interpola sozinho — sem as duas camadas isso
+        seria um corte seco).</p>
+        <p><b>O que não anima:</b> nada no hover além do fundo. Hover não existe no celular, e no
+        computador isso acontece o dia inteiro.</p>
+        <p><b>Aperto:</b> <code>scale(.985)</code> em 110ms — já existe no app, fica igual.</p>
+        <p><b>Nome com duas linhas:</b> a plaqueta também anima <code>height</code>. É a única
+        propriedade fora de <code>transform/opacity</code> em toda a proposta, e ela é aceitável
+        porque a plaqueta está fora do fluxo: mudar a altura dela não recalcula o layout de mais
+        ninguém. Falo isso em voz alta em vez de fingir que segui a regra.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════ 3 · M2 ══════════════════════ -->
+<h2>3 · Momento 2 — abrir e fechar as subpastas</h2>
+<p><span class="selo">algumas vezes por dia</span> As filhas entram <b>escalonadas de 22 em 22ms</b>,
+cada uma em 240ms, subindo 6px. É o escalonamento que faz ler como "abriu" em vez de "apareceu".
+Fechar é seco: 120ms, sem escalonar — ninguém precisa acompanhar o que está indo embora.</p>
+<p><b>O que a rodada passada deixou passar:</b> quando as filhas somem, todas as pastas
+<b>abaixo</b> delas saltam pra cima de uma vez. O mockup antigo usava <code>display:none</code> e o
+salto ficava lá, feio, no meio de uma animação bonita. A correção é a técnica FLIP: mede a posição
+antes, mede depois, aplica o deslocamento invertido e anima até zero — em <code>transform</code>,
+sem recriar nada. Desligue o botão abaixo pra ver a diferença.</p>
+
+<div class="caixa">
+  <div class="duo">
+    <div>
+      <div class="rot">Clique na seta de "Vox"</div>
+      <div class="painel" id="painelM2"></div>
+    </div>
+    <div style="flex:1 1 300px;min-width:260px">
+      <button class="btn on" id="btFlip" onclick="virarFlip()">As de baixo acompanham (FLIP)</button>
+      <div class="nota">
+        <p style="margin-top:0"><b>Sem quique.</b> Testei o exagero de propósito: um overshoot de 6%
+        numa linha de 36px são <b>2,2px</b>. Isso não lê como peso, lê como falha de renderização.
+        Quique precisa de amplitude, e amplitude é o que essa linha não tem. Fora.</p>
+        <p><b>A seta</b> gira 90° em 200ms com a mesma curva — ela é a origem do movimento, então
+        precisa começar junto com a primeira filha, não antes.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════ 4 · M3 ══════════════════════ -->
+<h2>4 · Momento 3 — trocar a cor da pasta</h2>
+<p><span class="selo">raro</span> Aqui vale gastar. Mas gastar <b>na medida do que mudou</b> — e é
+essa a ideia nova desta rodada:</p>
+<div class="aviso">
+<p><b>O efeito tem o tamanho da mudança.</b></p>
+<p>Pasta <b>que não é a aberta</b>: o que muda são 9px de bolinha. Então o movimento mora na
+bolinha — um soco (1 → 1,5 → 1 em 260ms) e um anel que abre e some (340ms). Pintar a linha
+inteira pra anunciar uma bolinha é retorno demais pro que aconteceu; vira ruído, não vira tato.</p>
+<p>Pasta <b>que é a aberta</b>: aí a superfície inteira muda mesmo. Então a tinta corre a linha —
+a varredura da seção 1, 300ms, nascendo na bolinha. Proporcional.</p>
+</div>
+
+<div class="caixa">
+  <div class="duo">
+    <div>
+      <div class="rot">Toque na bolinha (segure pra abrir a paleta)</div>
+      <div class="painel" id="painelM3"></div>
+    </div>
+    <div style="flex:1 1 300px;min-width:260px">
+      <div class="rot">O que a bolinha faz</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+        <button class="btn on" id="btPapelCor" onclick="setPapel('cor',this)">Trocar a cor</button>
+        <button class="btn" id="btPapelDest" onclick="setPapel('destaque',this)">Destacar (3 estados)</button>
+      </div>
+      <div class="nota" style="border-top:none;padding-top:0">
+        <p style="margin-top:0"><b>Uma colisão que eu preciso levantar em vez de esconder.</b>
+        No card, a bolinha já significa <b>cor</b>: toque cicla, segurar abre a paleta
+        (<code>ciclarCorCard</code> / <code>toggleCdotPop</code>). Se na pasta a mesma bolinha
+        significar "destaque", o app passa a dizer duas coisas com o mesmo gesto.</p>
+        <p><b>E tem um buraco real no app:</b> hoje a cor da pasta é sorteada pela ordem de criação
+        (<code>FOLDER_COLORS[folders.length % 8]</code>) e <b>não existe nenhum jeito de trocá-la</b>.
+        Nem no menu ⋯, nem em lugar nenhum. A bolinha clicável resolve isso de graça.</p>
+        <p><b>Minha recomendação:</b> bolinha = cor, igual ao card. Os 3 estados de destaque saem —
+        com a pasta aberta já ganhando a superfície tingida da P3, um segundo sistema de ênfase
+        dentro de 288px briga com o primeiro. Mas os dois estão aí no botão pra você comparar.</p>
+        <p><b>Se ficar o destaque:</b> ele não ganha animação própria, reusa o soco da bolinha. Um
+        vocabulário, não cinco. E a troca de peso do nome (500 → 800) acontece no primeiro quadro,
+        escondida debaixo do soco — senão o reflow do texto aparece sozinho e lê como defeito.</p>
+      </div>
+    </div>
+  </div>
+  <div class="nota"><b>A paleta nasce na bolinha</b>, não no meio da tela: origem à esquerda, de
+  <code>scale(.95)</code> pra 1 em 200ms, e as 8 cores entram escalonadas de 18ms. Nada nasce de
+  <code>scale(0)</code>.</div>
+</div>
+
+<!-- ══════════════════════ 5 · M4 ══════════════════════ -->
+<h2>5 · Momento 4 — "Nova pasta" nasce da linha fantasma</h2>
+<p><span class="selo">raro</span> A P2 tira o botão "Nova pasta" do topo e deixa duas portas: o
+menu ⋯ lá em cima e uma linha apagadinha "＋ Nova pasta" no fim da lista. Isso cria um problema
+que a rodada passada não resolveu: <b>você clica no topo à direita e o resultado aparece embaixo à
+esquerda</b>. O olho perde o fio.</p>
+<p><b>A saída:</b> a linha fantasma <b>é</b> a semente. Ao clicar nela, ela não some pra dar lugar
+a uma pasta nova — ela <b>vira</b> a pasta (mesmo nó do DOM, reaproveitado), a bolinha nasce com o
+soco, o nome já está em edição, e um fantasma novo desce pra baixo dela. Pelo menu ⋯ acontece
+exatamente a mesma coisa, com a lista rolando até o fantasma antes.</p>
+
+<div class="caixa">
+  <div class="duo">
+    <div>
+      <div class="rot">Clique em "＋ Nova pasta" (ou no ⋯ do topo)</div>
+      <div class="painel" id="painelM4" style="max-height:330px;overflow:hidden"></div>
+      <div style="margin-top:10px"><button class="btn" onclick="resetM4()">↺ Recomeçar</button></div>
+    </div>
+    <div style="flex:1 1 300px;min-width:260px">
+      <div class="nota" style="border-top:none;padding-top:0">
+        <p style="margin-top:0"><b>Consequência que precisa da sua aprovação:</b> isso só funciona
+        se o nome for digitado <b>na própria linha</b>. Hoje <code>createFolder()</code> usa
+        <code>prompt()</code> do navegador — uma caixa cinza do sistema no meio da tela, que
+        rouba o foco e não anima nada. Não dá pra ter nascimento com um <code>prompt()</code> na
+        frente. É mudança de comportamento, não de enfeite, por isso está escrita aqui e não
+        escondida no código.</p>
+        <p><b>O fantasma em repouso</b> fica em <code>opacity:.7</code> e ganha 1 no hover. No dedo
+        ele fica sempre visível — ele é a única porta que não depende de hover nenhum.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════ 6 · FORA ══════════════════════ -->
+<h2>6 · O que fica de fora, de propósito</h2>
+<div class="caixa">
+  <p style="margin-top:0"><span class="selo fora">fora</span> <b>Brilho pulsante na pasta aberta.</b>
+  Ela já é a única superfície colorida do painel. Pulsar é alarme, e alarme que fica ligado o dia
+  inteiro deixa de significar alguma coisa.</p>
+  <p><span class="selo fora">fora</span> <b>Contador subindo animado.</b> O número não é prêmio,
+  é informação. Você quer lê-lo, não assisti-lo.</p>
+  <p><span class="selo fora">fora</span> <b>Faísca, partícula, confete na tinta.</b> Não existe
+  conquista nenhuma acontecendo. Trocar a cor de uma pasta é arrumar a mesa, não ganhar ponto.</p>
+  <p><span class="selo fora">fora</span> <b>Quique / overshoot.</b> 2,2px numa linha de 36px lê
+  como defeito. Medido, não achado.</p>
+  <p><span class="selo fora">fora</span> <b>XP, nível, medalha, sequência de dias, cadeado.</b>
+  Isso é sistema de progresso, e não existe mecânica nenhuma por trás disso no Vox. É o erro mais
+  fácil de cometer nessa área e eu estou nomeando ele de propósito.</p>
+  <p><span class="selo fora">fora</span> <b>Animação de arrastar-para-reordenar.</b> A rodada
+  passada descobriu que <b>reordenar pasta não existe no app</b> — a alça só aninha. Animar uma
+  função que não existe seria mentir na proposta.</p>
+  <p><span class="selo ok">dentro</span> <b>Respeitar "reduzir movimento" do sistema</b>, como o
+  <code>_corSaiDaBolinha</code> já faz. O botão ♿ lá em cima liga isso: tudo continua funcionando,
+  só que seco.</p>
+</div>
+
+<!-- ══════════════════════ 7 · NÚMEROS ══════════════════════ -->
+<h2>7 · Os números da superfície (medidos, e recalculados quando você troca o tema)</h2>
+<div class="caixa">
+  <table id="tabCor"></table>
+  <div class="nota" id="notaCor"></div>
+</div>
+
+<!-- ══════════════════════ 8 · AUTOCRÍTICA ══════════════════════ -->
+<h2>8 · O que eu ainda não gosto nisto aqui</h2>
+<div class="critica">
+  <p style="margin-top:0"><b>1. A plaqueta que desliza pode ser cara demais para a frequência.</b>
+  Clicar em pasta é a ação mais repetida do painel, e a régua diz que ação repetida não deve chamar
+  atenção. 190ms é curto, mas é 190ms que se repete o dia inteiro. Por isso deixei os dois modos no
+  botão — se ao usar por dez minutos o deslizar começar a cansar, o "acende no lugar" é a resposta
+  certa, e ele custa metade.</p>
+  <p><b>2. A varredura ainda é o efeito mais fraco dos quatro.</b> Ela ficou honesta, deixou de ser
+  um círculo mentiroso e o tempo está certo. Mas 36px de altura são 36px: nenhuma varredura vai ser
+  memorável nesse espaço. Ela funciona como <b>confirmação</b> ("o toque pegou, e pegou nesta
+  linha"), que é o trabalho que importa no celular. Não funciona como espetáculo. Se você esperava
+  o mesmo prazer do card trocando de cor, isso não vai acontecer aqui — e o motivo é o palco, não
+  a execução.</p>
+  <p><b>3. O modo dedo desfaz metade do ganho da P2.</b> Em <code>pointer:coarse</code> a linha
+  volta pra 40px pra não estrangular os alvos. Ou seja: a densidade de e-mail é um ganho de
+  computador, não de celular. Está certo assim, mas é bom não vender a P2 como se fosse ganho em
+  todo lugar.</p>
+  <p><b>4. A cor da pasta e a cor do card são hexes diferentes hoje, e isso vaza.</b>
+  A pasta usa o hex cru (<code>#10b981</code> pro verde). O card usa a paleta recalibrada em OKLCH
+  (<code>#259f56</code> no claro, <code>#63ca84</code> no escuro). São o "mesmo verde" com nomes
+  diferentes. Como <code>FOLDER_COLORS</code> e <code>TAG_CORES</code> são o mesmo array na mesma
+  ordem, dá pra a pasta simplesmente ler os tokens do card pelo índice — foi o que fiz aqui. Mas
+  isso muda a cor das pastas que já existem na máquina de quem usa. É pequeno, é uma melhora, e
+  ainda assim é uma mudança visível que alguém pode estranhar.</p>
+  <p><b>5. Eu não testei isto com 40 pastas.</b> O mockup tem 17. A plaqueta deslizando por uma
+  lista rolável, com a pasta de destino fora da tela, é um caso que eu não sei como se comporta.
+  Anotado como coisa a medir antes de aplicar no app.</p>
+</div>
+
+</div>
+
+<script>
+/* ══════════════════════════════════════════════════════════════════════════
+   OS TOKENS DE COR DO CARD, COPIADOS DO index.html (linhas 108-123).
+   A pasta lê o MESMO índice: FOLDER_COLORS e TAG_CORES são o mesmo array.
+   ══════════════════════════════════════════════════════════════════════════ */
+var LUZ={
+ claro:[
+  {ca:'#259f56',txt:'#1e3725',a:'#dbf9e2',b:'#b1e9bf'},
+  {ca:'#4885df',txt:'#223147',a:'#e8f1ff',b:'#c3dbff'},
+  {ca:'#956ed2',txt:'#342b44',a:'#f2edff',b:'#dfd0ff'},
+  {ca:'#c9690c',txt:'#422a19',a:'#feece1',b:'#feceae'},
+  {ca:'#c35c9b',txt:'#412735',a:'#fee9f4',b:'#ffc6e5'},
+  {ca:'#0d98a4',txt:'#0d373b',a:'#cefaff',b:'#96e9f3'},
+  {ca:'#a18304',txt:'#383014',a:'#fbf0cf',b:'#ecd89b'},
+  {ca:'#d15c56',txt:'#452725',a:'#feebe9',b:'#ffcbc5'}],
+ escuro:[
+  {ca:'#63ca84',txt:'#f4f4f8',a:'#2e854d',b:'#0c4824'},
+  {ca:'#7fb3ff',txt:'#f4f4f8',a:'#4371b7',b:'#1d3b67'},
+  {ca:'#bf9bfc',txt:'#f4f4f8',a:'#7d5fad',b:'#433061'},
+  {ca:'#f49752',txt:'#f4f4f8',a:'#a65c20',b:'#5d2d03'},
+  {ca:'#ef8bc5',txt:'#f4f4f8',a:'#a25281',b:'#5a2746'},
+  {ca:'#11c8d8',txt:'#f4f4f8',a:'#0a818b',b:'#04444a'},
+  {ca:'#d1ad32',txt:'#f4f4f8',a:'#896f02',b:'#493a02'},
+  {ca:'#fe8b83',txt:'#f4f4f8',a:'#ad524d',b:'#612724'}]
+};
+function tema(){return document.documentElement.getAttribute('data-tema')==='escuro'?'escuro':'claro'}
+function luz(i){return LUZ[tema()][((i%8)+8)%8]}
+/* O ângulo do degradê é o único ajuste em relação ao card. O card usa 157deg
+   numa superfície quase quadrada (254x244, diagonal a 44 graus). Numa faixa de
+   270x36 a diagonal está a 7,6 graus — 157deg ali viraria uma faixa horizontal
+   chapada. 100deg mantém a mesma leitura: a luz entra pela quina de cima à
+   esquerda e assenta embaixo à direita. */
+function mix(h1,h2,t){
+  var a=h1.replace('#',''),b=h2.replace('#',''),o='#';
+  for(var k=0;k<3;k++){
+    var x=parseInt(a.substr(k*2,2),16),y=parseInt(b.substr(k*2,2),16);
+    var v=Math.round(x+(y-x)*t).toString(16);o+=(v.length<2?'0':'')+v;
+  }
+  return o;
+}
+/* A PARADA DO DEGRADÊ TEM QUE MUDAR DE TEMA PRA TEMA — e o motivo é que os
+   papéis de luz-a e luz-b se invertem.
+   No CLARO, luz-a é quase branco (é o brilho) e luz-b é a cor. Os 58% do card
+   são 157px numa linha de 270 — mais da metade da faixa fica lavada. Então a
+   parada desce para 30% e o corpo ainda é puxado 28% na direção da cor viva:
+   medido, a faixa vai de 1,45:1 para 1,89:1 contra o branco do painel. Área
+   pequena de cor lê sempre menos saturada que a mesma cor numa área grande —
+   é por isso que copiar o token do card na régua sem ajustar não funciona.
+   No ESCURO é o contrário: luz-a JÁ é a cor e luz-b é a sombra. Ali a parada
+   sobe para 84%, senão dois terços da linha ficariam no tom quase-preto que
+   mal se separa do painel. */
+function corpo(i){var L=luz(i);return tema()==='escuro'?L.a:mix(L.b,L.ca,.28)}
+function degrade(i){
+  var L=luz(i);
+  if(tema()==='escuro')return 'linear-gradient(100deg,'+L.a+' 0%,'+L.b+' 84%)';
+  return 'linear-gradient(100deg,'+L.a+' 0%,'+corpo(i)+' 30%)';
+}
+function rgba(hex,al){var h=hex.replace('#','');
+  return 'rgba('+parseInt(h.slice(0,2),16)+','+parseInt(h.slice(2,4),16)+','+parseInt(h.slice(4,6),16)+','+al+')'}
+
+var VEL=1;
+function ms(n){return Math.round(n*VEL)}
+function semMov(){return document.body.classList.contains('sem-mov')}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   DADOS
+   ══════════════════════════════════════════════════════════════════════════ */
+var DADOS=[
+ ['Transcritor',0],['Gravadores de tela',1],['Mindly',1],['Modelo de negócio',1],
+ ['Transcrições da banca',0],
+ ['Aulas',0],['Metodologia científica',1],
+ ['Podcast',0],
+ ['Entrevistas de campo',0],['Reuniões de segunda',1],
+ ['Ideias',0],
+ ['Vox',0],['Roadmap do produto',1],['Bugs',1],
+ ['Financeiro',0],['Pessoal',0],['Livros',0]
+];
+var CONTAS=[14,3,8,5,31,0,12,7,19,6,3,44,9,15,2,0,6];
+
+/* ══════════════════════════════════════════════════════════════════════════
+   UMA LINHA DE PASTA
+   ══════════════════════════════════════════════════════════════════════════ */
+function linha(o){
+  var d=document.createElement('div');
+  d.className='fi';
+  d.setAttribute('data-lvl',o.lvl||0);
+  d.setAttribute('data-cor',o.cor);
+  d.setAttribute('data-estado','1');
+  d.style.setProperty('--lvl',o.lvl||0);
+  d.style.setProperty('--ca',luz(o.cor).ca);
+  var h='';
+  h+='<button class="alvo" aria-label="Cor da pasta"></button>';
+  h+='<span class="pt"><span class="bolinha"></span><span class="anel"></span></span>';
+  h+='<span class="seta'+(o.aberta?' aberta':'')+'">'+(o.filhos?'▶':'')+'</span>';
+  h+='<span class="nome">'+o.nome+'</span>';
+  if(o.n)h+='<span class="cnt">'+o.n+'</span>';
+  h+='<span class="mais" title="Opções da pasta">⋯</span>';
+  d.innerHTML=h;
+  return d;
+}
+function repintaLinhas(raiz){
+  (raiz||document).querySelectorAll('.fi[data-cor]').forEach(function(l){
+    l.style.setProperty('--ca',luz(+l.getAttribute('data-cor')).ca);
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   O PAINEL
+   ══════════════════════════════════════════════════════════════════════════ */
+function montaPainel(el,cfg){
+  cfg=cfg||{};
+  el.innerHTML='';
+  var cab=document.createElement('div');cab.className='cab';
+  cab.innerHTML='<span class="cab-t">Pastas</span><button class="mais-topo">⋯</button>';
+  el.appendChild(cab);
+  var lista=document.createElement('div');lista.className='lista';el.appendChild(lista);
+  if(cfg.plaqueta){
+    var pl=document.createElement('div');pl.className='plaqueta';
+    pl.innerHTML='<span class="pl-cam pl-a"></span><span class="pl-cam pl-b"></span>';
+    lista.appendChild(pl);
+  }
+  var lim=cfg.limite||DADOS.length;
+  for(var i=0;i<lim;i++){
+    var prox=DADOS[i+1];
+    var l=linha({nome:DADOS[i][0],lvl:DADOS[i][1],cor:i%8,n:CONTAS[i],
+      filhos:!!(prox&&prox[1]>DADOS[i][1]),aberta:!!(prox&&prox[1]>DADOS[i][1])});
+    l.setAttribute('data-i',i);
+    lista.appendChild(l);
+  }
+  if(cfg.fantasma){
+    var f=document.createElement('button');f.className='fantasma';
+    f.innerHTML='<span class="cruz">＋</span><span class="rotulo">Nova pasta</span>';
+    lista.appendChild(f);
+  }
+  return lista;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   A PLAQUETA — um nó só, que atravessa a lista
+   ══════════════════════════════════════════════════════════════════════════ */
+var MODO_PLAQ='desliza';
+function acendePlaqueta(lista,alvo,primeira){
+  var pl=lista.querySelector('.plaqueta');if(!pl)return;
+  var i=+alvo.getAttribute('data-cor'),L=luz(i);
+  var lr=alvo.getBoundingClientRect(),sr=lista.getBoundingClientRect();
+  var y=Math.round(lr.top-sr.top),h=Math.round(lr.height);
+  var a=pl.querySelector('.pl-a'),b=pl.querySelector('.pl-b');
+  pl.style.setProperty('--quina',rgba(L.ca,.65));
+  pl.style.setProperty('--ca-sombra',rgba(L.ca,tema()==='escuro'?.5:.75));
+
+  var jaLigada=pl.classList.contains('on');
+  if(!jaLigada||MODO_PLAQ==='acende'||primeira){
+    /* Acende no lugar: some, pula pro lugar novo, acende com a cor nova. */
+    var fim=function(){
+      a.style.background=degrade(i);b.style.opacity='0';
+      pl.style.transition='none';
+      pl.style.transform='translateY('+y+'px)';pl.style.height=h+'px';
+      void pl.offsetWidth;
+      pl.style.transition='';
+      pl.classList.add('on');
+    };
+    if(jaLigada&&MODO_PLAQ==='acende'){pl.classList.remove('on');setTimeout(fim,ms(110))}
+    else fim();
+    return;
+  }
+  /* Desliza: a plaqueta viaja e a cor nova entra por opacity numa 2ª camada. */
+  b.style.background=degrade(i);
+  b.style.opacity='1';
+  pl.style.transform='translateY('+y+'px)';
+  pl.style.height=h+'px';
+  clearTimeout(pl._t);
+  pl._t=setTimeout(function(){
+    a.style.background=degrade(i);
+    b.style.transition='none';b.style.opacity='0';
+    void b.offsetWidth;b.style.transition='';
+  },ms(200));
+}
+function ativa(lista,l,primeira){
+  lista.querySelectorAll('.fi.ativa').forEach(function(x){
+    x.classList.remove('ativa');x.style.removeProperty('--tc-txt');x.style.removeProperty('--halo-dot');
+  });
+  l.classList.add('ativa');
+  var LT=luz(+l.getAttribute('data-cor'));
+  l.style.setProperty('--tc-txt',LT.txt);
+  l.style.setProperty('--halo-dot',rgba(LT.txt,.4));
+  acendePlaqueta(lista,l,primeira);
+}
+function setModoPlaq(m,btn){
+  MODO_PLAQ=m;
+  document.getElementById('btDesliza').classList.toggle('on',m==='desliza');
+  document.getElementById('btAcende').classList.toggle('on',m==='acende');
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   M1 · painel proposto + painel "como está hoje"
+   ══════════════════════════════════════════════════════════════════════════ */
+var listaM1=montaPainel(document.getElementById('painelM1'),{plaqueta:true,limite:9});
+listaM1.addEventListener('click',function(e){
+  var l=e.target.closest('.fi');if(!l)return;
+  if(e.target.closest('.alvo'))return;
+  ativa(listaM1,l);
+});
+ativa(listaM1,listaM1.querySelectorAll('.fi')[4],true);
+
+/* o painel "hoje": mesma lista, mas redesenhada por inteiro a cada clique */
+var HOJE_ATIVA=4;
+function montaHoje(){
+  var el=document.getElementById('painelHoje');
+  var h='<div class="cab"><span class="cab-t">Pastas</span><button class="mais-topo">⋯</button></div><div class="lista">';
+  for(var i=0;i<9;i++){
+    var prox=DADOS[i+1];
+    var L=luz(i%8);
+    h+='<div class="fi'+(i===HOJE_ATIVA?' ativa':'')+'" data-lvl="'+DADOS[i][1]+'" data-i="'+i+'"'
+     +' style="--lvl:'+DADOS[i][1]+';--ca:'+L.ca+(i===HOJE_ATIVA?';--tc-txt:'+L.txt+';--halo-dot:'+rgba(L.txt,.4)+';background:'+degrade(i%8):'')+'">'
+     +'<span class="pt"><span class="bolinha"></span></span>'
+     +'<span class="seta'+((prox&&prox[1]>DADOS[i][1])?' aberta':'')+'">'+((prox&&prox[1]>DADOS[i][1])?'▶':'')+'</span>'
+     +'<span class="nome">'+DADOS[i][0]+'</span>'
+     +(CONTAS[i]?'<span class="cnt">'+CONTAS[i]+'</span>':'')
+     +'<span class="mais">⋯</span></div>';
+  }
+  h+='</div>';
+  el.innerHTML=h;   /* <- exatamente o que renderFolders() faz hoje */
+  el.querySelector('.lista').addEventListener('click',function(e){
+    var l=e.target.closest('.fi');if(!l)return;
+    HOJE_ATIVA=+l.getAttribute('data-i');montaHoje();
+  });
+}
+montaHoje();
+
+/* ══════════════════════════════════════════════════════════════════════════
+   M2 · abrir/fechar filhos, com FLIP
+   ══════════════════════════════════════════════════════════════════════════ */
+var USA_FLIP=true;
+function virarFlip(){
+  USA_FLIP=!USA_FLIP;
+  document.getElementById('btFlip').classList.toggle('on',USA_FLIP);
+  document.getElementById('btFlip').textContent=USA_FLIP
+    ?'As de baixo acompanham (FLIP)':'Sem FLIP — repare no salto';
+}
+/* FLIP: mede antes, deixa mudar, mede depois, joga de volta pro lugar antigo
+   com transform e solta. Nenhum nó é recriado — é o que separa "deslizou" de
+   "piscou". */
+function flip(nodes,muda){
+  if(!USA_FLIP||semMov()){muda();return}
+  var antes=new Map();
+  nodes.forEach(function(n){antes.set(n,n.getBoundingClientRect().top)});
+  muda();
+  var mexem=[];
+  nodes.forEach(function(n){
+    var d=antes.get(n)-n.getBoundingClientRect().top;
+    if(Math.abs(d)<0.5)return;
+    n.style.transition='none';
+    n.style.transform='translateY('+d+'px)';
+    mexem.push(n);
+  });
+  if(!mexem.length)return;
+  requestAnimationFrame(function(){
+    mexem.forEach(function(n){
+      n.style.transition='transform '+ms(230)+'ms cubic-bezier(.22,1,.36,1)';
+      n.style.transform='';
+    });
+    setTimeout(function(){mexem.forEach(function(n){n.style.transition='';n.style.transform=''})},ms(260));
+  });
+}
+var listaM2=montaPainel(document.getElementById('painelM2'),{plaqueta:true,limite:17});
+(function(){
+  /* "Vox" é o índice 11; filhas 12 e 13. */
+  var todas=[].slice.call(listaM2.querySelectorAll('.fi'));
+  var mae=todas[11],filhas=[todas[12],todas[13]],abaixo=todas.slice(14);
+  var aberto=true;
+  listaM2.addEventListener('click',function(e){
+    var l=e.target.closest('.fi');
+    if(e.target.closest('.seta')&&l===mae){toggle();return}
+    if(!l||e.target.closest('.alvo'))return;
+    ativa(listaM2,l);
+  });
+  function toggle(){
+    aberto=!aberto;
+    mae.querySelector('.seta').classList.toggle('aberta',aberto);
+    if(aberto){
+      flip(abaixo,function(){filhas.forEach(function(f){f.style.display=''})});
+      filhas.forEach(function(f,i){
+        f.classList.remove('filho-sai');f.style.animation='none';void f.offsetWidth;
+        f.style.animation='';f.classList.add('filho-entra');
+        f.style.animationDelay=ms(i*22)+'ms';
+      });
+    }else{
+      filhas.forEach(function(f){f.classList.remove('filho-entra');f.style.animationDelay='0ms';f.classList.add('filho-sai')});
+      setTimeout(function(){
+        if(aberto)return;
+        flip(abaixo,function(){filhas.forEach(function(f){f.style.display='none'})});
+      },ms(120));
+    }
+  }
+  ativa(listaM2,todas[11],true);
+})();
+
+/* ══════════════════════════════════════════════════════════════════════════
+   M3 · trocar a cor — o efeito tem o tamanho da mudança
+   ══════════════════════════════════════════════════════════════════════════ */
+/* soco na bolinha + anel: para a pasta que NÃO é a aberta (só 9px mudaram) */
+function socoNaBolinha(l){
+  if(semMov())return;
+  var b=l.querySelector('.bolinha'),a=l.querySelector('.anel');
+  if(!b)return;
+  b.classList.remove('soco');a.classList.remove('abre');
+  void b.offsetWidth;
+  b.classList.add('soco');a.classList.add('abre');
+}
+/* varredura: para a pasta ABERTA (a superfície inteira mudou mesmo) */
+function varreDaBolinha(lista,l,i){
+  if(semMov())return;
+  var pl=lista.querySelector('.plaqueta');if(!pl)return;
+  var pr=pl.getBoundingClientRect();
+  var pt=l.querySelector('.pt');if(!pt)return;
+  var x=pt.getBoundingClientRect().left-pr.left+4.5;
+  var v=document.createElement('span');v.className='varre';
+  v.style.background=degrade(i);
+  v.style.transformOrigin=x+'px 50%';
+  var pluma=document.createElement('span');pluma.className='pluma';
+  pluma.style.setProperty('--pluma-c',corpo(i));
+  pluma.style.left=(x-24)+'px';
+  pluma.style.transform='translateX(0)';
+  pl.appendChild(v);pl.appendChild(pluma);
+  requestAnimationFrame(function(){
+    v.style.transition='transform '+ms(300)+'ms cubic-bezier(.22,1,.36,1)';
+    v.style.transform='scaleX(1)';
+    pluma.style.transition='transform '+ms(300)+'ms cubic-bezier(.22,1,.36,1)';
+    pluma.style.transform='translateX('+(pr.width-x+24)+'px)';
+  });
+  setTimeout(function(){
+    var a=pl.querySelector('.pl-a'),b=pl.querySelector('.pl-b');
+    a.style.background=degrade(i);b.style.transition='none';b.style.opacity='0';
+    void b.offsetWidth;b.style.transition='';
+    v.remove();pluma.remove();
+  },ms(320));
+}
+var PAPEL='cor';
+function setPapel(p,btn){
+  PAPEL=p;
+  document.getElementById('btPapelCor').classList.toggle('on',p==='cor');
+  document.getElementById('btPapelDest').classList.toggle('on',p==='destaque');
+  document.querySelectorAll('#painelM3 .fi').forEach(function(l){l.setAttribute('data-estado','1')});
+}
+var listaM3=montaPainel(document.getElementById('painelM3'),{plaqueta:true,limite:8});
+(function(){
+  var paletaAberta=null,seguro=null;
+  function fechaPaleta(){if(paletaAberta){var p=paletaAberta;paletaAberta=null;p.classList.remove('on');setTimeout(function(){p.remove()},ms(160))}}
+  document.addEventListener('click',function(e){if(!e.target.closest('.paleta')&&!e.target.closest('.alvo'))fechaPaleta()});
+
+  function trocaCor(l,i){
+    l.setAttribute('data-cor',i);
+    l.style.setProperty('--ca',luz(i).ca);
+    if(l.classList.contains('ativa')){
+      l.style.setProperty('--tc-txt',luz(i).txt);
+      l.style.setProperty('--halo-dot',rgba(luz(i).txt,.4));
+      var pl=listaM3.querySelector('.plaqueta');
+      pl.style.setProperty('--quina',rgba(luz(i).ca,.65));
+      pl.style.setProperty('--ca-sombra',rgba(luz(i).ca,tema()==='escuro'?.5:.75));
+      varreDaBolinha(listaM3,l,i);          /* a superfície mudou: tinta corre a linha */
+      if(semMov())acendePlaqueta(listaM3,l,true);
+    }
+    socoNaBolinha(l);                        /* o ponto tocado sempre responde */
+  }
+  function abrePaleta(l){
+    fechaPaleta();
+    var p=document.createElement('div');p.className='paleta';
+    var atual=+l.getAttribute('data-cor');
+    var g='<div class="grade8">';
+    for(var i=0;i<8;i++)g+='<button class="sw'+(i===atual?' sel':'')+'" data-c="'+i+'" style="background:'+luz(i).ca+'"></button>';
+    g+='</div>';
+    p.innerHTML=g;
+    document.getElementById('painelM3').appendChild(p);
+    var pt=l.querySelector('.pt').getBoundingClientRect();
+    var pr=document.getElementById('painelM3').getBoundingClientRect();
+    p.style.left=(pt.left-pr.left+16)+'px';
+    p.style.top=(pt.top-pr.top+4.5-p.offsetHeight/2)+'px';
+    p.querySelectorAll('.sw').forEach(function(s,i){s.style.animationDelay=ms(i*18)+'ms'});
+    requestAnimationFrame(function(){p.classList.add('on')});
+    p.addEventListener('click',function(e){
+      var s=e.target.closest('.sw');if(!s)return;
+      e.stopPropagation();
+      trocaCor(l,+s.getAttribute('data-c'));
+      fechaPaleta();
+    });
+    paletaAberta=p;
+  }
+  listaM3.addEventListener('pointerdown',function(e){
+    var a=e.target.closest('.alvo');if(!a)return;
+    var l=a.closest('.fi');
+    seguro=setTimeout(function(){seguro=null;abrePaleta(l)},420);
+  });
+  listaM3.addEventListener('pointerup',function(e){
+    var a=e.target.closest('.alvo');
+    if(!seguro){return}
+    clearTimeout(seguro);seguro=null;
+    if(!a)return;
+    var l=a.closest('.fi');
+    if(PAPEL==='cor'){
+      trocaCor(l,(+l.getAttribute('data-cor')+1)%8);
+    }else{
+      var e2=+(l.getAttribute('data-estado')||1);
+      l.setAttribute('data-estado',e2>=3?1:e2+1);   /* peso muda no quadro 0 */
+      socoNaBolinha(l);                              /* e reusa o soco: um vocabulário só */
+    }
+  });
+  listaM3.addEventListener('click',function(e){
+    var l=e.target.closest('.fi');if(!l||e.target.closest('.alvo'))return;
+    ativa(listaM3,l);
+  });
+  ativa(listaM3,listaM3.querySelectorAll('.fi')[4],true);
+})();
+
+/* ══════════════════════════════════════════════════════════════════════════
+   M4 · "Nova pasta" nasce da linha fantasma
+   ══════════════════════════════════════════════════════════════════════════ */
+var listaM4,menuM4=null,contaNovas=0;
+function resetM4(){
+  contaNovas=0;
+  var el=document.getElementById('painelM4');
+  listaM4=montaPainel(el,{plaqueta:true,limite:6,fantasma:true});
+  el.querySelector('.mais-topo').onclick=abreMenuTopo;
+  listaM4.addEventListener('click',function(e){
+    if(e.target.closest('.fantasma')){nasce(e.target.closest('.fantasma'));return}
+    var l=e.target.closest('.fi');if(!l||e.target.closest('.alvo'))return;
+    ativa(listaM4,l);
+  });
+  ativa(listaM4,listaM4.querySelectorAll('.fi')[2],true);
+}
+function nasce(fant){
+  if(!fant||fant.classList.contains('virando'))return;
+  fant.classList.add('virando');
+  var cor=(6+contaNovas)%8;contaNovas++;
+  /* O FANTASMA VIRA A PASTA — mesmo nó do DOM. Nada é destruído e recriado:
+     é isso que faz deslizar em vez de piscar. */
+  fant.className='fi';
+  fant.setAttribute('data-lvl',0);
+  fant.setAttribute('data-cor',cor);
+  fant.setAttribute('data-estado','1');
+  fant.style.setProperty('--lvl',0);
+  fant.style.setProperty('--ca',luz(cor).ca);
+  fant.style.opacity='';
+  fant.innerHTML='<button class="alvo" aria-label="Cor da pasta"></button>'
+   +'<span class="pt"><span class="bolinha"></span><span class="anel"></span></span>'
+   +'<span class="seta"></span>'
+   +'<input class="nome-input" placeholder="Nome da pasta" maxlength="40">'
+   +'<span class="mais">⋯</span>';
+  socoNaBolinha(fant);
+  var inp=fant.querySelector('.nome-input');
+  inp.focus();
+  /* BUG achado ao testar: "Enter" firma o nome E tira o foco, o que dispara o
+     blur logo em seguida — firma() rodava duas vezes e a segunda estourava
+     (o input já não estava mais na linha). Uma tranca resolve. */
+  var firmado=false;
+  function firma(){
+    if(firmado||!inp.isConnected)return;
+    firmado=true;
+    var nome=(inp.value||'').trim()||'Pasta sem nome';
+    var sp=document.createElement('span');sp.className='nome';sp.textContent=nome;
+    inp.replaceWith(sp);
+    ativa(listaM4,fant);
+  }
+  inp.addEventListener('keydown',function(e){if(e.key==='Enter')firma()});
+  inp.addEventListener('blur',firma);
+  /* e um fantasma NOVO desce embaixo */
+  var f2=document.createElement('button');f2.className='fantasma';
+  f2.innerHTML='<span class="cruz">＋</span><span class="rotulo">Nova pasta</span>';
+  listaM4.appendChild(f2);
+  if(!semMov()){
+    f2.style.animation='entra '+ms(220)+'ms cubic-bezier(.22,1,.36,1) both';
+  }
+}
+function abreMenuTopo(e){
+  e.stopPropagation();
+  if(menuM4){fechaMenuTopo();return}
+  var pai=document.getElementById('painelM4');
+  var m=document.createElement('div');m.className='menu-topo';
+  m.innerHTML='<button data-a="nova">\u{1F5C0}  Nova pasta</button><hr>'
+   +'<button>↓  Baixar pastas</button><button>⚙  Formato (TXT)</button><hr>'
+   +'<button>⌔  Ver como fluxograma</button><button>◍  Ver como órbita</button><hr>'
+   +'<button>▣  Recolher o painel</button>';
+  pai.appendChild(m);
+  var br=e.currentTarget.getBoundingClientRect(),pr=pai.getBoundingClientRect();
+  m.style.top=(br.bottom-pr.top+5)+'px';
+  m.style.right=(pr.right-br.right)+'px';
+  m.querySelectorAll('button').forEach(function(b,i){b.style.animationDelay=ms(i*20)+'ms'});
+  requestAnimationFrame(function(){m.classList.add('on')});
+  m.querySelector('[data-a="nova"]').addEventListener('click',function(ev){
+    ev.stopPropagation();fechaMenuTopo();
+    /* Mesma porta, mesmo nascimento: a lista rola até o fantasma primeiro,
+       pra o olho não perder de vista onde a pasta vai aparecer. */
+    var f=listaM4.querySelector('.fantasma');
+    if(!f)return;
+    var pai2=document.getElementById('painelM4');
+    pai2.scrollTo({top:pai2.scrollHeight,behavior:semMov()?'auto':'smooth'});
+    setTimeout(function(){nasce(f)},semMov()?0:ms(240));
+  });
+  menuM4=m;
+  setTimeout(function(){document.addEventListener('click',fechaMenuTopo,{once:true})},0);
+}
+function fechaMenuTopo(){
+  if(!menuM4)return;var m=menuM4;menuM4=null;
+  m.classList.remove('on');setTimeout(function(){m.remove()},ms(160));
+}
+document.getElementById('painelM4').style.overflowY='auto';
+resetM4();
+
+/* ══════════════════════════════════════════════════════════════════════════
+   SEÇÃO 1 · a conta do disco (medida ao vivo, não estimada)
+   ══════════════════════════════════════════════════════════════════════════ */
+function discoEm(palco,dur){
+  var velho=palco.querySelector('.disco');if(velho)velho.remove();
+  var pr=palco.getBoundingClientRect(),dot=palco.querySelector('.dot-palco').getBoundingClientRect();
+  var d=12;
+  var cx=dot.left-pr.left+d/2, cy=dot.top-pr.top+d/2;
+  var alc=Math.hypot(Math.max(cx,pr.width-cx),Math.max(cy,pr.height-cy));
+  var s=document.createElement('span');s.className='disco';
+  s.style.width=s.style.height=d+'px';
+  s.style.left=(cx-d/2)+'px';s.style.top=(cy-d/2)+'px';
+  palco.appendChild(s);
+  if(document.body.classList.contains('raiox')){
+    /* Raio-x: congela o disco no meio do percurso. É o único jeito de VER o
+       contorno — no fim da animação ele já saiu do palco inteiro e só sobra
+       o preenchimento, que não prova nada. */
+    /* BUG que eu mesmo criei e só vi no print: o contorno é escalado junto com
+       o transform. Com scale(27), um traço de 2px vira uma faixa de 54px e o
+       raio-x mentia — parecia um anel gordo em vez de uma linha. Dividir a
+       espessura pela escala não resolve (0,07px vira 1px arredondado, que
+       escalado dá 27px de novo). A saída é não escalar: desenhar o disco já no
+       tamanho do meio do percurso, com borda de verdade. */
+    var raio=alc/2;
+    s.style.transition='none';s.style.transform='none';
+    s.style.width=s.style.height=(raio*2)+'px';
+    s.style.left=(cx-raio)+'px';s.style.top=(cy-raio)+'px';
+    s.style.opacity='1';
+  }else{
+    s.style.transitionDuration=ms(dur)+'ms';
+    requestAnimationFrame(function(){
+      s.style.transform='scale('+(((alc*2)/d)+.2)+')';
+      s.style.opacity='1';
+    });
+    setTimeout(function(){s.style.opacity='0'},ms(dur+40));
+    setTimeout(function(){s.remove()},ms(dur+400));
+  }
+  return {cx:cx,cy:cy,alc:alc,w:pr.width,h:pr.height};
+}
+function varreEm(palco,dur){
+  var v0=palco.querySelector('.varre-demo');if(v0)v0.remove();
+  var p0=palco.querySelector('.pluma-demo');if(p0)p0.remove();
+  var pr=palco.getBoundingClientRect(),dot=palco.querySelector('.dot-palco').getBoundingClientRect();
+  var x=dot.left-pr.left+6;
+  var v=document.createElement('span');v.className='varre varre-demo';
+  v.style.background=degrade(3);
+  v.style.transformOrigin=x+'px 50%';v.style.zIndex='1';
+  var pl=document.createElement('span');pl.className='pluma pluma-demo';
+  pl.style.setProperty('--pluma-c',corpo(3));
+  pl.style.left=(x-24)+'px';pl.style.zIndex='1';
+  palco.appendChild(v);palco.appendChild(pl);
+  if(document.body.classList.contains('raiox')){
+    var meio=(pr.width-x)*.5;                 /* metade do percurso */
+    v.style.transform='scaleX('+(meio/(pr.width-x))+')';
+    pl.style.transform='translateX('+meio+'px)';
+    return;
+  }
+  requestAnimationFrame(function(){
+    v.style.transition='transform '+ms(dur)+'ms cubic-bezier(.22,1,.36,1)';
+    v.style.transform='scaleX(1)';
+    pl.style.transition='transform '+ms(dur)+'ms cubic-bezier(.22,1,.36,1)';
+    pl.style.transform='translateX('+(pr.width-x+24)+'px)';
+  });
+  setTimeout(function(){v.remove();pl.remove()},ms(dur+500));
+}
+function soltarTinta(){
+  var a=discoEm(document.getElementById('palcoCarta'),420);
+  var b=discoEm(document.getElementById('palcoLinha'),420);
+  varreEm(document.getElementById('palcoVarre'),300);
+  tabelaConta(a,b);
+}
+function barriga(r,meia){return r-Math.sqrt(Math.max(0,r*r-meia*meia))}
+function tabelaConta(a,b){
+  if(!a){
+    var pc=document.getElementById('palcoCarta').getBoundingClientRect();
+    var pl=document.getElementById('palcoLinha').getBoundingClientRect();
+    var dc=document.querySelector('#palcoCarta .dot-palco').getBoundingClientRect();
+    var dl=document.querySelector('#palcoLinha .dot-palco').getBoundingClientRect();
+    a={w:pc.width,h:pc.height,cx:dc.left-pc.left+6,cy:dc.top-pc.top+6};
+    a.alc=Math.hypot(Math.max(a.cx,a.w-a.cx),Math.max(a.cy,a.h-a.cy));
+    b={w:pl.width,h:pl.height,cx:dl.left-pl.left+6,cy:dl.top-pl.top+6};
+    b.alc=Math.hypot(Math.max(b.cx,b.w-b.cx),Math.max(b.cy,b.h-b.cy));
+  }
+  var f=function(n){return n.toFixed(1).replace('.',',')};
+  var linhas=[
+    ['palco',Math.round(a.w)+' × '+Math.round(a.h)+'px',Math.round(b.w)+' × '+Math.round(b.h)+'px'],
+    ['proporção',f(a.w/a.h)+' : 1',f(b.w/b.h)+' : 1'],
+    ['área a cobrir',Math.round(a.w*a.h).toLocaleString('pt-BR')+' px²',Math.round(b.w*b.h).toLocaleString('pt-BR')+' px²'],
+    ['raio até o canto mais longe',Math.round(a.alc)+'px',Math.round(b.alc)+'px'],
+    ['escala do disco (de 12px)','×'+Math.round((a.alc*2)/12),'×'+Math.round((b.alc*2)/12)],
+    ['barriga no meio do percurso','<b class="bom">'+f(barriga(a.alc/2,a.h/2))+'px</b>','<b class="mau">'+f(barriga(b.alc/2,b.h/2))+'px</b>'],
+    ['barriga no fim','<b class="bom">'+f(barriga(a.alc,a.h/2))+'px</b>','<b class="mau">'+f(barriga(b.alc,b.h/2))+'px</b>'],
+    ['tinta desperdiçada fora do palco',
+      Math.round(100*(1-(a.w*a.h)/(Math.PI*a.alc*a.alc)))+'%',
+      Math.round(100*(1-(b.w*b.h)/(Math.PI*b.alc*b.alc)))+'%']
+  ];
+  var h='<tr><th></th><th>Carta (o card colorido)</th><th>Linha de pasta (P2)</th></tr>';
+  linhas.forEach(function(r){h+='<tr><td class="sub">'+r[0]+'</td><td>'+r[1]+'</td><td>'+r[2]+'</td></tr>'});
+  document.getElementById('tabConta').innerHTML=h;
+  document.getElementById('notaConta').innerHTML=
+    '<b>Traduzindo:</b> no card a frente da tinta chega a avançar <b>'+f(barriga(a.alc/2,a.h/2))+'px</b> '+
+    'a mais no meio do que nas pontas — você vê um círculo. Na linha, essa barriga é de <b>'+
+    f(barriga(b.alc/2,b.h/2))+'px</b>. Menos que a espessura de duas letras. O círculo não existe: '+
+    'é um rolo de tinta vertical fingindo ser bolha.';
+}
+tabelaConta();
+
+/* ══════════════════════════════════════════════════════════════════════════
+   SEÇÃO 7 · contraste real das oito cores (recalculado a cada troca de tema)
+   ══════════════════════════════════════════════════════════════════════════ */
+function lumin(hex){
+  var h=hex.replace('#',''),c=[0,1,2].map(function(k){
+    var v=parseInt(h.substr(k*2,2),16)/255;
+    return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4);
+  });
+  return .2126*c[0]+.7152*c[1]+.0722*c[2];
+}
+function contraste(a,b){var x=lumin(a),y=lumin(b);
+  return +((Math.max(x,y)+.05)/(Math.min(x,y)+.05)).toFixed(2)}
+var NOMES_COR=['Verde','Azul','Roxo','Laranja','Rosa','Ciano','Amarelo','Vermelho'];
+function tabelaCor(){
+  var esc=tema()==='escuro',painel=esc?'#212124':'#ffffff';
+  var h='<tr><th>Cor</th><th>Corpo da faixa</th><th>Faixa × painel</th>'
+   +'<th>'+(esc?'Sem o ajuste de parada':'Token cru do card')+'</th><th>Texto × faixa</th></tr>';
+  var pior=99,piorN='';
+  for(var i=0;i<8;i++){
+    var c=corpo(i),L=luz(i),cr=contraste(c,painel),crCru=contraste(esc?L.b:L.b,painel),ct=contraste(L.txt,c);
+    if(ct<pior){pior=ct;piorN=NOMES_COR[i]}
+    h+='<tr><td><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:'+L.ca+';vertical-align:-1px;margin-right:7px"></span>'+NOMES_COR[i]+'</td>'
+     +'<td><code>'+c+'</code></td><td><b>'+cr.toFixed(2).replace('.',',')+':1</b></td>'
+     +'<td class="sub">'+crCru.toFixed(2).replace('.',',')+':1</td>'
+     +'<td><b>'+ct.toFixed(2).replace('.',',')+':1</b></td></tr>';
+  }
+  document.getElementById('tabCor').innerHTML=h;
+  document.getElementById('notaCor').innerHTML= esc
+   ? '<b>No escuro</b> a faixa da pasta aberta fica em torno de <b>3,2:1</b> contra o painel — ela é '
+    +'nitidamente mais clara que o fundo, que é a regra do tema escuro. Sem subir a parada do degradê '
+    +'para 84%, dois terços da linha ficariam na sombra (≈1,4:1) e a cor sumiria. '
+    +'<b>O ponto fraco:</b> o pior contraste de texto é o '+piorN.toLowerCase()+', com <b>'
+    +pior.toFixed(2).replace('.',',')+':1</b> — um tico abaixo dos 4,5:1 do padrão. Isso já é assim '
+    +'no card colorido hoje; não é coisa que eu introduzi aqui, mas está anotado.'
+   : '<b>No claro</b> a faixa sai de ~1,4:1 (token cru do card) para ~1,8:1 com o ajuste — '
+    +'ainda é uma superfície suave, como tem que ser, mas agora ela existe numa linha de 36px. '
+    +'O texto fica em torno de <b>7:1</b> sobre ela, bem acima dos 4,5:1 exigidos.';
+}
+tabelaCor();
+
+/* ══════════════════════════════════════════════════════════════════════════
+   CONTROLES
+   ══════════════════════════════════════════════════════════════════════════ */
+function repintaTudo(){
+  repintaLinhas();
+  [listaM1,listaM2,listaM3,listaM4].forEach(function(L){
+    if(!L)return;
+    var at=L.querySelector('.fi.ativa');
+    if(at){var LT2=luz(+at.getAttribute('data-cor'));
+      at.style.setProperty('--tc-txt',LT2.txt);
+      at.style.setProperty('--halo-dot',rgba(LT2.txt,.4));
+      acendePlaqueta(L,at,true)}
+  });
+  montaHoje();
+  tabelaConta();
+  tabelaCor();
+}
+function virarTema(){
+  var e=document.documentElement.getAttribute('data-tema')==='escuro';
+  document.documentElement.setAttribute('data-tema',e?'claro':'escuro');
+  var b=document.getElementById('btTema');
+  b.textContent=e?'🌙 Escuro':'☀️ Claro';b.classList.toggle('on',!e);
+  repintaTudo();
+}
+function virarToque(){
+  document.body.classList.toggle('toque');
+  document.getElementById('btToque').classList.toggle('on',document.body.classList.contains('toque'));
+  setTimeout(repintaTudo,30);
+}
+function virarLento(){
+  VEL=VEL===1?4:1;
+  document.documentElement.style.setProperty('--vel',VEL);
+  document.getElementById('btLento').classList.toggle('on',VEL!==1);
+}
+function virarMov(){
+  document.body.classList.toggle('sem-mov');
+  document.getElementById('btMov').classList.toggle('on',document.body.classList.contains('sem-mov'));
+}
+function virarRaiox(){
+  document.body.classList.toggle('raiox');
+  document.getElementById('btRaio').classList.toggle('on',document.body.classList.contains('raiox'));
+  document.querySelectorAll('.disco,.varre-demo,.pluma-demo').forEach(function(d){d.remove()});
+  if(document.body.classList.contains('raiox'))soltarTinta();
+}
+function setLarg(btn,px){
+  document.querySelectorAll('[data-larg]').forEach(function(b){b.classList.remove('on')});
+  btn.classList.add('on');
+  document.documentElement.style.setProperty('--painel',px+'px');
+  setTimeout(repintaTudo,30);
+}
+</script>
+</body>
+</html>

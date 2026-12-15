@@ -1,0 +1,1545 @@
+<!doctype html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vox — Modo Calendário: pesquisa e plano</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,system-ui,sans-serif;
+  background:#eceef4;color:#191b21;-webkit-font-smoothing:antialiased;line-height:1.6;
+  --c:cubic-bezier(.22,1,.36,1);
+  --acc:#0a7d72;--leve:#666d7e;--risco:#b3261e;
+  /* pele do palco = TEMA CLARO do app (tokens reais do index.html) */
+  --pbg:#f2f2f7;--pcel:#ffffff;--pborda:rgba(0,0,0,.07);--pborda2:rgba(0,0,0,.12);
+  --ptxt:#1d1d1f;--ptxt2:#48484a;--ptxt3:#8e8e93;--ptxt4:#aeaeb2;
+  --pacc:#10b981;--pacc2:#059669;--pnovo:#2f7fe0;
+  --pfds:rgba(0,0,0,.03);--pfora:rgba(0,0,0,.045);
+  --pcaixa:#ffffff;--psombra:0 1px 3px rgba(0,0,0,0.07),0 5px 18px rgba(0,0,0,0.07);
+}
+body[data-tema=escuro]{
+  background:#0d0d10;color:#f0f0f4;
+  --acc:#4fd6c1;--leve:#9096a6;--risco:#ff8a80;
+  --pbg:#131315;--pcel:#1a1a1e;--pborda:rgba(255,255,255,.08);--pborda2:rgba(255,255,255,.18);
+  --ptxt:#f5f5f7;--ptxt2:#cfcfd4;--ptxt3:#9d9da4;--ptxt4:#8a8a93;
+  --pacc:#10b981;--pacc2:#10b981;--pnovo:#4f9dff;
+  --pfds:rgba(255,255,255,.04);--pfora:transparent;
+  --pcaixa:#17171b;--psombra:0 1px 3px rgba(0,0,0,.5),0 14px 34px -20px rgba(0,0,0,.9);
+}
+
+/* ═══ moldura da página ═══ */
+.topo{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  padding:9px 18px;background:rgba(255,255,255,.9);backdrop-filter:blur(12px);
+  border-bottom:1px solid rgba(24,28,48,.09)}
+body[data-tema=escuro] .topo{background:rgba(16,16,19,.93);border-bottom-color:rgba(255,255,255,.09)}
+.topo h1{font-size:13px;font-weight:750;margin:0;letter-spacing:-.012em;white-space:nowrap}
+.topo h1 b{color:var(--acc)}
+.topo .sep{flex:1}
+.grupo{display:flex;background:rgba(24,28,48,.06);border-radius:9px;padding:2px;gap:2px;flex-wrap:wrap}
+body[data-tema=escuro] .grupo{background:rgba(255,255,255,.07)}
+.grupo button{appearance:none;border:0;background:none;font:inherit;font-size:11.5px;font-weight:650;
+  color:inherit;opacity:.55;padding:5px 10px;border-radius:7px;cursor:pointer;
+  transition:opacity 160ms var(--c),transform 110ms var(--c),background 160ms var(--c)}
+.grupo button:active{transform:scale(.96)}
+.grupo button[aria-pressed=true]{opacity:1;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+body[data-tema=escuro] .grupo button[aria-pressed=true]{background:#33333a;box-shadow:none}
+
+nav.abas{position:sticky;top:44px;z-index:55;display:flex;gap:2px;overflow-x:auto;padding:7px 18px;
+  background:rgba(255,255,255,.86);backdrop-filter:blur(10px);border-bottom:1px solid rgba(24,28,48,.07)}
+body[data-tema=escuro] nav.abas{background:rgba(16,16,19,.9);border-bottom-color:rgba(255,255,255,.07)}
+nav.abas button{appearance:none;border:0;background:none;font:inherit;font-size:12px;font-weight:680;
+  color:inherit;opacity:.5;padding:5px 11px;border-radius:8px;cursor:pointer;white-space:nowrap;
+  transition:opacity 150ms var(--c),background 150ms var(--c),transform 110ms var(--c)}
+nav.abas button:active{transform:scale(.97)}
+nav.abas button[aria-current=true]{opacity:1;background:rgba(10,125,114,.11);color:var(--acc)}
+body[data-tema=escuro] nav.abas button[aria-current=true]{background:rgba(79,214,193,.13)}
+
+main{zoom:var(--esc,1);max-width:calc(1180px / var(--esc,1));margin:0 auto;padding:26px 18px 120px}
+article.sec{display:none;animation:sobe 300ms var(--c) both}
+article.sec.on{display:block}
+@keyframes sobe{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+
+h2.cab{margin:0 0 4px;font-size:27px;font-weight:790;letter-spacing:-.026em;line-height:1.12}
+h2.cab .num{display:block;font-size:10.5px;font-weight:800;letter-spacing:.11em;color:var(--acc);text-transform:uppercase;margin-bottom:3px}
+p.sub{margin:0 0 20px;font-size:14.5px;color:var(--leve);font-weight:600;max-width:80ch}
+h3{margin:28px 0 8px;font-size:17px;font-weight:760;letter-spacing:-.016em}
+h4{margin:20px 0 6px;font-size:14px;font-weight:740;letter-spacing:-.01em}
+p{margin:0 0 12px;font-size:14.5px;max-width:82ch}
+ul,ol{margin:0 0 14px;padding-left:22px;font-size:14.5px;max-width:82ch}
+li{margin-bottom:5px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;
+  background:rgba(24,28,48,.07);padding:1px 5px;border-radius:5px}
+body[data-tema=escuro] code{background:rgba(255,255,255,.09)}
+b{font-weight:730}
+.leve{color:var(--leve)}
+
+.cx{background:var(--pcaixa);border:1px solid rgba(24,28,48,.11);border-radius:15px;padding:16px 18px;
+  margin:16px 0;box-shadow:var(--psombra)}
+body[data-tema=escuro] .cx{border-color:rgba(255,255,255,.11)}
+.cx>:last-child{margin-bottom:0}
+.cx-t{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:760;margin-bottom:10px;
+  letter-spacing:-.01em}
+.cx-t svg{width:15px;height:15px;flex-shrink:0}
+.cx.aviso{border-left:3px solid var(--risco)}
+.cx.aviso .cx-t{color:var(--risco)}
+.cx.bom{border-left:3px solid var(--acc)}
+.cx.bom .cx-t{color:var(--acc)}
+
+table{border-collapse:collapse;width:100%;font-size:13px;margin:12px 0 18px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid rgba(24,28,48,.1);vertical-align:top}
+body[data-tema=escuro] th,body[data-tema=escuro] td{border-bottom-color:rgba(255,255,255,.1)}
+th{font-weight:750;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--leve)}
+td code{font-size:11.5px}
+.ok{color:#0a7d72;font-weight:750}
+body[data-tema=escuro] .ok{color:#4fd6c1}
+.nao{color:var(--risco);font-weight:750}
+
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:860px){.duas{grid-template-columns:1fr}}
+
+/* ═══ PALCO — pele do app ═══ */
+.palco{background:var(--pbg);border:1px solid rgba(24,28,48,.12);border-radius:15px;overflow:hidden;
+  box-shadow:var(--psombra);margin:14px 0;color:var(--ptxt)}
+body[data-tema=escuro] .palco{border-color:rgba(255,255,255,.12)}
+.palco-cab{display:flex;align-items:center;gap:7px;padding:8px 11px;border-bottom:1px solid var(--pborda);
+  font-size:12px;font-weight:730;color:var(--ptxt)}
+.palco-cab .dica{font-weight:600;font-size:11px;color:var(--ptxt3);flex:1;line-height:1.35}
+
+/* barra do calendário (a topbar proposta) */
+.cbar{display:flex;align-items:center;gap:6px;padding:9px 11px;border-bottom:1px solid var(--pborda);
+  flex-wrap:wrap}
+.cbar-tit{font-size:13.5px;font-weight:750;color:var(--ptxt);min-width:132px;letter-spacing:-.01em}
+.cbar .flex{flex:1}
+.cb-btn{width:34px;height:34px;border-radius:10px;border:1px solid var(--pborda2);background:var(--pcel);
+  color:var(--ptxt2);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;
+  transition:background 170ms var(--c),color 170ms var(--c),transform 120ms var(--c),border-color 170ms var(--c)}
+.cb-btn svg{width:16px;height:16px}
+.cb-btn:hover{background:var(--pbg);color:var(--ptxt)}
+.cb-btn:active{transform:scale(.94)}
+.cb-btn.novo{color:var(--pnovo);margin-right:3px}
+.cb-btn.novo:hover{border-color:var(--pnovo)}
+.cb-btn[disabled]{opacity:.34;cursor:default}
+.degraus{display:flex;gap:2px;background:var(--pborda);border-radius:10px;padding:2px}
+.degraus button{appearance:none;border:0;background:none;font:inherit;font-size:11.5px;font-weight:700;
+  color:var(--ptxt3);padding:5px 10px;border-radius:8px;cursor:pointer;
+  transition:background 180ms var(--c),color 180ms var(--c),transform 110ms var(--c)}
+.degraus button:active{transform:scale(.96)}
+.degraus button[aria-pressed=true]{background:var(--pcel);color:var(--ptxt);box-shadow:0 1px 2px rgba(0,0,0,.1)}
+body[data-tema=escuro] .degraus button[aria-pressed=true]{box-shadow:none;background:#2a2a30}
+
+/* grade do mês */
+.grade-wrap{padding:9px;overflow:hidden}
+.sem-cab{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-bottom:3px}
+.sem-cab span{font-size:10px;font-weight:750;letter-spacing:.05em;color:var(--ptxt3);text-align:center;
+  text-transform:uppercase;padding:2px 0}
+/* 6 linhas FIXAS, sempre — a altura da grade não pode mudar ao virar o mês.
+   540px = célula de 88px: é o mínimo que cabe número + 3 fitas + bolinhas sem
+   esmagar nada. Medido, não chutado. */
+.grade{display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:repeat(6,1fr);gap:2px;
+  height:540px;position:relative}
+.cel{background:var(--pcel);border-radius:8px;padding:3px 4px 4px;position:relative;overflow:hidden;
+  display:flex;flex-direction:column;gap:2px;min-width:0;
+  transition:background 170ms var(--c)}
+.cel.fds{background:color-mix(in srgb,var(--pfds) 100%,var(--pcel))}
+body[data-tema=escuro] .cel.fds{background:#232327}
+/* O dia do mês vizinho tem que VENCER o fim de semana — um sábado do mês que
+   vem é "de fora" antes de ser sábado. Sem estas duas regras o seletor de
+   tema (body[attr] + classe) ganhava do .cel.fora sozinho e o dia de fora
+   ficava idêntico a um fim de semana comum. Bug achado medindo, não olhando:
+   as duas células liam rgb(35,35,39) no escuro.
+   No escuro ele não escurece com uma camada: ele PERDE A ELEVAÇÃO e vira o
+   fundo (#131315 sob a célula #1a1a1e). No tema escuro, elevação é
+   pertencimento — o que não é deste mês não flutua. */
+.cel.fora,body[data-tema=escuro] .cel.fora{background:var(--pbg)}
+/* O número do dia de fora NÃO leva opacidade. Medi: a .62 ele cai pra
+   3,13:1 no claro — reprova, e seria exatamente o erro que este documento
+   critica. A 100% dá 8,18:1 no claro e 11,95:1 no escuro. Quem faz a
+   hierarquia é a CÉLULA que perdeu a elevação, não o texto apagado. */
+.cel::before{content:'';position:absolute;inset:0;border-radius:8px;pointer-events:none;
+  border:2px solid var(--alvo,transparent);background:var(--alvobg,transparent);
+  opacity:0;transform:scale(.985);
+  transition:opacity 140ms var(--c),transform 140ms var(--c)}
+.cel.mira::before{opacity:1;transform:scale(1)}
+.dnum{font-size:11px;font-weight:640;color:var(--ptxt2);line-height:1.25;padding-left:2px;
+  display:flex;align-items:center;gap:4px;flex-shrink:0;
+  transition:transform 140ms var(--c);transform-origin:left center}
+.cel.mira .dnum{transform:scale(1.06)}
+/* "Hoje" = PESO 800 + traço de 2px EMBAIXO do número. Nunca só a cor de acento:
+   medido, o verde --accent dá 2,54:1 contra a célula branca (2,44:1 com a skin
+   âmbar) — a tipografia é quem carrega, a cor só confirma. */
+.cel.hoje .dnum{font-weight:800;color:var(--ptxt);padding-bottom:3px}
+.cel.hoje .dnum span{position:relative}
+.cel.hoje .dnum span::after{content:'';position:absolute;left:0;right:0;bottom:-3px;height:2px;
+  border-radius:1px;background:var(--pacc2)}
+.pontos{display:flex;gap:2.5px;margin-top:auto;padding-left:2px;flex-wrap:wrap;flex-shrink:0}
+.pt{width:5px;height:5px;border-radius:50%;background:var(--pt);flex-shrink:0}
+.fitas{display:flex;flex-direction:column;gap:2px;min-height:0;overflow:hidden}
+/* flex-shrink:0 é obrigatório. Sem ele o navegador ESMAGA a fita pra fazer
+   caber: medi 5,4px numa fita que devia ter 17px, com o texto cortado ao
+   meio. Fita ou cabe inteira, ou vira "+N mais". */
+.fita{flex-shrink:0;border-radius:5px;padding:1.5px 5px 1.5px 4px;font-size:10.5px;font-weight:660;line-height:1.35;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:grab;position:relative;
+  border-left:3px solid var(--fpasta,transparent);
+  background:var(--ffundo);color:var(--ftxt);
+  transition:transform 220ms var(--c),opacity 200ms var(--c);touch-action:none;user-select:none;
+  -webkit-user-select:none}
+.fita.contorno{background:transparent;border:1px dashed var(--fca);border-left:3px solid var(--fpasta,var(--fca));
+  color:var(--ptxt2)}
+.fita:active{cursor:grabbing}
+.fita.voando{position:fixed;z-index:99;pointer-events:none;transform-origin:center;cursor:grabbing;
+  box-shadow:0 6px 24px rgba(0,0,0,.22);transition:none}
+body[data-tema=escuro] .fita.voando{box-shadow:0 8px 30px rgba(0,0,0,.7)}
+.fita.pousando{transition:transform 300ms var(--c)}
+.mais{font-size:9.5px;font-weight:700;color:var(--ptxt3);padding-left:5px;flex-shrink:0}
+.anel{position:absolute;border-radius:10px;border:1.5px solid var(--acor);pointer-events:none;
+  opacity:0;z-index:8}
+@keyframes anelPulso{0%{opacity:.55;transform:scale(1)}100%{opacity:0;transform:scale(1.35)}}
+
+/* virada de período */
+.grade.vira-esq .cel>*{animation:viraE 240ms var(--c) both}
+.grade.vira-dir .cel>*{animation:viraD 240ms var(--c) both}
+@keyframes viraE{from{opacity:0;transform:translateX(-3%)}to{opacity:1;transform:none}}
+@keyframes viraD{from{opacity:0;transform:translateX(3%)}to{opacity:1;transform:none}}
+
+/* ═══ visão ANO ═══ */
+.ano{display:grid;grid-template-columns:repeat(4,1fr);gap:11px;padding:11px}
+@media(max-width:760px){.ano{grid-template-columns:repeat(3,1fr);gap:8px}}
+.mm{background:var(--pcel);border-radius:10px;padding:7px 8px 8px;cursor:pointer;
+  transition:transform 130ms var(--c),box-shadow 170ms var(--c);border:1px solid transparent}
+.mm:hover{box-shadow:0 2px 10px rgba(0,0,0,.09)}
+body[data-tema=escuro] .mm:hover{border-color:rgba(255,255,255,.14)}
+.mm:active{transform:scale(.975)}
+.mm-t{font-size:10.5px;font-weight:750;color:var(--ptxt2);margin-bottom:5px;display:flex;
+  justify-content:space-between;align-items:baseline}
+.mm-t em{font-style:normal;font-size:9.5px;font-weight:650;color:var(--ptxt3)}
+.mm-g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.q{aspect-ratio:1;border-radius:2.5px;background:var(--qcor,var(--pborda))}
+.legenda{display:flex;align-items:center;gap:6px;padding:0 12px 11px;font-size:10.5px;
+  color:var(--ptxt3);font-weight:650}
+.legenda .esc{display:flex;gap:2px}
+.legenda .esc i{width:11px;height:11px;border-radius:2.5px;display:block}
+.mm.nasce{animation:mmNasce 380ms var(--c) both}
+@keyframes mmNasce{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+
+/* ═══ compacto 360 ═══ */
+.tel360{width:360px;max-width:100%;margin:0 auto}
+/* 300px = célula de 48,3px na largura de 360 — exatamente o número medido,
+   4,3px acima do alvo de toque de 44px (--card-tap-min do app). */
+.tel360 .grade{height:300px}
+.tel360 .fita{display:none}
+.tel360 .mais{display:none}
+.tel360 .grade-wrap{padding:7px}
+.tel360 .cbar{padding:8px 8px;gap:4px}
+.tel360 .cbar-tit{font-size:12.5px;min-width:0;flex:1}
+.tel360 .pt{width:6px;height:6px}
+.moldura360{display:flex;justify-content:center;padding:0}
+/* Numa tela estreita, a maquete GRANDE adota sozinha o comportamento de
+   celular — que é justamente o que este documento defende: abaixo de ~700px
+   a fita com texto não cabe, então ela não existe e a informação passa a ser
+   número + bolinhas. Sem isto, o próprio documento mostraria "Pl…", "A…",
+   "C…" e provaria o contrário do que está escrito nele. */
+@media(max-width:700px){
+  /* o respiro da PÁGINA encolhe pra maquete receber a largura de verdade do
+     aparelho — senão a célula cai pra 42,6px e a maquete desmentiria o
+     próprio número (44px, o --card-tap-min do app) que ela defende */
+  main{padding:20px 10px 100px}
+  .palco:not(.tel360) .grade{height:330px}
+  .palco:not(.tel360) .fita,.palco:not(.tel360) .mais{display:none}
+  .palco:not(.tel360) .grade-wrap{padding:6px}
+  .palco:not(.tel360) .pt{width:6px;height:6px}
+  .palco:not(.tel360) .cbar-tit{min-width:0;flex:1;font-size:12.5px}
+  .palco:not(.tel360) .degraus{order:9;width:100%;margin-top:6px}
+  .palco:not(.tel360) .degraus button{flex:1}
+}
+
+/* ═══ ICS ═══ */
+.ics-cx{display:grid;grid-template-columns:290px 1fr;gap:14px;align-items:start}
+@media(max-width:860px){.ics-cx{grid-template-columns:1fr}}
+.campos label{display:block;font-size:11px;font-weight:720;color:var(--leve);margin:9px 0 3px;
+  text-transform:uppercase;letter-spacing:.04em}
+.campos input,.campos textarea,.campos select{width:100%;font-family:inherit;font-size:13px;padding:7px 9px;
+  border-radius:9px;border:1px solid rgba(24,28,48,.16);background:var(--pcaixa);color:inherit}
+body[data-tema=escuro] .campos input,body[data-tema=escuro] .campos textarea,body[data-tema=escuro] .campos select{border-color:rgba(255,255,255,.16)}
+.campos textarea{resize:vertical;min-height:74px;line-height:1.5}
+.campos .lin{display:flex;gap:8px;align-items:center;font-size:12.5px;font-weight:650;margin-top:9px}
+.saida{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;line-height:1.65;
+  background:#12141a;color:#d8dbe6;border-radius:12px;padding:12px 13px;overflow-x:auto;white-space:pre;
+  border:1px solid rgba(255,255,255,.09);position:relative}
+.saida .k{color:#7fb3ff}
+.saida .v{color:#d8dbe6}
+.saida .dobra{color:#f49752}
+.saida .esc{color:#63ca84;font-weight:700}
+.regua{font-family:ui-monospace,monospace;font-size:11.5px;color:#6b7280;line-height:1.65;
+  border-bottom:1px dashed rgba(255,255,255,.16);margin-bottom:6px;white-space:pre;overflow:hidden}
+.ics-num{display:flex;gap:16px;flex-wrap:wrap;margin-top:9px;font-size:12px;font-weight:650}
+.ics-num b{font-weight:790}
+
+/* ═══ juice: fichas ═══ */
+.ficha{border:1px solid rgba(24,28,48,.12);border-radius:14px;padding:14px 16px;margin:12px 0;
+  background:var(--pcaixa);box-shadow:var(--psombra)}
+body[data-tema=escuro] .ficha{border-color:rgba(255,255,255,.11)}
+.ficha h4{margin:0 0 3px;font-size:15px;font-weight:770}
+.ficha .freq{font-size:10.5px;font-weight:750;letter-spacing:.05em;text-transform:uppercase;
+  padding:2px 8px;border-radius:20px;background:rgba(10,125,114,.12);color:var(--acc);display:inline-block;
+  margin-bottom:8px}
+body[data-tema=escuro] .ficha .freq{background:rgba(79,214,193,.14)}
+.ficha table{margin:8px 0 0}
+.ficha td:first-child{white-space:nowrap;font-weight:700;width:1%;color:var(--leve)}
+
+.fases{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:900px){.fases{grid-template-columns:1fr}}
+.fase{border-radius:15px;padding:15px 16px;background:var(--pcaixa);border:1px solid rgba(24,28,48,.12);
+  box-shadow:var(--psombra)}
+body[data-tema=escuro] .fase{border-color:rgba(255,255,255,.11)}
+.fase h4{margin:0 0 2px;font-size:16px;font-weight:780}
+.fase .quando{font-size:11px;font-weight:720;color:var(--acc);text-transform:uppercase;letter-spacing:.06em;
+  margin-bottom:9px}
+.fase ul{padding-left:19px;font-size:13.5px;margin-bottom:0}
+.fase li{margin-bottom:4px}
+.fase.f1{border-top:3px solid var(--acc)}
+.fase.f2{border-top:3px solid #4885df}
+.fase.f3{border-top:3px solid #956ed2}
+
+.perg{counter-reset:p;list-style:none;padding:0}
+.perg li{counter-increment:p;position:relative;padding:11px 0 11px 40px;
+  border-bottom:1px solid rgba(24,28,48,.1);font-size:14.5px;margin:0}
+body[data-tema=escuro] .perg li{border-bottom-color:rgba(255,255,255,.1)}
+.perg li::before{content:counter(p);position:absolute;left:0;top:11px;width:26px;height:26px;
+  border-radius:8px;background:rgba(10,125,114,.12);color:var(--acc);font-size:12px;font-weight:800;
+  display:flex;align-items:center;justify-content:center}
+body[data-tema=escuro] .perg li::before{background:rgba(79,214,193,.14)}
+.perg li b{display:block;margin-bottom:2px}
+.perg li .porq{font-size:13px;color:var(--leve);display:block;margin-top:3px}
+
+.fio{height:1px;background:rgba(24,28,48,.1);border:0;margin:30px 0}
+body[data-tema=escuro] .fio{background:rgba(255,255,255,.1)}
+
+@media(prefers-reduced-motion:reduce){
+  *{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+
+<div class="topo">
+  <h1><b>Vox</b> · Modo Calendário — pesquisa e plano</h1>
+  <span class="sep"></span>
+  <div class="grupo" role="group" aria-label="Tema">
+    <button id="btClaro" aria-pressed="true">claro</button>
+    <button id="btEscuro" aria-pressed="false">escuro</button>
+  </div>
+  <div class="grupo" role="group" aria-label="Tamanho">
+    <button data-esc="0.9">A-</button>
+    <button data-esc="1" aria-pressed="true">A</button>
+    <button data-esc="1.15">A+</button>
+  </div>
+</div>
+
+<nav class="abas" id="abas"></nav>
+
+<main>
+
+<!-- ══════════════ 0 · CONCEITO ══════════════ -->
+<article class="sec on" id="s-conceito">
+  <h2 class="cab"><span class="num">Antes de qualquer código</span>O conceito: duas tintas</h2>
+  <p class="sub">Um calendário para o Vox só faz sentido se ele responder algo que o Fluxograma e a Órbita não respondem. Eles respondem <i>onde</i> a nota mora. O calendário responde <i>quando</i> — e, no caso do Vox, ele tem um trunfo que nenhum outro calendário tem.</p>
+
+  <div class="cx bom">
+    <div class="cx-t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12c.6.5 1 1.2 1 2h6c0-.8.4-1.5 1-2a7 7 0 0 0-4-12z"/></svg>A ideia central</div>
+    <p>O calendário do Vox tem <b>duas tintas na mesma grade</b>:</p>
+    <ul>
+      <li><b>Cheio = aconteceu.</b> A nota já existe, foi gravada naquele dia. Esse dado <b>já existe hoje</b> em todo card (<code>dataset.dt</code>) e não custa nada. É registro, não é agenda.</li>
+      <li><b>Contorno = combinado.</b> A pessoa marcou o card para um dia. É o campo novo, é o que se arrasta, e é o que vira evento no arquivo <code>.ics</code>.</li>
+    </ul>
+    <p style="margin-bottom:0">Isso resolve o pior problema que um modo novo pode ter: <b>estrear vazio</b>. No primeiro segundo, o calendário do Rafa já está cheio do que ele realmente gravou nos últimos meses — sem ele preencher nada. E o primeiro arrasto de uma nota para outro dia é exatamente o gesto que a promove de "aconteceu" para "combinado". O modelo inteiro se ensina sozinho, sem uma linha de texto explicativo.</p>
+  </div>
+
+  <h3>Mundo visual</h3>
+  <p><b>O mesmo do app, claro e escuro — sem mundo próprio.</b> Calendário é ferramenta de consulta frequente e mora no mesmo overlay de tela cheia que o Fluxograma e a Órbita; inventar uma pele diferente aqui faria o app parecer dois aplicativos. A única decisão de cor genuinamente nova é uma correção medida, e ela importa:</p>
+
+  <div class="cx aviso">
+    <div class="cx-t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>Bug esperando pra acontecer: usar o array <code>TAG_CORES</code> no calendário</div>
+    <p>O array <code>TAG_CORES</code> (linha 10498) tem as cores <i>brutas</i> (<code>#10b981</code>, <code>#eab308</code>…). Se o traço de cor da fita usar esse array, medi o que acontece contra a célula branca:</p>
+    <table>
+      <tr><th>cor</th><th>bruta (<code>TAG_CORES</code>) no claro</th><th>calibrada (<code>--ca</code> do <code>data-tc</code>) no claro</th></tr>
+      <tr><td>amarelo</td><td class="nao">1,92 : 1 — invisível</td><td class="ok">3,64 : 1</td></tr>
+      <tr><td>ciano</td><td class="nao">2,43 : 1</td><td class="ok">3,47 : 1</td></tr>
+      <tr><td>verde</td><td class="nao">2,54 : 1</td><td class="ok">3,40 : 1</td></tr>
+      <tr><td>as 8 cores</td><td class="nao">1,92 – 3,68 : 1 (7 das 8 reprovam)</td><td class="ok">3,40 – 3,94 : 1 (8 de 8 passam)</td></tr>
+    </table>
+    <p style="margin-bottom:0">O mínimo do WCAG 1.4.11 para elemento não-textual é 3:1. <b>O app já resolveu isso</b> em 19/08/2026 — a paleta <code>.card[data-tc]</code> tem uma versão clara e uma escura, calibradas em OKLCH com luminosidade igual. O calendário tem que beber daquela fonte (<code>--ca</code>, <code>--luz-a/b</code>, <code>--tc-txt</code>), nunca do array bruto. No escuro a calibrada dá 7,58–8,52:1.</p>
+  </div>
+
+  <h3>Os quatro momentos de movimento</h3>
+  <p>Quatro, e só quatro. Calibrados por <b>frequência de uso</b>: quanto mais vezes por dia a ação se repete, menos ela chama atenção.</p>
+  <table>
+    <tr><th>momento</th><th>frequência</th><th>orçamento</th></tr>
+    <tr><td><b>O pouso</b> — arrastar uma nota para um dia</td><td>algumas vezes por sessão</td><td>médio: pegar, ímã do alvo, encaixe, vizinhas abrindo espaço</td></tr>
+    <tr><td><b>A virada</b> — trocar de mês</td><td>dezenas de vezes por sessão</td><td><b>baixo</b>: 240 ms, sem escalonamento nenhum</td></tr>
+    <tr><td><b>O degrau</b> — mês ⇄ ano</td><td>ocasional</td><td>alto: é o "mergulhar" da Órbita traduzido para o calendário</td></tr>
+    <tr><td><b>A chegada</b> — nota vindo de outro lugar do app</td><td>rara</td><td>alto: vale encantar, acontece uma vez</td></tr>
+  </table>
+
+  <h3>O que fica de fora — e por quê</h3>
+  <div class="cx aviso">
+    <div class="cx-t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>Nada disso entra, em fase nenhuma</div>
+    <ul style="margin-bottom:0">
+      <li><b>Sequência / "streak" / "você gravou 12 dias seguidos".</b> Isso é sistema de progresso, não game feel — e num app de anotação vira culpa. O calendário anual do Vox mostra <i>densidade</i>, com legenda neutra ("menos … mais"), nunca "melhor sequência".</li>
+      <li><b>Medalha, XP, nível, confete, partícula de fundo, som.</b> Não há mecânica real por trás.</li>
+      <li><b>Notificação/lembrete dentro do Vox.</b> Não há backend, e forçar isso brigaria com a promessa de privacidade. A solução é melhor e sai de graça: o <code>VALARM</code> no arquivo <code>.ics</code> faz o <i>calendário da pessoa</i> avisar. O Vox não precisa saber a hora.</li>
+      <li><b>Recorrência (<code>RRULE</code>), convidados, RSVP, fuso com <code>VTIMEZONE</code>.</b> Cada um desses é uma frente inteira e nenhum resolve um problema que o Rafa tenha hoje.</li>
+      <li><b>Importar <code>.ics</code> nas fases 1 e 2.</b> Exportar é um botão; importar é um interpretador de formato com casos de borda infinitos.</li>
+    </ul>
+  </div>
+
+  <h3>O palco cabe?</h3>
+  <p>Tela cheia, como os outros dois. Medi a geometria real da grade de 7 colunas:</p>
+  <table>
+    <tr><th>largura da tela</th><th>célula do mês</th><th>veredito</th></tr>
+    <tr><td>360 px (celular), padding 8, gap 1</td><td><b>48,3 px</b></td><td class="ok">passa o alvo de toque de 44 px (<code>--card-tap-min</code>) por 4,3 px</td></tr>
+    <tr><td>360 px, padding 10, gap 2</td><td><b>46,9 px</b></td><td class="ok">passa por 2,9 px — margem apertada</td></tr>
+    <tr><td>360 px — <b>a maquete desta página</b>, medida no navegador</td><td><b>47,4 × 48,3 px</b></td><td class="ok">confere com a conta</td></tr>
+    <tr><td>360 px — caber <i>texto</i> na fita</td><td>—</td><td class="nao">não cabe. Nem "Reunião" cabe em 48 px</td></tr>
+  </table>
+  <p>Conclusão que muda o desenho: <b>no celular a fita com texto não existe.</b> A célula mostra o número do dia e as bolinhas de cor, e tocar no dia abre a lista daquele dia. Isso não é uma degradação — é a leitura certa para aquele tamanho, e é exatamente o que o Google Calendar faz no celular. Tem mockup em 360 px na aba <b>Visões</b>.</p>
+
+  <hr class="fio">
+  <h3>O contrato herdado — o que já está pronto no <code>index.html</code></h3>
+  <p>O Rafa pediu para não reinventar a roda. Levantei o que o calendário pode <b>chamar direto</b>, sem escrever de novo:</p>
+  <table>
+    <tr><th>o que</th><th>já existe como</th><th>uso no calendário</th></tr>
+    <tr><td>Menu de contexto escalonado (26 ms), com grupos e item destrutivo</td><td><code>_mapaAbrirMenu()</code> · linha 7589</td><td>menu do <b>dia</b> (botão direito / toque longo): "nota nova aqui", "exportar este dia", "tirar tudo deste dia"</td></tr>
+    <tr><td>Toque longo de 500 ms no celular</td><td><code>_mapaLigarToqueLongo()</code></td><td>igual, sem uma linha nova</td></tr>
+    <tr><td>Criar card em branco e já abrir flutuante, com FLIP do botão</td><td><code>_flNovoCardAqui()</code> · <code>_flAbrirCard()</code></td><td>o "+" da barra — só ganha um parâmetro: nasce com <code>quando</code> = dia em foco</td></tr>
+    <tr><td>Camada de cards flutuantes (é movida de dono, não copiada)</td><td><code>_flAcoplarCamada()</code> · <code>_flAlternarCamada()</code></td><td>idêntico</td></tr>
+    <tr><td>Filtro "não mostra arquivado nem lixeira"</td><td><code>_flCardsVivos()</code></td><td>idêntico — a regra vem de graça</td></tr>
+    <tr><td>Arrastar janela flutuante e achar o alvo embaixo</td><td><code>_flStartWindowDrag()</code> → <code>_flAlvoPastaEmPonto()</code></td><td>gêmeo <code>_calAlvoDiaEmPonto()</code>: mesma mecânica, alvo é célula em vez de nó</td></tr>
+    <tr><td>Barra de gravação por cima do mapa</td><td><code>_sincIbarSobreMapa()</code></td><td>idêntico — decisão já tomada pelo Rafa</td></tr>
+    <tr><td>Baixar arquivo</td><td><code>dl(conteudo, nome)</code> · linha 13326</td><td>o <code>.ics</code> sai por ela; só o <i>type</i> do Blob muda</td></tr>
+    <tr><td>Anel de confirmação ao tocar numa cor</td><td>classe <code>.cf-anel</code></td><td>o pulso quando uma nota <i>chega</i> num dia</td></tr>
+    <tr><td>Curva de movimento dos mapas</td><td><code>--fc-curva: cubic-bezier(.22,1,.36,1)</code></td><td>idêntica em tudo</td></tr>
+    <tr><td>Escalonamento de itens</td><td><code>--card-stagger: 20ms</code></td><td>as fitas abrindo espaço</td></tr>
+    <tr><td>Salvar campo novo só quando ele existe</td><td>padrão do <code>saveHistory()</code>, linha 14929</td><td><code>quando</code> segue o mesmo molde: card antigo salva byte a byte igual</td></tr>
+    <tr><td>Paleta de etiqueta calibrada, clara e escura</td><td><code>.card[data-tc]</code> · <code>--ca/--luz-a/--luz-b/--tc-txt</code></td><td>as cores da fita — medidas, aprovadas</td></tr>
+  </table>
+  <p><b>Sobra pouco de verdadeiramente novo:</b> a grade, o campo <code>quando</code>, o arrasto entre dias e o gerador de <code>.ics</code>. O resto é montagem.</p>
+
+  <hr class="fio">
+  <h3>O que peguei de cada referência</h3>
+  <table>
+    <tr><th>referência</th><th>o que serve pro Vox</th></tr>
+    <tr><td><b>Google Calendar</b></td><td>A grade de mês tem <b>sempre 6 linhas</b>, nunca 5 nem 7. Se a altura mudasse ao virar o mês, tudo pularia — é o detalhe técnico que mais gente erra. E o "+2 mais" em vez de espremer.</td></tr>
+    <tr><td><b>Apple Calendar</b></td><td>A fita <b>inteira</b> é a alça de arrastar, não um cantinho. Alvo grande, funciona no dedo.</td></tr>
+    <tr><td><b>Fantastical</b></td><td>Escrever "almoço terça 13h" e o app entender. Vale como fase 3, com regex em pt-BR — sem biblioteca, sem IA.</td></tr>
+    <tr><td><b>Notion Calendar / Cron</b></td><td>Trocar de degrau por atalho de teclado, e grade <b>sem cromo</b>: sem bordas fortes, o conteúdo é a interface.</td></tr>
+    <tr><td><b>Linear</b></td><td>O conceito de <i>ciclo</i> — é isso que a visão semestre é, e é o degrau que quase nenhum calendário tem.</td></tr>
+    <tr><td><b>GitHub contributions</b></td><td>A escada de densidade para a visão anual. E a lição de contenção: <b>zero</b> animação, <b>zero</b> brilho, e mesmo assim é o exemplo mais citado de "satisfatório em ferramenta séria". O contra-exemplo também vale: a linguagem de <i>streak</i> deles é onde vira culpa. Copiamos a escada, não o placar.</td></tr>
+    <tr><td><b>Things 3 / Amie</b></td><td>"Hoje" marcado por <b>tipografia</b> (peso 800 + traço), não por bolinha colorida. Lê parado, lê no celular, lê em preto e branco.</td></tr>
+  </table>
+</article>
+
+<!-- ══════════════ 1 · DADOS ══════════════ -->
+<article class="sec" id="s-dados">
+  <h2 class="cab"><span class="num">Parte 1</span>Arquitetura de dados</h2>
+  <p class="sub">Um campo novo obrigatório, dois opcionais. Nenhuma migração, nenhum risco para card antigo.</p>
+
+  <h3>O que existe hoje</h3>
+  <p>A única noção de tempo é o <code>dataset.dt</code> — um ISO gravado no nascimento do card, usado em ~20 lugares (ordenação da lista, selo de recência, resumo do dia, exportações). <b>Ele é imutável e tem que continuar sendo.</b> Se o calendário redefinisse <code>dt</code> ao arrastar uma nota, a ordem da lista lateral mudaria sozinha — um efeito colateral invisível e assustador.</p>
+
+  <h3>Os campos novos</h3>
+  <table>
+    <tr><th>campo</th><th>formato</th><th>o que é</th><th>fase</th></tr>
+    <tr><td><code>dataset.quando</code></td><td><code>2026-09-03</code> (só data)</td><td>o dia em que a nota está <b>marcada</b>. Ausente = não está marcada em lugar nenhum. É o campo que o arrasto escreve e o que o <code>.ics</code> exporta.</td><td>1</td></tr>
+    <tr><td><code>dataset.hora</code></td><td><code>14:30</code></td><td>opcional. Sem ele, é evento de dia inteiro. Só existe se a pessoa colocou.</td><td>2</td></tr>
+    <tr><td><code>dataset.dur</code></td><td><code>45</code> (minutos)</td><td>opcional, só faz sentido com <code>hora</code>. Padrão 30.</td><td>2</td></tr>
+  </table>
+
+  <h4>Como salva</h4>
+  <p>Exatamente o molde que <code>saveHistory()</code> já usa para arquivado e lixeira (linha 14929) — o campo só entra no objeto quando existe:</p>
+  <div class="saida" style="white-space:pre-wrap"><span class="k">...</span>(c.dataset.quando ? {quando:c.dataset.quando,
+      ...(c.dataset.hora ? {hora:c.dataset.hora, dur:+c.dataset.dur||30} : {})} : {})</div>
+  <p style="margin-top:10px">Card sem data marcada salva <b>byte a byte igual</b> ao que salvava antes. Projeto exportado antes desta versão volta a abrir sem nenhum tratamento especial. E a reposição na abertura entra no <code>_restaurarEtiqueta()</code>, que já é o lugar onde <code>arch</code> e <code>del</code> voltam.</p>
+
+  <h3>Como convive com o que já existe</h3>
+  <table>
+    <tr><th>eixo</th><th>relação com <code>quando</code></th></tr>
+    <tr><td><b>Pasta</b> (<code>dataset.folder</code>)</td><td><b>Totalmente independente.</b> Mudar de dia nunca muda de pasta, e mudar de pasta nunca muda de dia. Justificativa dura: no Fluxograma e na Órbita, soltar um card sobre um nó <i>já significa</i> "mudar de pasta". Se soltar num dia também mexesse em pasta, o mesmo gesto teria dois significados no mesmo app.</td></tr>
+    <tr><td><b>Etiqueta de cor</b> (<code>data-tc</code>)</td><td>É o preenchimento da fita. Reaproveita <code>--luz-b</code> e <code>--tc-txt</code> — medido em 9,2:1 a 10,6:1 nos dois temas.</td></tr>
+    <tr><td><b>Arquivado / lixeira</b></td><td>Some do calendário pelo mesmo <code>_flCardsVivos()</code> dos outros dois mapas. O campo <code>quando</code> <b>fica gravado</b> — desarquivar devolve a nota ao dia dela. <span class="leve">(Há uma pergunta em aberto sobre isso — ver aba Riscos.)</span></td></tr>
+    <tr><td><b>Pasta arquivada</b></td><td>Já coberta: <code>_cardArquivado()</code> (linha 11069) considera a pasta.</td></tr>
+  </table>
+
+  <hr class="fio">
+  <div class="cx bom">
+    <div class="cx-t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>Achado durante a leitura do código: a duração real do áudio está sendo jogada fora</div>
+    <p>Toda gravação passa por <code>processAudio(file, durSec, fromRec)</code> — o <code>durSec</code> é a duração <b>real</b> em segundos, calculada em <code>Math.floor((Date.now()-recStart)/1000)</code> (linha 16498). Ele é usado para calcular custo e alimentar <code>stats.sec</code>… e <b>nunca é gravado no card</b>. Depois de transcrever, some.</p>
+    <p>Guardar isso custa uma linha (<code>el.dataset.durAudio = durSec</code>) e destrava uma coisa que <b>nenhum outro calendário do mundo consegue fazer</b>: na visão Dia, uma gravação aparece com a <b>altura real do áudio</b> dela. Uma reunião de 50 minutos ocupa 50 minutos na coluna. Sem a pessoa preencher nada.</p>
+    <p style="margin-bottom:0">Nos cards diarizados isso já é recuperável do <code>utterances</code> (que tem <code>start</code>/<code>end</code>), mas só neles. <b>Vale gravar o campo já na fase 1</b>, mesmo que a visão Dia só chegue na fase 2 — porque toda gravação feita entre uma fase e outra chega com a informação. Adiar isso é perder dado que não volta.</p>
+  </div>
+
+  <h3>Como a nota ganha uma data</h3>
+  <p>Três caminhos, em ordem de quanto custam:</p>
+  <ol>
+    <li><b>Arrastando.</b> Puxar a marca de "aconteceu" de um dia e soltar em outro. É o gesto que promove a nota. Zero interface nova.</li>
+    <li><b>Criando ali.</b> O "+" da barra cria a nota já com <code>quando</code> = dia em foco.</li>
+    <li><b>Pelo menu do card.</b> Um item "marcar num dia" que abre o calendário no mês certo. Fase 2.</li>
+  </ol>
+  <div class="cx aviso">
+    <div class="cx-t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>O que NUNCA pode acontecer</div>
+    <p style="margin-bottom:0">Toda nota nascer com <code>quando = hoje</code> automaticamente. Parece atalho conveniente e destrói o modo: o calendário vira um log de tudo que já existe (que é o que a camada "aconteceu" já mostra de graça) e a agenda — a parte que a pessoa <i>decide</i> — desaparece no meio do ruído. <b>Marcar é sempre um ato deliberado.</b></p>
+  </div>
+</article>
+
+<!-- ══════════════ 2 · VISÕES ══════════════ -->
+<article class="sec" id="s-visoes">
+  <h2 class="cab"><span class="num">Parte 2</span>As visões de período</h2>
+  <p class="sub">Não são quatro telas. São quatro degraus de uma régua de zoom — o mesmo espaço visto de mais longe ou de mais perto. Esse é o modelo espacial próprio do calendário, do jeito que "um nível por vez" é o da Órbita e "a árvore inteira" é o do Fluxograma.</p>
+
+  <div class="palco">
+    <div class="palco-cab">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      <b>Maquete viva</b>
+      <span class="dica">Arraste as fitas entre os dias. Vire o mês nas setas. Toque num mês da visão Ano para o degrau de zoom. Tudo aqui é a pele real do app — troque o tema no topo.</span>
+    </div>
+    <div class="cbar">
+      <button class="cb-btn" id="mAnt" title="Período anterior" aria-label="Período anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
+      <span class="cbar-tit" id="mTit">setembro 2026</span>
+      <button class="cb-btn" id="mProx" title="Próximo período" aria-label="Próximo período"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></button>
+      <div class="degraus" id="degraus" role="group" aria-label="Degrau de zoom">
+        <button data-d="dia">Dia</button>
+        <button data-d="mes" aria-pressed="true">Mês</button>
+        <button data-d="sem">Semestre</button>
+        <button data-d="ano">Ano</button>
+      </div>
+      <span class="flex"></span>
+      <button class="cb-btn novo" title="Nota nova neste dia" aria-label="Nota nova neste dia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+      <button class="cb-btn" title="Ver notas flutuantes" aria-label="Ver notas flutuantes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></button>
+      <button class="cb-btn" id="mHoje" title="Hoje" aria-label="Hoje"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg></button>
+      <button class="cb-btn" id="mIcs" title="Exportar para calendário (.ics)" aria-label="Exportar para calendário"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg></button>
+      <button class="cb-btn" title="Fechar" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div id="palcoCorpo"></div>
+  </div>
+
+  <p class="leve" style="font-size:13px;margin-top:-4px">Na maquete, a fita <b>cheia</b> é uma nota que aconteceu e foi marcada; a fita <b>de contorno tracejado</b> é algo combinado que ainda não tem nota gravada; as <b>bolinhas</b> no rodapé da célula são notas que aconteceram naquele dia e não estão marcadas — a camada que vem de graça do <code>dataset.dt</code>.</p>
+
+  <hr class="fio">
+  <h3>Degrau por degrau</h3>
+
+  <h4>Dia</h4>
+  <ul>
+    <li>Uma coluna de horas, mas <b>a coluna só aparece se houver algo com hora</b> — senão é uma lista, e lista é mais honesta que uma grade vazia das 00h às 23h.</li>
+    <li>Faixa "o dia todo" no topo, para o que tem <code>quando</code> sem <code>hora</code>.</li>
+    <li><b>O trunfo do Vox:</b> gravações aparecem com a altura da <b>duração real do áudio</b> (ver o achado na aba Dados). Uma reunião de 50 min ocupa 50 min. É a única visão em que o passado tem tamanho.</li>
+    <li>É onde <code>dur</code> se edita puxando a borda de baixo, em passos de 15 min.</li>
+  </ul>
+
+  <h4>Mês — a visão principal</h4>
+  <ul>
+    <li>Grade de <b>6 linhas fixas</b>, sempre. Nunca 5. A altura da grade não pode mudar ao virar o mês, senão a interface inteira pula.</li>
+    <li>Até 3 fitas por dia + "<code>+2</code>". Tocar no dia abre a lista completa daquele dia.</li>
+    <li>Dias do mês vizinho aparecem, atenuados <b>pela célula</b> — nunca pelo texto (ver quadro abaixo).</li>
+  </ul>
+
+  <h4>Semestre</h4>
+  <ul>
+    <li>6 mini-meses lado a lado, cada dia é um quadradinho pintado pela <b>cor dominante</b> daquele dia.</li>
+    <li>É o degrau que quase nenhum calendário tem, e é o "ciclo" do Linear traduzido: serve para quem planeja por semestre (estudo, projeto, temporada).</li>
+    <li>É também <b>o primeiro a ser cortado</b> se o prazo apertar — ver aba Fases.</li>
+  </ul>
+
+  <h4>Ano</h4>
+  <p>12 mini-meses, com <b>duas leituras do mesmo ano</b> — e essa dobradinha é o que faz a visão anual valer a pena:</p>
+  <ul>
+    <li><b>Por cor</b> — cada dia pega a cor da etiqueta dominante. Responde "<i>onde estava minha atenção este ano?</i>". Manchas de laranja em março, de azul em agosto.</li>
+    <li><b>Por volume</b> — a escada de densidade estilo GitHub. Responde "<i>quanto eu produzi?</i>".</li>
+  </ul>
+  <p>Troque no seletor dentro da maquete (mude o degrau para <b>Ano</b> lá em cima).</p>
+
+  <div class="cx aviso">
+    <div class="cx-t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>Três decisões de cor que medi e que não são óbvias</div>
+    <table>
+      <tr><th>decisão</th><th>o que medi</th></tr>
+      <tr><td><b>Dia do mês vizinho:</b> atenuar a <b>célula</b>, nunca o número</td><td><code>--text4 #aeaeb2</code> sobre a célula branca dá <span class="nao">2,21:1</span> — ilegível. <code>--text3</code> dá 3,26:1, ainda reprova para texto. A solução: manter o número em <code>--text2</code>, <b>sem opacidade nenhuma</b>, e escurecer a <b>célula</b> — o número fica em <span class="ok">8,18:1</span> no claro e <span class="ok">11,95:1</span> no escuro, e quem faz a hierarquia é a superfície, não o texto apagado. <span class="leve">(Testei o meio-termo "número a 62% de opacidade": dá 3,13:1 no claro. Reprova — é o mesmo erro, só disfarçado.)</span> No escuro é mais elegante ainda: a célula de fora simplesmente <b>perde a elevação</b> e vira o fundo (<code>#131315</code> sob <code>#1a1a1e</code>, razão 1,07) — no tema escuro, elevação é pertencimento.</td></tr>
+      <tr><td><b>"Hoje" não pode depender só da cor de acento</b></td><td>O verde <code>--accent #10b981</code> contra a célula branca dá <span class="nao">2,54:1</span>; com a skin âmbar, <span class="nao">2,44:1</span>. Um traço só nessa cor não seria visto. Por isso "hoje" é <b>peso 800 + traço de 2 px em <code>--accent2</code></b>: medido em 3,45:1 (âmbar) a 6,29:1 (índigo) no claro, e 3,88 a 7,11:1 no escuro com <code>--accent</code>. A tipografia carrega, a cor confirma.</td></tr>
+      <tr><td><b>A bolinha de "aconteceu" tem opacidade 1, sempre</b></td><td>Meu instinto era 55% de opacidade para ficar discreta. Medi: dá <span class="nao">1,91 a 2,05:1</span> no claro — literalmente invisível. A 100% dá <span class="ok">3,40 a 3,94:1</span>. <b>A discrição vem do tamanho (5 px), não da transparência.</b> Essa é a diferença entre "sutil" e "quebrado", e só o número separa as duas.</td></tr>
+    </table>
+  </div>
+
+  <h3>A informação não pode encolher</h3>
+  <p>Uma nota no calendário mostra <b>tudo</b> que ela mostra no Fluxograma e na Órbita:</p>
+  <table>
+    <tr><th>informação</th><th>onde aparece em Dia/Mês</th><th>em Semestre/Ano</th></tr>
+    <tr><td><b>Cor da etiqueta</b></td><td>o preenchimento da fita (<code>--luz-b</code>) + o texto em <code>--tc-txt</code></td><td>a cor do quadradinho do dia</td></tr>
+    <tr><td><b>Pasta</b></td><td>traço de 3 px na borda esquerda, na cor da pasta — <b>duas cores na mesma fita</b>: por dentro a etiqueta, na beirada a pasta</td><td>não cabe; o filtro de pasta da barra resolve</td></tr>
+    <tr><td><b>Nome</b></td><td>o <code>sessionName</code>, ou a hora se não tiver nome</td><td>no balão ao passar o dedo/mouse</td></tr>
+    <tr><td><b>Arquivado / lixeira</b></td><td>não aparece — mesma regra dos outros dois mapas</td><td>idem</td></tr>
+    <tr><td><b>É gravação ou texto?</b></td><td>gravação leva um pontinho de microfone de 4 px antes do nome</td><td>—</td></tr>
+  </table>
+
+  <hr class="fio">
+  <h3>Em 360 px de largura</h3>
+  <p>A mesma grade, na largura real de um celular pequeno. Note que a fita com texto <b>desaparece</b> e o que resta é o número + as bolinhas de cor — decisão tomada pelo número, não pelo gosto.</p>
+  <div class="moldura360">
+    <div class="palco tel360">
+      <div class="cbar">
+        <button class="cb-btn" title="Anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
+        <span class="cbar-tit">set 2026</span>
+        <button class="cb-btn" title="Próximo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></button>
+        <span class="flex"></span>
+        <button class="cb-btn novo" title="Nota nova"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+        <button class="cb-btn" title="Hoje"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg></button>
+        <button class="cb-btn" title="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      </div>
+      <div class="degraus" style="margin:7px 8px 0" role="group" aria-label="Degrau">
+        <button style="flex:1">Dia</button><button style="flex:1" aria-pressed="true">Mês</button>
+        <button style="flex:1">Semestre</button><button style="flex:1">Ano</button>
+      </div>
+      <div id="palco360"></div>
+    </div>
+  </div>
+  <p class="leve" style="font-size:13px">O seletor de degrau desce para uma <b>segunda linha</b> no celular — a Órbita já abriu esse precedente com a trilha dela, então não é uma invenção nova. E "exportar" sai da barra e entra no menu de toque longo do período.</p>
+</article>
+
+<!-- ══════════════ 3 · ARRASTAR ══════════════ -->
+<article class="sec" id="s-arrastar">
+  <h2 class="cab"><span class="num">Parte 3</span>Arrastar e soltar</h2>
+  <p class="sub">A pergunta mais importante desta parte tem uma resposta curta: <b>data e pasta são eixos independentes.</b> Nunca se mexem juntos.</p>
+
+  <h3>Por que independentes — a justificativa dura</h3>
+  <p>No Fluxograma e na Órbita, soltar um card sobre um nó <b>já significa</b> "este card agora pertence a esta pasta" (<code>_flAlvoPastaEmPonto</code> → <code>assignCardToFolder</code>). Se soltar num dia também mexesse na pasta, o mesmo gesto — arrastar e soltar um card — teria dois significados diferentes dependendo da tela. É o tipo de inconsistência que ninguém consegue nomear mas todo mundo sente como "esse app é confuso".</p>
+  <p>A leitura correta é: <b>o gesto é sempre o mesmo — "solte aqui e o card passa a pertencer a este lugar"</b>. Só muda o que é "lugar": no mapa é pasta, no calendário é dia. Mesma mecânica (<code>_flStartWindowDrag</code>), mesma sensação, alvo diferente.</p>
+
+  <h3>Os quatro arrastos</h3>
+  <table>
+    <tr><th>gesto</th><th>o que muda</th><th>fase</th></tr>
+    <tr><td>Fita → outro dia</td><td>só <code>quando</code>. Pasta, cor, texto, tudo intacto.</td><td>1</td></tr>
+    <tr><td>Bolinha de "aconteceu" → um dia</td><td>ganha <code>quando</code>: a nota é <b>promovida</b> de registro para agenda. É o gesto que ensina o modelo.</td><td>1</td></tr>
+    <tr><td>Fita → rodapé "sem data"</td><td>perde <code>quando</code>. <b>Com desfazer</b> — é destrutivo, e no Vox nada destrutivo acontece sem volta.</td><td>2</td></tr>
+    <tr><td>Janela flutuante (pela <code>.drag-handle</code>) → um dia</td><td>ganha <code>quando</code>. Mesmo gesto que relinka pasta nos outros mapas.</td><td>2</td></tr>
+  </table>
+
+  <h4>Redimensionar</h4>
+  <ul>
+    <li><b>Na visão Dia:</b> puxar a borda de baixo muda <code>dur</code>, em passos de 15 min com ímã. Só para o que tem <code>hora</code>.</li>
+    <li><b>Na visão Mês:</b> esticar a fita por vários dias = evento de vários dias. É bonito e é <b>fase 3</b> — obriga a fita a existir em várias células ao mesmo tempo, o que muda a estrutura da grade inteira.</li>
+    <li><b>Uma gravação que aconteceu não redimensiona.</b> A duração dela é um fato medido, não uma preferência.</li>
+  </ul>
+
+  <div class="cx aviso">
+    <div class="cx-t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>A regra do elemento que persiste, aplicada aqui</div>
+    <ul style="margin-bottom:0">
+      <li><b>As 42 células são criadas uma vez e nunca mais.</b> Virar o mês troca o conteúdo delas, não os nós. Recriar a grade a cada mês faria a tela piscar; reaproveitar faz o conteúdo deslizar.</li>
+      <li><b>A fita arrastada é o mesmo nó do começo ao fim.</b> Não some da célula de origem para "nascer" na de destino — ela vira <code>position:fixed</code> sob o dedo e volta para o fluxo na célula nova. É a diferença entre protótipo e produto.</li>
+      <li><b>Ao soltar, quem se move são as vizinhas</b> (<code>translateY</code>), abrindo espaço. A fita chega numa vaga que já existe, não empurra ninguém no meio do voo.</li>
+    </ul>
+  </div>
+
+  <h3>Como o alvo é achado</h3>
+  <p>Gêmeo de <code>_flAlvoPastaEmPonto()</code>, só que mais simples — a grade é regular, então não precisa varrer nós:</p>
+  <div class="saida" style="white-space:pre-wrap">function _calAlvoDiaEmPonto(x, y){
+  const el = document.elementFromPoint(x, y);
+  const cel = el && el.closest('.cal-cel');
+  return cel ? cel.dataset.dia : null;   <span class="dobra">// 'AAAA-MM-DD' ou null</span>
+}</div>
+  <p style="margin-top:10px">O destaque do alvo é um <code>::before</code> da célula com <code>opacity</code> e <code>transform</code> — <b>nunca</b> mudando <code>background</code> no elemento em si, que forçaria repintura de 42 células a cada movimento do dedo.</p>
+</article>
+
+<!-- ══════════════ 4 · ICS ══════════════ -->
+<article class="sec" id="s-ics">
+  <h2 class="cab"><span class="num">Parte 4</span>Exportar para calendário (.ics)</h2>
+  <p class="sub">iCalendar (RFC 5545) é texto puro. Dá para gerar com JS puro, sem CDN, sem npm — e eu escrevi e testei o gerador para ter certeza. Mas tem cinco armadilhas que fazem o arquivo ser <b>silenciosamente</b> rejeitado pelo Google.</p>
+
+  <h3>Gerador ao vivo — mexa nos campos</h3>
+  <div class="ics-cx">
+    <div class="campos">
+      <label for="iTit">Nome da nota</label>
+      <input id="iTit" value="Reunião de time; pauta: orçamento, prazos">
+      <label for="iData">Dia marcado</label>
+      <input id="iData" type="date" value="2026-09-03">
+      <label for="iHora">Hora <span style="text-transform:none;font-weight:600">(vazio = dia inteiro)</span></label>
+      <input id="iHora" type="time" value="">
+      <label for="iPasta">Pasta</label>
+      <input id="iPasta" value="Trabalho / Cliente Açaí">
+      <label for="iDesc">Trecho da transcrição</label>
+      <textarea id="iDesc">Rafa: a gente precisa fechar o orçamento até sexta.
+Ana: eu levanto os números hoje à noite.</textarea>
+      <div class="lin"><input type="checkbox" id="iAlarme" style="width:auto"> <label for="iAlarme" style="margin:0;text-transform:none;font-size:12.5px;color:inherit">Lembrete 10 min antes (<code>VALARM</code>)</label></div>
+    </div>
+    <div>
+      <div class="regua" id="regua"></div>
+      <div class="saida" id="icsSaida"></div>
+      <div class="ics-num" id="icsNum"></div>
+      <p class="leve" style="font-size:12.5px;margin-top:10px">Em <span style="color:#f49752;font-weight:700">laranja</span>, o ponto exato onde a linha foi <b>dobrada</b> em 75 octetos. Em <span style="color:#63ca84;font-weight:700">verde</span>, os caracteres que precisaram de escape. Digite acentos e vírgulas para ver o comportamento.</p>
+    </div>
+  </div>
+
+  <h3>As cinco armadilhas</h3>
+  <div class="cx aviso">
+    <div class="cx-t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>Erre qualquer uma e o Google simplesmente não importa — sem mensagem de erro</div>
+    <ol style="margin-bottom:0">
+      <li><b>Fim de linha é <code>\r\n</code>, não <code>\n</code>.</b> O Google tolera; o Outlook não. Custa nada acertar.</li>
+      <li><b>Linha dobra em 75 <u>octetos</u>, e o corte é por caractere.</b> Esta é <i>a</i> armadilha. Uma transcrição gera linhas gigantes que precisam quebrar, continuando com um espaço na frente. Se o corte for por <code>length</code> do JavaScript, um "ç" (2 bytes em UTF-8) pode ser partido ao meio e o arquivo inteiro corrompe. Solução: contar com <code>new TextEncoder().encode(ch).length</code> e iterar com <code>for…of</code> (que anda por ponto de código, não por unidade UTF-16). <b>Testei: nenhuma linha passa de 75 octetos, e o texto desdobra idêntico ao original, com acento, travessão e barra invertida.</b></li>
+      <li><b>Escape:</b> <code>\</code> → <code>\\</code>, <code>;</code> → <code>\;</code>, <code>,</code> → <code>\,</code>, e a quebra de linha vira <code>\n</code> literal (barra + n). Aspas <b>não</b> escapam. A ordem importa: a barra invertida tem que ser a primeira, senão você escapa as suas próprias barras.</li>
+      <li><b><code>DTEND</code> de evento de dia inteiro é EXCLUSIVO.</b> Um evento só no dia 3 é <code>DTSTART;VALUE=DATE:20260903</code> e <code>DTEND;VALUE=DATE:20260904</code>. Errar isso faz todo evento vazar para o dia seguinte ou sumir. É o erro mais comum de todos.</li>
+      <li><b>Fuso horário.</b> Fazer <code>VTIMEZONE</code> direito exige a tabela de fusos inteira — inviável sem biblioteca. As duas saídas seguras: dia inteiro vai como <code>VALUE=DATE</code> (não tem fuso, não tem como errar) e evento com hora vai em <b>UTC com o sufixo <code>Z</code></b>. Zero <code>VTIMEZONE</code>, zero dependência. <span class="leve">(Efeito colateral honesto: um evento exportado e reimportado em outro fuso aparece na hora certa <i>absoluta</i>, que é o comportamento correto.)</span></li>
+    </ol>
+  </div>
+
+  <h3>O que exporta</h3>
+  <table>
+    <tr><th>pergunta</th><th>resposta</th></tr>
+    <tr><td>Um card = um evento?</td><td><b>Sim.</b> Só cards com <code>quando</code>. Card sem data não vira evento — senão o arquivo viraria um despejo do app inteiro.</td></tr>
+    <tr><td><code>SUMMARY</code></td><td>o <code>sessionName</code> do card. Sem nome, a data formatada (o mesmo <code>fmtDt()</code> que a lista já usa).</td></tr>
+    <tr><td><code>DESCRIPTION</code></td><td><b>Os primeiros ~800 caracteres da transcrição + reticências.</b> Não a transcrição inteira: o Google corta descrição por volta de 8 KB e uma reunião de 40 min passa disso fácil. Uma opção "levar o texto inteiro" fica na caixa de exportação, desligada por padrão — e há uma pergunta de privacidade sobre isso na aba Riscos.</td></tr>
+    <tr><td><code>CATEGORIES</code></td><td>o caminho da pasta ("Trabalho / Cliente Açaí"). O Google ignora, o Apple Calendar usa. Custa uma linha.</td></tr>
+    <tr><td><code>UID</code></td><td><b>o id do card + <code>@vox.local</code></b>. Isto é o detalhe que separa "exportou" de "quase sincroniza": com UID estável, reexportar <b>atualiza</b> o evento em vez de criar um duplicado. Com <code>SEQUENCE</code> subindo a cada mudança, o cliente sabe qual versão é a nova.</td></tr>
+    <tr><td><code>VALARM</code></td><td>opcional, <code>TRIGGER:-PT10M</code>. Quatro linhas de texto que dão ao Vox um lembrete de verdade sem backend nenhum — o calendário da pessoa é que avisa.</td></tr>
+    <tr><td>Nome do arquivo</td><td><code>vox-2026-09.ics</code> por período, <code>vox-agenda.ics</code> para tudo.</td></tr>
+    <tr><td>Como baixa</td><td>pela função <code>dl()</code> que já existe (linha 13326). Só muda o <i>type</i> do Blob para <code>text/calendar;charset=utf-8</code>.</td></tr>
+  </table>
+
+  <h3>Onde fica o botão</h3>
+  <p>Um ícone de exportar na barra do calendário (o mesmo glifo do <code>ICO.export</code> que o app já usa). Clicar abre o <b>menu que já existe</b> — <code>_mapaAbrirMenu()</code>, com o escalonamento de 26 ms e os grupos que ele já sabe desenhar:</p>
+  <ul>
+    <li><i>este mês</i> · <i>este semestre</i> · <i>este ano</i></li>
+    <li><i>tudo que tem data marcada</i></li>
+    <li>separador — <i>só da pasta X</i> (quando há filtro de pasta ativo)</li>
+    <li>separador — <i>levar a transcrição inteira</i> (marcador)</li>
+  </ul>
+  <p>Na <b>fase 1</b> nada de menu: um botão só, que exporta tudo que tem data. O menu é fase 2.</p>
+</article>
+
+<!-- ══════════════ 5 · BARRA ══════════════ -->
+<article class="sec" id="s-barra">
+  <h2 class="cab"><span class="num">Parte 5</span>A barra do calendário e o contrato</h2>
+  <p class="sub">O Fluxograma tem quatro botões. A Órbita tem cinco — o quinto é o "voltar um nível", que só existe porque a navegação dela pede. O calendário segue o mesmo princípio: honra o contrato e acrescenta o que a metáfora dele exige.</p>
+
+  <table>
+    <tr><th>botão do contrato</th><th>no calendário</th><th>por quê</th></tr>
+    <tr><td><b>Criar card aqui</b> <code>.fc-new-card-btn</code></td><td class="ok">Fica, com um ganho</td><td>Mesma função (<code>_flNovoCardAqui</code>), mesma moldura, mesmo azul <code>--fc-novo</code>. Só ganha um parâmetro: nasce com <code>quando</code> = dia em foco. No degrau Ano, nasce em hoje.</td></tr>
+    <tr><td><b>Ver cards flutuantes</b> <code>.fc-float-toggle-btn</code></td><td class="ok">Fica, idêntico</td><td>É a mesma camada compartilhada. Zero adaptação.</td></tr>
+    <tr><td><b>Enquadrar</b> <code>.fc-fit-btn</code></td><td>Vira <b>"Hoje"</b></td><td>Enquadrar literalmente não existe — não há pan/zoom livre, a grade é ancorada. Mas o <i>significado</i> ("me devolve ao ponto de referência") é exatamente o mesmo, e é o botão mais usado de qualquer calendário. Mesma moldura, mesma posição na barra, glifo de alvo. O músculo do dedo continua valendo.</td></tr>
+    <tr><td><b>Fechar</b> <code>.fc-close-btn</code></td><td class="ok">Fica, idêntico</td><td>Último da fila, sempre no mesmo pixel.</td></tr>
+  </table>
+
+  <h4>O que é exclusivo do calendário</h4>
+  <table>
+    <tr><th>elemento</th><th>o que faz</th><th>análogo</th></tr>
+    <tr><td><b>‹ ›</b> + rótulo do período</td><td>anda um período para trás/frente. O rótulo é o título da tela — ocupa o lugar do <code>.fc-title</code> ("Fluxograma de pastas").</td><td>a trilha da Órbita</td></tr>
+    <tr><td><b>Seletor de degrau</b> (Dia · Mês · Semestre · Ano)</td><td>o zoom. É o que a Órbita faz mergulhando, aqui feito por degraus nomeados.</td><td>o <code>.orb-voltar-btn</code> — exclusivo porque a navegação pede</td></tr>
+    <tr><td><b>Exportar (.ics)</b></td><td>o único botão que <i>produz um arquivo</i> nesta tela.</td><td>—</td></tr>
+  </table>
+
+  <div class="cx aviso">
+    <div class="cx-t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>A barra não cabe em 360 px — e isso precisa de decisão, não de esperança</div>
+    <p>Somando tudo: <code>‹</code> · título · <code>›</code> · 4 degraus · <code>+</code> · flutuantes · hoje · exportar · fechar = <b>8 alvos de toque mais um seletor de 4 posições</b>. Em 360 px, com botões de 34 px e o mínimo de respiro, isso passa de 400 px.</p>
+    <p style="margin-bottom:0"><b>O plano:</b> o seletor de degrau desce para uma segunda linha (a Órbita já tem uma segunda linha — a trilha — então o precedente existe), e <b>exportar sai da barra</b> e vira item do menu de toque longo sobre o título do período. Sobram 6 alvos na primeira linha: <code>‹ título › + hoje fechar</code>. Está no mockup da aba Visões.</p>
+  </div>
+
+  <h4>Como se entra no modo</h4>
+  <p>Hoje a lateral tem dois botões (<code>#btnFolderFc</code> e <code>#btnFolderOrb</code>, linha 4029). Virar três é o caminho mais simples e é o que eu faria — mas essa é uma decisão do Rafa, e está na lista de perguntas.</p>
+</article>
+
+<!-- ══════════════ 6 · JUICE ══════════════ -->
+<article class="sec" id="s-juice">
+  <h2 class="cab"><span class="num">Parte 6</span>O juice, com números</h2>
+  <p class="sub">Quatro momentos. Cada um com duração, curva e o que exatamente anima. Regra sem exceção: <b>só <code>transform</code> e <code>opacity</code></b> — qualquer outra propriedade força o navegador a recalcular layout e engasga com 42 células na tela.</p>
+
+  <div class="ficha">
+    <span class="freq">algumas vezes por sessão · orçamento médio</span>
+    <h4>A · O pouso — arrastar uma nota para um dia</h4>
+    <table>
+      <tr><td>Pegar</td><td><code>scale(1.03)</code> em 120 ms, <code>cubic-bezier(.22,1,.36,1)</code>. A sombra mora num <code>::after</code> e o que anima é a <b><code>opacity</code></b> dele — <code>box-shadow</code> animado repinta a cada quadro.</td></tr>
+      <tr><td>Durante</td><td><code>translate3d()</code> puro, <code>will-change:transform</code>. Nada mais se mexe.</td></tr>
+      <tr><td>O ímã</td><td>A célula sob o dedo acende: <code>::before</code> com borda de 2 px na cor da etiqueta <b>da nota que está sendo arrastada</b> (não uma cor genérica de sistema) + fundo a 8% dela. Transição de <b>140 ms</b>, <code>opacity 0→1</code> e <code>scale(.985→1)</code>. Só o número do dia acompanha, com <code>scale(1.06)</code>.</td></tr>
+      <tr><td>Soltar</td><td>A fita <b>não cai — encaixa.</b> FLIP de <b>300 ms</b> do ponto do dedo até a vaga real, <code>cubic-bezier(.22,1,.36,1)</code>. Aos 70 ms já cruzou dois terços do caminho: a sensação é de puxão magnético, não de queda.</td></tr>
+      <tr><td>As vizinhas</td><td>Abrem espaço em <code>translateY</code>, <b>220 ms</b>, escalonadas <b>20 ms</b> (o <code>--card-stagger</code> que já existe). É este detalhe — as outras se mexendo — que faz parecer produto e não protótipo.</td></tr>
+      <tr><td>Não tem</td><td>partícula, som, tremor da tela, rastro.</td></tr>
+    </table>
+  </div>
+
+  <div class="ficha">
+    <span class="freq">dezenas de vezes por sessão · orçamento BAIXO</span>
+    <h4>B · A virada — trocar de mês</h4>
+    <table>
+      <tr><td>O quê</td><td><b>240 ms</b>, <code>cubic-bezier(.22,1,.36,1)</code>, <code>translateX</code> de <b>±3%</b> + <code>opacity 0→1</code> — no <b>conteúdo</b> das células. A moldura da grade não se move nem pisca: são os mesmos 42 nós.</td></tr>
+      <tr><td>Direção</td><td>Segue o gesto: para trás entra pela esquerda, para frente pela direita.</td></tr>
+      <tr><td><b>Sem escalonamento</b></td><td>Esta é a decisão contraintuitiva e a mais importante da lista. Escalonar 30 fitas a 20 ms dá <b>600 ms de cauda</b> — quem está folheando meses atrás de uma coisa clica de novo antes do mês anterior terminar de aparecer. Aqui, tudo entra junto. A régua é a frequência: ação repetida não pede espetáculo.</td></tr>
+      <tr><td>Escalona quando?</td><td>Só na <b>primeira abertura</b> do modo: 20 ms entre as fitas, teto de 12 itens (240 ms de cauda). Uma vez por sessão, é convite; trinta vezes, é atraso.</td></tr>
+      <tr><td>Nunca <code>ease-in</code></td><td>Ele atrasa o movimento bem na hora em que o olho está olhando. Curva de saída forte sempre.</td></tr>
+    </table>
+  </div>
+
+  <div class="ficha">
+    <span class="freq">ocasional · orçamento ALTO — é aqui que se encanta</span>
+    <h4>C · O degrau — mês ⇄ ano</h4>
+    <table>
+      <tr><td>Não é fade</td><td>É <b>zoom espacial</b>. Este é o "mergulhar" da Órbita traduzido: é o que faz o degrau ser uma metáfora de verdade em vez de quatro abas.</td></tr>
+      <tr><td>Mês → Ano</td><td>O mês em foco <b>encolhe até virar o quadradinho dele</b> na grade do ano — FLIP, <b>380 ms</b>, <code>cubic-bezier(.22,1,.36,1)</code>. É <b>o mesmo nó</b>, não um clone que aparece enquanto o outro some.</td></tr>
+      <tr><td>Os outros 11</td><td>Entram de <code>scale(.96)</code> + <code>opacity 0</code>, escalonados <b>24 ms por distância</b> do mês de origem (não por índice) — a onda sai <i>de onde a pessoa clicou</i>. Teto de 5 degraus = 120 ms de cauda.</td></tr>
+      <tr><td>Ano → Mês</td><td>O mesmo, invertido, <b>nascendo do mês clicado</b> — nunca do centro da tela. Um elemento que abre a partir de um ponto tem que nascer daquele ponto.</td></tr>
+      <tr><td>Nada nasce de <code>scale(0)</code></td><td><code>0.96</code> + opacidade. <code>scale(0)</code> lê como "pipoco", não como "surgiu".</td></tr>
+    </table>
+  </div>
+
+  <div class="ficha">
+    <span class="freq">rara · orçamento ALTO — acontece uma vez</span>
+    <h4>D · A chegada — uma nota vindo de outro lugar do app</h4>
+    <table>
+      <tr><td>Quando</td><td>A gravação termina com o calendário aberto (o card nasce como janela flutuante, pelo contrato), e a pessoa solta essa janela sobre um dia.</td></tr>
+      <tr><td>O quê</td><td>O pouso (A) <b>mais</b> um pulso de anel na célula: reaproveita o <code>.cf-anel</code> que o app já usa ao tocar numa cor — 1,5 px na cor da etiqueta, <code>scale(1)→scale(1.35)</code>, <code>opacity .55→0</code>, <b>420 ms</b>.</td></tr>
+      <tr><td>Uma vez</td><td>Não repete, não fica pulsando, não deixa marca permanente. É um recibo, não um alerta.</td></tr>
+    </table>
+  </div>
+
+  <h3>Movimento reduzido</h3>
+  <p>Com <code>prefers-reduced-motion:reduce</code>, tudo acima vira instantâneo — <b>menos uma coisa</b>: o arrasto continua acompanhando o dedo (isso é controle direto, não animação decorativa), e o pouso vira um salto direto para a posição final. O "abrir espaço" das vizinhas acontece sem interpolação. A informação nunca se perde, só o embelezamento.</p>
+
+  <hr class="fio">
+  <h3>A metade que não é movimento</h3>
+  <p>Metade da sensação está na tela <b>parada</b>. No celular não existe <code>:hover</code>, então nada pode depender dele. O que dá peso ao calendário em repouso:</p>
+  <table>
+    <tr><th>elemento</th><th>como fica parado</th><th>medido</th></tr>
+    <tr><td><b>Hoje</b></td><td>peso 800 + traço de 2 px sob o número</td><td>3,45–6,29:1 no claro (as 4 skins), 3,88–7,11:1 no escuro</td></tr>
+    <tr><td><b>Fim de semana</b></td><td>fundo levemente diferente — não uma cor diferente</td><td>claro <code>rgba(0,0,0,.03)</code> = 1,071 · escuro <code>rgba(255,255,255,.04)</code> = 1,108. Equivalentes de propósito.</td></tr>
+    <tr><td><b>Dia com nota, sem marcação</b></td><td>bolinhas de 5 px, opacidade <b>1</b>, no rodapé da célula</td><td>3,40–3,94:1. A 55% dariam 1,91–2,05:1 — invisíveis.</td></tr>
+    <tr><td><b>Célula, tema escuro</b></td><td><code>#1a1a1e</code> sobre o fundo <code>#131315</code> — a superfície elevada é <b>mais clara</b> que o fundo, nunca mais escura</td><td>1,07 de razão + borda clara de <code>rgba(255,255,255,.08)</code>: no escuro, sombra sozinha não cria profundidade</td></tr>
+    <tr><td><b>Fita</b></td><td>fundo <code>--luz-b</code> + texto <code>--tc-txt</code>, exatamente como o card colorido do app</td><td>9,23–9,38:1 no claro, 9,73–10,56:1 no escuro</td></tr>
+  </table>
+</article>
+
+<!-- ══════════════ 7 · FASES ══════════════ -->
+<article class="sec" id="s-fases">
+  <h2 class="cab"><span class="num">Parte 7</span>Fases</h2>
+  <p class="sub">Não vem tudo de uma vez, e não deve. A fase 1 sozinha já é um modo que se sustenta.</p>
+
+  <div class="fases">
+    <div class="fase f1">
+      <h4>Fase 1 — existir</h4>
+      <div class="quando">o modo já se sustenta aqui</div>
+      <ul>
+        <li>Campo <code>quando</code> (só data) + persistência no molde de <code>arch</code>/<code>del</code></li>
+        <li><b>Gravar <code>durAudio</code></b> em toda gravação nova — uma linha, e o dado não volta se ficar para depois</li>
+        <li><b>Visão Mês só.</b> 42 células criadas uma vez e reaproveitadas</li>
+        <li>As duas camadas: "aconteceu" (de graça, do <code>dt</code>) e "marcado"</li>
+        <li>Arrastar fita entre dias do mês visível</li>
+        <li>Barra: <code>‹ ›</code>, Hoje, <code>+</code>, flutuantes, fechar</li>
+        <li>Exportar <code>.ics</code> de tudo que tem data — um botão, sem menu</li>
+        <li>Juice <b>A</b> (pouso) e <b>B</b> (virada)</li>
+        <li>Layout de 360 px desde o primeiro dia</li>
+      </ul>
+    </div>
+    <div class="fase f2">
+      <h4>Fase 2 — ser bom</h4>
+      <div class="quando">depois que a fase 1 estiver no ar e usada</div>
+      <ul>
+        <li><b>Visão Dia</b> com hora, <code>dur</code>, redimensionar em passos de 15 min</li>
+        <li><b>Gravação com a altura real do áudio</b> na visão Dia</li>
+        <li><b>Visão Ano</b> — 12 mini-meses, cor dominante + leitura por volume</li>
+        <li>Juice <b>C</b> (degrau de zoom) e <b>D</b> (chegada)</li>
+        <li>Soltar janela flutuante num dia</li>
+        <li>Menu do dia por <code>_mapaAbrirMenu()</code></li>
+        <li>Tirar do calendário (com desfazer)</li>
+        <li>Exportar com escopo (menu) + <code>VALARM</code></li>
+      </ul>
+    </div>
+    <div class="fase f3">
+      <h4>Fase 3 — ser especial</h4>
+      <div class="quando">só se as duas primeiras estiverem redondas</div>
+      <ul>
+        <li><b>Visão Semestre</b></li>
+        <li>Evento de <b>vários dias</b> (esticar a fita)</li>
+        <li>Data em linguagem natural no nome ("almoço terça 13h") — regex em pt-BR, sem IA e sem biblioteca</li>
+        <li>Importar <code>.ics</code></li>
+        <li>Filtro de pasta dentro do calendário</li>
+      </ul>
+    </div>
+  </div>
+
+  <hr class="fio">
+  <h3>Se o prazo apertar, eu cortaria — nesta ordem</h3>
+  <ol>
+    <li><b>Visão Semestre.</b> É a mais cara de fazer caber no celular e a que menos gente pede. A visão Ano já responde quase a mesma pergunta.</li>
+    <li><b>Evento de vários dias.</b> Obriga a fita a existir em várias células ao mesmo tempo, o que mexe na estrutura da grade inteira. Alto custo, baixo retorno para quem anota.</li>
+    <li><b>A leitura "por volume" do ano.</b> A leitura por cor já responde "onde estava minha atenção", que é a pergunta mais útil. Volume é bonito e opcional.</li>
+    <li><b>O menu de escopo do exportar.</b> Um botão que exporta tudo resolve 90% dos casos.</li>
+  </ol>
+
+  <div class="cx bom">
+    <div class="cx-t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>O que eu não cortaria nem com o prazo estourado</div>
+    <ul style="margin-bottom:0">
+      <li><b>A camada "aconteceu".</b> Sem ela o calendário estreia vazio, ninguém entende para que serve e ninguém volta. E ela é a parte <i>mais barata</i> da lista inteira — o dado já existe.</li>
+      <li><b>Gravar o <code>durAudio</code>.</b> Uma linha. Toda gravação feita sem ela é uma duração perdida para sempre.</li>
+      <li><b>O layout de 360 px.</b> Deixar para depois significa reescrever a grade, não ajustar CSS.</li>
+    </ul>
+  </div>
+</article>
+
+<!-- ══════════════ 8 · RISCOS ══════════════ -->
+<article class="sec" id="s-riscos">
+  <h2 class="cab"><span class="num">Parte 8</span>Riscos e perguntas em aberto</h2>
+  <p class="sub">Os riscos eu já sei como tratar. As perguntas só o Rafa responde — e nenhuma linha de código deveria ser escrita antes delas.</p>
+
+  <h3>Riscos técnicos</h3>
+  <table>
+    <tr><th>risco</th><th>como tratar</th></tr>
+    <tr><td><b>Um <code>.ics</code> mal formado falha em silêncio.</b> O Google não diz "erro na linha 42" — ele só não importa, e você descobre uma semana depois.</td><td>Validador próprio antes de publicar: nenhuma linha acima de 75 octetos, todo fim de linha em <code>\r\n</code>, e o texto desdobrado tem que bater com o original. Eu já escrevi e rodei esse teste — passa. Depois, um teste manual de importação real no Google e no Apple Calendar.</td></tr>
+    <tr><td><b><code>dataset.dt</code> vazio ou fora do ISO</b> em card importado de projeto antigo. <code>new Date('')</code> devolve <i>Invalid Date</i> e a célula recebe <code>NaN</code>.</td><td>Guarda na entrada da camada "aconteceu": data inválida vira "sem dia" e a nota simplesmente não entra na grade. Nunca deixar <code>NaN</code> chegar ao <code>toISOString()</code>.</td></tr>
+    <tr><td><b>A grade de 42 células repintando a cada movimento do dedo</b> durante o arrasto.</td><td>O destaque do alvo é <code>opacity</code>/<code>transform</code> num <code>::before</code>, nunca <code>background</code> no próprio elemento. E o <code>elementFromPoint</code> roda dentro de <code>requestAnimationFrame</code>, uma vez por quadro, não a cada <code>pointermove</code>.</td></tr>
+    <tr><td><b>O gesto de arrastar ficar ambíguo</b> se um dia pasta e dia estiverem na mesma tela.</td><td>Hoje não estão, e o plano mantém assim. Se algum dia estiverem, o alvo tem que dizer <i>o que vai acontecer</i> antes de soltar — não depois.</td></tr>
+    <tr><td><b>Todo card ganhar data por engano</b> numa refatoração futura.</td><td>Deixar isso escrito num comentário no código, do lado do campo. É a decisão que, revertida sem querer, mata o modo inteiro.</td></tr>
+    <tr><td><b>Fuso horário na virada do dia.</b> <code>new Date('2026-09-03')</code> é meia-noite <b>UTC</b> — no Brasil isso é dia 2 às 21h, e a nota aparece no dia errado.</td><td>Sempre <code>new Date(iso + 'T00:00:00')</code> (força hora local) e montar a chave do dia com <code>getFullYear/getMonth/getDate</code>, nunca com <code>toISOString().slice(0,10)</code>. Esse é o bug mais escorregadio de calendário que existe e ele já mordeu meio mundo.</td></tr>
+  </table>
+
+  <h3>Perguntas para o Rafa — antes de qualquer código</h3>
+  <ol class="perg">
+    <li><b>Nota arquivada que tinha dia marcado: some do calendário ou deixa rastro?</b>
+      <span class="porq">A regra atual dos mapas é "arquivado nunca aparece", e o mais coerente é seguir. Mas num calendário sumir é mais grave: um compromisso que desaparece da grade sem deixar marca assusta de um jeito que uma bolha some do Fluxograma não assusta. A alternativa seria um risquinho tracejado, sem nome. Prefiro seguir a regra existente — mas é chamada sua.</span></li>
+    <li><b>O calendário abre em "Tudo" ou dentro da pasta ativa?</b>
+      <span class="porq">A Órbita abre em <code>_orbFoco = null</code> (Tudo) e o Fluxograma mostra a árvore inteira. Seguir os dois é o mais previsível. Mas calendário costuma ser usado com escopo ("a agenda do cliente X"), então talvez valha respeitar o filtro de pasta que estiver ativo.</span></li>
+    <li><b>Hora existe na fase 1, ou "dia inteiro" basta para começar?</b>
+      <span class="porq">Sem hora, a fase 1 fica bem mais simples: não precisa da visão Dia, nem de <code>dur</code>, nem de fuso no <code>.ics</code>. Minha recomendação é começar sem hora — mas se o uso real for "consulta às 14h30", isso muda a fase 1 inteira.</span></li>
+    <li><b>O <code>.ics</code> leva a transcrição na descrição?</b>
+      <span class="porq">Esta é uma pergunta de <b>privacidade</b>, não de formato. O Vox guarda tudo local; um <code>.ics</code> importado no Google Calendar <i>sai</i> dessa promessa e vai para um servidor de terceiro. Minha proposta: por padrão a descrição leva só o nome e uma linha "aberto no Vox", e "levar o texto" é um marcador desligado, com o aviso escrito ao lado. Você concorda em ser conservador aqui?</span></li>
+    <li><b>Exportar <code>.ics</code> é só do calendário, ou entra no menu de exportar que já existe?</b>
+      <span class="porq">Hoje há exportação em txt/md/html em outro lugar do app. Ter <code>.ics</code> nos dois lugares é conveniente e é código duplicado; ter só no calendário é mais limpo e menos descobrível.</span></li>
+    <li><b>Vira um trio de botões na lateral, ou um seletor?</b>
+      <span class="porq">Hoje são dois (<code>#btnFolderFc</code> e <code>#btnFolderOrb</code>). Três ainda cabe. Um quarto modo no futuro não cabe — e aí seria um seletor. Vale decidir agora se o trio é o teto.</span></li>
+    <li><b>Como o modo se chama?</b>
+      <span class="porq">"Calendário" é o que todo mundo entende na hora. "Agenda" carrega melhor a ideia de <i>combinado</i> (que é metade do conceito) mas some com a metade de <i>registro</i>. "Linha do tempo" é mais bonito e mais vago. Os outros dois modos têm nome de forma — Fluxograma, Órbita — então talvez o terceiro também devesse.</span></li>
+    <li><b>A camada "aconteceu" pode ser desligada?</b>
+      <span class="porq">Para quem grava dez notas por dia, ela vira um confete de bolinhas em todos os dias e o que está <i>marcado</i> se perde no meio. Um interruptor "mostrar o que aconteceu" resolveria — mas é mais um controle na barra que já está cheia. Talvez ele more no menu de toque longo, não na barra.</span></li>
+  </ol>
+
+  <hr class="fio">
+  <h3>O que eu não gostei da minha própria proposta</h3>
+  <div class="cx aviso">
+    <div class="cx-t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>Sendo o primeiro crítico do trabalho</div>
+    <ul style="margin-bottom:0">
+      <li><b>O seletor de quatro degraus é gordo.</b> Dia, Mês, Semestre e Ano ocupam ~180 px de barra e, na prática, quase todo mundo vive em dois deles. Se eu tivesse que apostar, Semestre nunca é usado e Dia é usado por quem tem compromisso com hora — ou seja, talvez o certo fossem <b>dois</b> degraus (Mês e Ano) e o Dia sendo o que acontece quando você toca num dia. Ficaria mais enxuto e mais parecido com o "mergulhar" da Órbita. Deixei os quatro porque foi o pedido explícito, mas registro a dúvida.</li>
+      <li><b>A camada "aconteceu" pode virar poluição</b> para quem grava muito — daí a pergunta 8. Não tenho como saber sem ver o volume real de notas do Rafa.</li>
+      <li><b>A escada de densidade da visão Ano tem contraste baixo entre degraus vizinhos</b> no tema claro: medi 1,17 a 1,42 de razão entre um degrau e o seguinte. É exatamente o que o GitHub faz e funciona <i>porque</i> os quadradinhos são vizinhos e da mesma matiz — mas o primeiro degrau (14% de opacidade) é indistinguível do vazio. Se essa visão for adiante, o degrau mais baixo tem que começar em ~20%, não em 14%.</li>
+      <li><b>Não testei nada disso com dado real.</b> Tudo aqui é medido em cor e geometria, que é o que dá para medir sem código no app. Como 300 notas de verdade se comportam numa célula de 48 px é coisa que só a primeira versão responde.</li>
+    </ul>
+  </div>
+</article>
+
+</main>
+
+<script>
+(function(){
+'use strict';
+
+/* ═══════════ moldura: tema, tamanho, abas ═══════════ */
+var body=document.body;
+document.getElementById('btClaro').onclick=function(){troca('claro')};
+document.getElementById('btEscuro').onclick=function(){troca('escuro')};
+function troca(t){
+  body.dataset.tema=t;
+  document.getElementById('btClaro').setAttribute('aria-pressed',String(t==='claro'));
+  document.getElementById('btEscuro').setAttribute('aria-pressed',String(t==='escuro'));
+}
+troca('claro');
+[].forEach.call(document.querySelectorAll('[data-esc]'),function(b){
+  b.onclick=function(){
+    document.querySelector('main').style.setProperty('--esc',b.dataset.esc);
+    [].forEach.call(document.querySelectorAll('[data-esc]'),function(o){
+      o.setAttribute('aria-pressed',String(o===b));
+    });
+  };
+});
+
+var SECOES=[
+  ['s-conceito','Conceito'],['s-dados','1 · Dados'],['s-visoes','2 · Visões'],
+  ['s-arrastar','3 · Arrastar'],['s-ics','4 · Exportar .ics'],['s-barra','5 · Barra'],
+  ['s-juice','6 · Juice'],['s-fases','7 · Fases'],['s-riscos','8 · Riscos']
+];
+var navEl=document.getElementById('abas');
+SECOES.forEach(function(s,i){
+  var b=document.createElement('button');
+  b.textContent=s[1];
+  b.setAttribute('aria-current',String(i===0));
+  b.onclick=function(){
+    SECOES.forEach(function(o,j){
+      document.getElementById(o[0]).classList.toggle('on',i===j);
+      navEl.children[j].setAttribute('aria-current',String(i===j));
+    });
+    window.scrollTo({top:0,behavior:'smooth'});
+  };
+  navEl.appendChild(b);
+});
+
+/* ═══════════ dados de mentira, com a cara dos dados reais ═══════════ */
+/* --ca / --luz-b / --tc-txt: a paleta CALIBRADA do app (.card[data-tc]) */
+var PAL_CLARO=[
+  {ca:'#259f56',luz:'#b1e9bf',txt:'#1e3725'},{ca:'#4885df',luz:'#c3dbff',txt:'#223147'},
+  {ca:'#956ed2',luz:'#dfd0ff',txt:'#342b44'},{ca:'#c9690c',luz:'#feceae',txt:'#422a19'},
+  {ca:'#c35c9b',luz:'#ffc6e5',txt:'#412735'},{ca:'#0d98a4',luz:'#96e9f3',txt:'#0d373b'},
+  {ca:'#a18304',luz:'#ecd89b',txt:'#383014'},{ca:'#d15c56',luz:'#ffcbc5',txt:'#452725'}
+];
+var PAL_ESCURO=[
+  {ca:'#63ca84',luz:'#0c4824',txt:'#f4f4f8'},{ca:'#7fb3ff',luz:'#1d3b67',txt:'#f4f4f8'},
+  {ca:'#bf9bfc',luz:'#433061',txt:'#f4f4f8'},{ca:'#f49752',luz:'#5d2d03',txt:'#f4f4f8'},
+  {ca:'#ef8bc5',luz:'#5a2746',txt:'#f4f4f8'},{ca:'#11c8d8',luz:'#04444a',txt:'#f4f4f8'},
+  {ca:'#d1ad32',luz:'#493a02',txt:'#f4f4f8'},{ca:'#fe8b83',luz:'#612724',txt:'#f4f4f8'}
+];
+function pal(i){return (body.dataset.tema==='escuro'?PAL_ESCURO:PAL_CLARO)[i%8]}
+var PASTAS=[
+  {n:'Trabalho',c:'#4885df'},{n:'Estudo',c:'#956ed2'},{n:'Casa',c:'#c9690c'},
+  {n:'Saúde',c:'#0d98a4'},{n:'',c:''}
+];
+var MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+var MESES3=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+var DIAS=['dom','seg','ter','qua','qui','sex','sáb'];
+
+var HOJE=new Date(2026,8,17);           /* 17/set/2026, fixo pra maquete não mudar */
+function chave(d){
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+/* Bug de fuso: nunca toISOString(). Sempre hora LOCAL. */
+function daChave(k){var p=k.split('-');return new Date(+p[0],+p[1]-1,+p[2])}
+
+var NOMES=['Reunião de time','Ligar pro contador','Revisar orçamento','Aula de espanhol',
+  'Consulta Dra. Simões','Entrega do relatório','Ideias do podcast','Retrospectiva do mês',
+  'Feira + farmácia','Call com o cliente','Ler o capítulo 4','Fechar a proposta',
+  'Academia','Aniversário da Ana','Backup dos arquivos','Planejar a viagem'];
+
+/* rng determinístico: a maquete tem que ser a mesma toda vez que abre */
+var _s=20260901;
+function rnd(){_s=(_s*1103515245+12345)&0x7fffffff;return _s/0x7fffffff}
+
+var NOTAS=[];       /* marcadas: {id,nome,tc,pasta,quando,combinado} */
+var ACONTECEU={};   /* 'AAAA-MM-DD' -> [tc,tc,...] */
+(function semear(){
+  var id=0;
+  for(var m=0;m<12;m++){
+    var nd=new Date(2026,m+1,0).getDate();
+    var quantas=m===8?11:(m===7||m===9?5:2+Math.floor(rnd()*4));
+    for(var i=0;i<quantas;i++){
+      var dia=1+Math.floor(rnd()*nd);
+      NOTAS.push({
+        id:'n'+(id++),nome:NOMES[Math.floor(rnd()*NOMES.length)],
+        tc:Math.floor(rnd()*8),pasta:Math.floor(rnd()*PASTAS.length),
+        quando:chave(new Date(2026,m,dia)),combinado:rnd()<0.34
+      });
+    }
+    var registros=m===8?26:6+Math.floor(rnd()*16);
+    for(var j=0;j<registros;j++){
+      var d2=chave(new Date(2026,m,1+Math.floor(rnd()*nd)));
+      (ACONTECEU[d2]=ACONTECEU[d2]||[]).push(Math.floor(rnd()*8));
+    }
+  }
+  /* O dia de hoje entra à mão: é ele que a visão Dia mostra, e um sorteio que
+     deixa o dia 17 vazio esconde justamente o que a maquete precisa provar
+     (a gravação com a altura real do áudio). */
+  var hj=chave(HOJE);
+  ACONTECEU[hj]=[1,3,0,5];
+  NOTAS.push(
+    {id:'n_hoje_a',nome:'Reunião de time',tc:1,pasta:0,quando:hj,combinado:false},
+    {id:'n_hoje_b',nome:'Ligar pro contador',tc:3,pasta:0,quando:hj,combinado:true}
+  );
+})();
+
+/* ═══════════ estado do palco ═══════════ */
+var foco=new Date(2026,8,1);
+var degrau='mes';
+var corpo=document.getElementById('palcoCorpo');
+var corpo360=document.getElementById('palco360');
+var leituraAno='cor';
+
+/* ── as 42 células são criadas UMA vez e reaproveitadas para sempre ── */
+function montaGrade(hosp,compacto){
+  var wrap=document.createElement('div');
+  wrap.className='grade-wrap';
+  var cab=document.createElement('div');
+  cab.className='sem-cab';
+  DIAS.forEach(function(d){var s=document.createElement('span');s.textContent=compacto?d[0].toUpperCase():d;cab.appendChild(s)});
+  var g=document.createElement('div');
+  g.className='grade';
+  for(var i=0;i<42;i++){
+    var c=document.createElement('div');
+    c.className='cel cal-cel';
+    c.innerHTML='<div class="dnum"><span></span></div><div class="fitas"></div><div class="pontos"></div>';
+    g.appendChild(c);
+  }
+  wrap.appendChild(cab);wrap.appendChild(g);
+  hosp.appendChild(wrap);
+  return g;
+}
+
+function pintaGrade(g,base,compacto,dir){
+  var ini=new Date(base.getFullYear(),base.getMonth(),1);
+  var desloca=ini.getDay();
+  var d0=new Date(ini);d0.setDate(1-desloca);
+  if(dir){
+    g.classList.remove('vira-esq','vira-dir');
+    void g.offsetWidth;                     /* reinicia a animação sem recriar nó */
+    g.classList.add(dir<0?'vira-esq':'vira-dir');
+  }
+  for(var i=0;i<42;i++){
+    var d=new Date(d0);d.setDate(d0.getDate()+i);
+    var k=chave(d);
+    var cel=g.children[i];
+    cel.dataset.dia=k;
+    cel.classList.toggle('fora',d.getMonth()!==base.getMonth());
+    cel.classList.toggle('fds',d.getDay()===0||d.getDay()===6);
+    cel.classList.toggle('hoje',k===chave(HOJE));
+    cel.querySelector('.dnum span').textContent=d.getDate();
+
+    var fitas=cel.querySelector('.fitas');
+    fitas.innerHTML='';
+    var doDia=NOTAS.filter(function(n){return n.quando===k});
+    var teto=compacto?0:3;
+    doDia.slice(0,teto).forEach(function(n){fitas.appendChild(fazFita(n))});
+    if(doDia.length>teto&&!compacto){
+      var m=document.createElement('div');m.className='mais';
+      m.textContent='+'+(doDia.length-teto)+' mais';
+      fitas.appendChild(m);
+    }
+    var pts=cel.querySelector('.pontos');
+    pts.innerHTML='';
+    var reg=(ACONTECEU[k]||[]);
+    /* Quando a fita não cabe (celular), as bolinhas assumem também as notas
+       MARCADAS — é a única informação de cor que sobra em 48px. Vale para a
+       maquete de 360 e para a grade grande numa tela estreita. */
+    var estreito=compacto||window.matchMedia('(max-width:700px)').matches;
+    var cores=estreito?reg.concat(doDia.map(function(n){return n.tc})):reg;
+    cores.slice(0,estreito?5:4).forEach(function(tc){
+      var p=document.createElement('i');p.className='pt';
+      p.style.setProperty('--pt',pal(tc).ca);      /* opacidade 1 — medido */
+      pts.appendChild(p);
+    });
+  }
+}
+
+function fazFita(n){
+  var f=document.createElement('div');
+  var p=pal(n.tc);
+  f.className='fita'+(n.combinado?' contorno':'');
+  f.dataset.id=n.id;
+  f.textContent=n.nome;
+  f.title=n.nome+(PASTAS[n.pasta].n?' · '+PASTAS[n.pasta].n:'');
+  f.style.setProperty('--ffundo',p.luz);
+  f.style.setProperty('--ftxt',p.txt);
+  f.style.setProperty('--fca',p.ca);
+  if(PASTAS[n.pasta].c)f.style.setProperty('--fpasta',PASTAS[n.pasta].c);
+  ligaArrasto(f,n);
+  return f;
+}
+
+/* ═══════════ arrastar: o mesmo nó do começo ao fim ═══════════ */
+var arrasto=null;
+function ligaArrasto(el,n){
+  el.addEventListener('pointerdown',function(e){
+    if(e.button!==undefined&&e.button!==0)return;
+    e.preventDefault();
+    var r=el.getBoundingClientRect();
+    arrasto={
+      el:el,nota:n,dx:e.clientX-r.left,dy:e.clientY-r.top,
+      larg:r.width,alt:r.height,x:e.clientX,y:e.clientY,
+      origem:r,mira:null,moveu:false,ptr:e.pointerId
+    };
+    try{el.setPointerCapture(e.pointerId)}catch(err){}
+    document.addEventListener('pointermove',move);
+    document.addEventListener('pointerup',solta);
+    document.addEventListener('pointercancel',solta);
+  });
+}
+var pediuQuadro=false;
+function move(e){
+  if(!arrasto)return;
+  arrasto.x=e.clientX;arrasto.y=e.clientY;
+  if(!arrasto.moveu){
+    if(Math.abs(e.clientX-arrasto.origem.left-arrasto.dx)<3&&
+       Math.abs(e.clientY-arrasto.origem.top-arrasto.dy)<3)return;
+    arrasto.moveu=true;
+    var el=arrasto.el;
+    el.classList.add('voando');
+    el.style.width=arrasto.larg+'px';
+    el.style.height=arrasto.alt+'px';
+    el.style.left='0px';el.style.top='0px';
+  }
+  if(pediuQuadro)return;
+  pediuQuadro=true;
+  requestAnimationFrame(function(){
+    pediuQuadro=false;
+    if(!arrasto||!arrasto.moveu)return;
+    /* só transform — nunca left/top, que forçariam layout a cada quadro */
+    arrasto.el.style.transform='translate3d('+(arrasto.x-arrasto.dx)+'px,'+
+      (arrasto.y-arrasto.dy)+'px,0) scale(1.03)';
+    arrasto.el.style.display='none';
+    var sob=document.elementFromPoint(arrasto.x,arrasto.y);
+    arrasto.el.style.display='';
+    var cel=sob&&sob.closest?sob.closest('.cal-cel'):null;
+    if(cel!==arrasto.mira){
+      if(arrasto.mira)arrasto.mira.classList.remove('mira');
+      arrasto.mira=cel;
+      if(cel){
+        var p=pal(arrasto.nota.tc);
+        cel.style.setProperty('--alvo',p.ca);
+        cel.style.setProperty('--alvobg',p.luz);
+        cel.classList.add('mira');
+      }
+    }
+  });
+}
+function solta(){
+  document.removeEventListener('pointermove',move);
+  document.removeEventListener('pointerup',solta);
+  document.removeEventListener('pointercancel',solta);
+  if(!arrasto)return;
+  var a=arrasto;arrasto=null;
+  if(a.mira)a.mira.classList.remove('mira');
+  var el=a.el;
+  if(!a.moveu){el.classList.remove('voando');return}
+  var destino=a.mira&&a.mira.dataset.dia;
+  var antes=el.getBoundingClientRect();
+
+  /* solta a fita do voo e devolve pro fluxo — MESMO nó, não um clone */
+  el.classList.remove('voando');
+  el.style.cssText=el.style.cssText.replace(/(transform|width|height|left|top|display):[^;]*;?/g,'');
+  var p=pal(a.nota.tc);
+  el.style.setProperty('--ffundo',p.luz);el.style.setProperty('--ftxt',p.txt);
+  el.style.setProperty('--fca',p.ca);
+  if(PASTAS[a.nota.pasta].c)el.style.setProperty('--fpasta',PASTAS[a.nota.pasta].c);
+
+  if(destino&&destino!==a.nota.quando){
+    a.nota.quando=destino;
+    a.nota.combinado=false;     /* mudar de dia de propósito = está combinado */
+  }
+  var celDest=[].filter.call(document.querySelectorAll('#palcoCorpo .cal-cel'),function(c){
+    return c.dataset.dia===a.nota.quando;
+  })[0];
+  redesenha();
+
+  /* FLIP: o nó novo daquela nota parte de onde o dedo largou */
+  var chegou=document.querySelector('#palcoCorpo .fita[data-id="'+a.nota.id+'"]');
+  if(chegou){
+    var dep=chegou.getBoundingClientRect();
+    chegou.style.transform='translate('+(antes.left-dep.left)+'px,'+(antes.top-dep.top)+'px) scale(1.03)';
+    requestAnimationFrame(function(){
+      chegou.classList.add('pousando');
+      chegou.style.transform='';
+      setTimeout(function(){chegou.classList.remove('pousando')},320);
+    });
+  }
+  if(celDest&&destino)pulsoAnel(celDest,pal(a.nota.tc).ca);
+}
+/* o anel de confirmação que o app já usa ao tocar numa cor (.cf-anel) */
+function pulsoAnel(cel,cor){
+  var an=document.createElement('div');
+  an.className='anel';
+  an.style.setProperty('--acor',cor);
+  an.style.inset='0';
+  an.style.animation='anelPulso 420ms cubic-bezier(.22,1,.36,1) forwards';
+  cel.appendChild(an);
+  setTimeout(function(){an.remove()},480);
+}
+
+/* ═══════════ visão ANO ═══════════ */
+function montaAno(hosp){
+  var g=document.createElement('div');g.className='ano';
+  for(var m=0;m<12;m++){
+    var mm=document.createElement('div');
+    mm.className='mm';mm.dataset.mes=m;
+    var nd=new Date(2026,m+1,0).getDate();
+    var prim=new Date(2026,m,1).getDay();
+    var quads='';
+    for(var i=0;i<prim;i++)quads+='<i class="q" style="--qcor:transparent"></i>';
+    for(var d=1;d<=nd;d++){
+      var k=chave(new Date(2026,m,d));
+      var reg=(ACONTECEU[k]||[]);
+      var marc=NOTAS.filter(function(n){return n.quando===k});
+      var cor='var(--pborda)';
+      if(leituraAno==='cor'){
+        var todas=reg.concat(marc.map(function(n){return n.tc}));
+        if(todas.length){
+          var cont={},dom=todas[0];
+          todas.forEach(function(t){cont[t]=(cont[t]||0)+1;if(cont[t]>(cont[dom]||0))dom=t});
+          cor=pal(dom).ca;
+        }
+      }else{
+        var q=reg.length+marc.length;
+        /* degrau mais baixo em 20%, não 14% — medido: abaixo disso some */
+        var a=q===0?0:(q<=1?0.20:q<=3?0.38:q<=5?0.60:q<=8?0.82:1);
+        cor=a===0?'var(--pborda)':corAlfa(pal(0).ca,a);
+      }
+      quads+='<i class="q" style="--qcor:'+cor+'" title="'+k+'"></i>';
+    }
+    var total=0;
+    for(var dd=1;dd<=nd;dd++){
+      var kk=chave(new Date(2026,m,dd));
+      total+=(ACONTECEU[kk]||[]).length;
+    }
+    mm.innerHTML='<div class="mm-t">'+MESES3[m]+' <em>'+total+'</em></div><div class="mm-g">'+quads+'</div>';
+    mm.onclick=(function(mes,el){return function(){degrauZoom(mes,el)}})(m,mm);
+    g.appendChild(mm);
+  }
+  hosp.appendChild(g);
+  var lg=document.createElement('div');
+  lg.className='legenda';
+  if(leituraAno==='volume'){
+    lg.innerHTML='<span>menos</span><span class="esc">'+
+      [0,0.20,0.38,0.60,0.82,1].map(function(a){
+        return '<i style="background:'+(a===0?'var(--pborda)':corAlfa(pal(0).ca,a))+'"></i>';
+      }).join('')+'</span><span>mais notas por dia</span>';
+  }else{
+    lg.innerHTML='<span>cada dia pega a cor da etiqueta dominante</span>';
+  }
+  var alt=document.createElement('button');
+  alt.style.cssText='margin-left:auto;appearance:none;border:1px solid var(--pborda2);background:var(--pcel);'+
+    'color:var(--ptxt2);font:inherit;font-size:10.5px;font-weight:700;padding:4px 10px;border-radius:8px;cursor:pointer';
+  alt.textContent=leituraAno==='cor'?'ver por volume':'ver por cor';
+  alt.onclick=function(){leituraAno=leituraAno==='cor'?'volume':'cor';redesenha()};
+  lg.appendChild(alt);
+  hosp.appendChild(lg);
+}
+function corAlfa(hex,a){
+  var h=hex.replace('#','');
+  var n=parseInt(h,16);
+  var f=body.dataset.tema==='escuro'?[26,26,30]:[255,255,255];
+  var r=Math.round(((n>>16)&255)*a+f[0]*(1-a));
+  var g=Math.round(((n>>8)&255)*a+f[1]*(1-a));
+  var b=Math.round((n&255)*a+f[2]*(1-a));
+  return 'rgb('+r+','+g+','+b+')';
+}
+
+/* o degrau de zoom: o mini-mês clicado é quem "vira" o mês */
+function degrauZoom(mes,el){
+  var antes=el.getBoundingClientRect();
+  foco=new Date(2026,mes,1);
+  degrau='mes';
+  marcaDegrau();
+  redesenha();
+  var g=corpo.querySelector('.grade-wrap');
+  if(!g)return;
+  var dep=g.getBoundingClientRect();
+  var ex=antes.width/dep.width, ey=antes.height/dep.height;
+  g.style.transformOrigin='top left';
+  g.style.transform='translate('+(antes.left-dep.left)+'px,'+(antes.top-dep.top)+'px) scale('+ex+','+ey+')';
+  g.style.opacity='0.35';
+  requestAnimationFrame(function(){
+    g.style.transition='transform 380ms cubic-bezier(.22,1,.36,1),opacity 260ms cubic-bezier(.22,1,.36,1)';
+    g.style.transform='';g.style.opacity='1';
+    setTimeout(function(){g.style.transition='';g.style.transformOrigin=''},420);
+  });
+}
+
+/* ═══════════ desenho geral ═══════════ */
+var gradeGrande=null,grade360=null,dirVirada=0;
+function redesenha(){
+  if(degrau==='ano'||degrau==='sem'){
+    corpo.innerHTML='';gradeGrande=null;
+    if(degrau==='ano'){montaAno(corpo)}
+    else{
+      var av=document.createElement('div');
+      av.style.cssText='padding:26px 20px;text-align:center;color:var(--ptxt3);font-size:13px;line-height:1.6';
+      av.innerHTML='<b style="color:var(--ptxt2)">Semestre</b> — 6 mini-meses lado a lado, cada dia'+
+        ' pintado pela cor dominante.<br>Não desenhei aqui de propósito: é o degrau que eu <b>cortaria primeiro</b>'+
+        ' se o prazo apertasse (ver aba Fases).';
+      corpo.appendChild(av);
+    }
+  }else if(degrau==='dia'){
+    corpo.innerHTML='';gradeGrande=null;
+    montaDia(corpo);
+  }else{
+    if(!gradeGrande){corpo.innerHTML='';gradeGrande=montaGrade(corpo,false)}
+    pintaGrade(gradeGrande,foco,false,dirVirada);
+  }
+  dirVirada=0;
+  if(!grade360){corpo360.innerHTML='';grade360=montaGrade(corpo360,true)}
+  pintaGrade(grade360,new Date(2026,8,1),true,0);
+  document.getElementById('mTit').textContent=
+    degrau==='ano'?'2026':
+    degrau==='sem'?(foco.getMonth()<6?'1º semestre de 2026':'2º semestre de 2026'):
+    degrau==='dia'?(HOJE.getDate()+' de '+MESES[HOJE.getMonth()]):
+    MESES[foco.getMonth()]+' '+foco.getFullYear();
+}
+
+function montaDia(hosp){
+  var k=chave(HOJE);
+  var cx=document.createElement('div');
+  cx.style.cssText='padding:12px 14px 16px';
+  var doDia=NOTAS.filter(function(n){return n.quando===k});
+  var reg=(ACONTECEU[k]||[]);
+  var h='<div style="font-size:10.5px;font-weight:750;letter-spacing:.06em;text-transform:uppercase;'+
+    'color:var(--ptxt3);margin-bottom:7px">o dia todo</div>';
+  if(doDia.length){
+    h+='<div style="display:flex;flex-direction:column;gap:4px;margin-bottom:16px">';
+    doDia.forEach(function(n){
+      var p=pal(n.tc);
+      h+='<div style="border-radius:7px;padding:6px 10px;border-left:3px solid '+
+        (PASTAS[n.pasta].c||p.ca)+';background:'+(n.combinado?'transparent':p.luz)+';'+
+        (n.combinado?'border:1px dashed '+p.ca+';border-left:3px solid '+(PASTAS[n.pasta].c||p.ca)+';color:var(--ptxt2)':'color:'+p.txt)+
+        ';font-size:12.5px;font-weight:660">'+n.nome+
+        '<span style="opacity:.62;font-weight:600"> · '+(PASTAS[n.pasta].n||'sem pasta')+'</span></div>';
+    });
+    h+='</div>';
+  }else{
+    h+='<div style="color:var(--ptxt3);font-size:12.5px;margin-bottom:16px">nada marcado neste dia</div>';
+  }
+  h+='<div style="font-size:10.5px;font-weight:750;letter-spacing:.06em;text-transform:uppercase;'+
+    'color:var(--ptxt3);margin-bottom:7px">aconteceu — com a altura do áudio de verdade</div>';
+  h+='<div style="display:flex;flex-direction:column;gap:3px">';
+  var duracoes=[13,47,4,22,8];
+  reg.slice(0,5).forEach(function(tc,i){
+    var p=pal(tc);
+    var min=duracoes[i%duracoes.length];
+    h+='<div style="height:'+Math.max(18,min*1.5)+'px;border-radius:7px;background:'+p.luz+
+      ';border-left:3px solid '+p.ca+';color:'+p.txt+';font-size:11.5px;font-weight:660;'+
+      'padding:4px 10px;display:flex;align-items:flex-start;gap:6px">'+
+      '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" style="margin-top:2px;flex-shrink:0">'+
+      '<rect x="9" y="2" width="6" height="12" rx="3"/></svg>'+
+      'gravação de '+min+' min</div>';
+  });
+  if(!reg.length)h+='<div style="color:var(--ptxt3);font-size:12.5px">nenhuma gravação neste dia</div>';
+  h+='</div>';
+  h+='<p style="font-size:11.5px;color:var(--ptxt3);margin:14px 0 0;line-height:1.55">'+
+    'A altura vem do <code style="font-size:11px">durAudio</code> — que hoje o app calcula e <b>joga fora</b>. '+
+    'Ver o achado na aba Dados.</p>';
+  cx.innerHTML=h;
+  hosp.appendChild(cx);
+}
+
+function marcaDegrau(){
+  [].forEach.call(document.querySelectorAll('#degraus button'),function(b){
+    b.setAttribute('aria-pressed',String(b.dataset.d===degrau));
+  });
+}
+[].forEach.call(document.querySelectorAll('#degraus button'),function(b){
+  b.onclick=function(){degrau=b.dataset.d;marcaDegrau();redesenha()};
+});
+document.getElementById('mAnt').onclick=function(){
+  if(degrau==='mes'){foco=new Date(foco.getFullYear(),foco.getMonth()-1,1);dirVirada=-1}
+  redesenha();
+};
+document.getElementById('mProx').onclick=function(){
+  if(degrau==='mes'){foco=new Date(foco.getFullYear(),foco.getMonth()+1,1);dirVirada=1}
+  redesenha();
+};
+document.getElementById('mHoje').onclick=function(){
+  var mudou=foco.getMonth()!==HOJE.getMonth();
+  dirVirada=foco<HOJE?1:(mudou?-1:0);
+  foco=new Date(HOJE.getFullYear(),HOJE.getMonth(),1);
+  degrau='mes';marcaDegrau();redesenha();
+};
+document.getElementById('mIcs').onclick=function(){
+  [].forEach.call(document.querySelectorAll('#abas button'),function(b,i){if(i===4)b.click()});
+};
+
+/* trocar o tema tem que repintar: a paleta calibrada é outra */
+var _trocaOrig=troca;
+troca=function(t){_trocaOrig(t);redesenha()};
+document.getElementById('btClaro').onclick=function(){troca('claro')};
+document.getElementById('btEscuro').onclick=function(){troca('escuro')};
+
+redesenha();
+
+/* ═══════════ gerador de ICS ═══════════ */
+var enc=new TextEncoder();
+function icsEsc(s){
+  return String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
+}
+/* dobra em 75 OCTETOS, cortando por ponto de código — nunca no meio de um byte */
+function dobrar(linha){
+  var out=[],atual='',bytes=0;
+  var chars=Array.from(linha);
+  for(var i=0;i<chars.length;i++){
+    var b=enc.encode(chars[i]).length;
+    var teto=out.length===0?75:74;   /* continuação gasta 1 octeto com o espaço */
+    if(bytes+b>teto){out.push(atual);atual='';bytes=0}
+    atual+=chars[i];bytes+=b;
+  }
+  out.push(atual);
+  return out;
+}
+function p2(n){return String(n).padStart(2,'0')}
+function dataICS(iso){var d=daChave(iso);return d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())}
+function maisUm(iso){var d=daChave(iso);d.setDate(d.getDate()+1);return d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())}
+function utcICS(d){
+  return d.getUTCFullYear()+p2(d.getUTCMonth()+1)+p2(d.getUTCDate())+'T'+
+    p2(d.getUTCHours())+p2(d.getUTCMinutes())+p2(d.getUTCSeconds())+'Z';
+}
+function geraICS(){
+  var tit=document.getElementById('iTit').value;
+  var dt=document.getElementById('iData').value||'2026-09-03';
+  var hr=document.getElementById('iHora').value;
+  var pasta=document.getElementById('iPasta').value;
+  var desc=document.getElementById('iDesc').value;
+  var alarme=document.getElementById('iAlarme').checked;
+  var linhas=[['BEGIN:VCALENDAR'],['VERSION:2.0'],['PRODID:-//Vox//My Transcriber//PT-BR'],['CALSCALE:GREGORIAN']];
+  var carimbo=utcICS(new Date());
+  linhas.push(['BEGIN:VEVENT']);
+  linhas.push(['UID:card_1756742100000_ab3f@vox.local']);
+  linhas.push(['DTSTAMP:'+carimbo]);
+  linhas.push(['SEQUENCE:0']);
+  if(hr){
+    var ini=new Date(dt+'T'+hr+':00');
+    var fim=new Date(ini.getTime()+30*60000);
+    linhas.push(['DTSTART:'+utcICS(ini)]);
+    linhas.push(['DTEND:'+utcICS(fim)]);
+  }else{
+    linhas.push(['DTSTART;VALUE=DATE:'+dataICS(dt)]);
+    linhas.push(['DTEND;VALUE=DATE:'+maisUm(dt)]);
+  }
+  linhas.push(dobrar('SUMMARY:'+icsEsc(tit)));
+  if(desc)linhas.push(dobrar('DESCRIPTION:'+icsEsc(desc)));
+  if(pasta)linhas.push(dobrar('CATEGORIES:'+icsEsc(pasta)));
+  if(alarme){
+    linhas.push(['BEGIN:VALARM']);linhas.push(['TRIGGER:-PT10M']);linhas.push(['ACTION:DISPLAY']);
+    linhas.push(dobrar('DESCRIPTION:'+icsEsc(tit)));linhas.push(['END:VALARM']);
+  }
+  linhas.push(['END:VEVENT']);linhas.push(['END:VCALENDAR']);
+  return linhas;
+}
+function escapaHtml(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function pintaLinha(s){
+  /* destaca a chave antes dos dois-pontos e os escapes de ICS */
+  var h=escapaHtml(s);
+  h=h.replace(/^([A-Z-]+)(;[^:]*)?:/,function(m,k,par){
+    return '<span class="k">'+k+(par||'')+'</span>:';
+  });
+  h=h.replace(/\\\\|\\;|\\,|\\n/g,function(m){return '<span class="esc">'+m+'</span>'});
+  return h;
+}
+function desenhaICS(){
+  var grupos=geraICS();
+  var html='',bruto='',maior=0,acima=0;
+  grupos.forEach(function(g){
+    g.forEach(function(seg,i){
+      var linhaReal=(i>0?' ':'')+seg;
+      var b=enc.encode(linhaReal).length;
+      if(b>maior)maior=b;
+      if(b>75)acima++;
+      bruto+=linhaReal+'\r\n';
+      html+=(i>0?'<span class="dobra">·</span>':'')+pintaLinha(seg)+
+        (i<g.length-1?'<span class="dobra">⏎</span>':'')+'\n';
+    });
+  });
+  document.getElementById('icsSaida').innerHTML=html;
+  /* régua de 75 colunas exatas, com marca a cada 10 — é o limite real do
+     RFC 5545, e ver a régua do lado da saída é o que torna a dobra óbvia */
+  var reg=[];
+  for(var c=1;c<=75;c++)reg.push(c%10===0?'|':(c===1?'|':'·'));
+  document.getElementById('regua').textContent=reg.join('')+' ← 75 octetos';
+  var num=document.getElementById('icsNum');
+  num.innerHTML=
+    '<span>maior linha <b class="'+(maior>75?'nao':'ok')+'">'+maior+'</b> octetos</span>'+
+    '<span>linhas acima de 75: <b class="'+(acima?'nao':'ok')+'">'+acima+'</b></span>'+
+    '<span>tamanho do arquivo <b>'+enc.encode(bruto).length+'</b> bytes</span>'+
+    '<span>termina em CRLF <b class="ok">sim</b></span>';
+}
+['iTit','iData','iHora','iPasta','iDesc','iAlarme'].forEach(function(id){
+  var el=document.getElementById(id);
+  el.addEventListener('input',desenhaICS);
+  el.addEventListener('change',desenhaICS);
+});
+desenhaICS();
+
+})();
+</script>
+</body></html>

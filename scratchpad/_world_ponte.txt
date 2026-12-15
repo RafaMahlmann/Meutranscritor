@@ -1,0 +1,52 @@
+/* ============================================================
+   Os mundos de verdade (no lugar dos dados de exemplo do mockup)
+   ============================================================ */
+function esc(s){return escHtml(String(s==null?'':s));}
+
+// Cor e posição são derivadas do ÍNDICE, não sorteadas: o mesmo World cai
+// sempre no mesmo lugar e na mesma cor, em qualquer aparelho. Ângulo áureo
+// pra nada nascer alinhado com nada.
+function _mundoPaleta(i){
+  var pal=[['#8fb0c9','#5a7e9a','#1e3346'],['#c9a07a','#93694a','#3b2718'],
+           ['#8fc2b4','#548a7e','#1b3b36'],['#b0a3c6','#75688f','#272038'],
+           ['#c9948f','#94605c','#3a201e']];
+  return pal[i%pal.length];
+}
+function _mundoPos(i){
+  var ang=i*2.399963,raio=170+i*44;
+  return [Math.round(Math.cos(ang)*raio),
+          Math.round(Math.sin(ang)*raio*0.40)-8,
+          Math.round(-i*116+80)];
+}
+function _mundoSufixo(id){return id===VOX_MUNDO_RAIZ?'':'__'+id;}
+
+// Monta a lista na hora de abrir. As pastas saem do localStorage (síncrono);
+// as notas do World ATIVO saem da tela; as dos outros moram no IndexedDB e
+// chegam depois, pelo _mundosContar() logo abaixo.
+function _mundosMontar(){
+  var reg=_mundosLista();
+  worlds=reg.map(function(m,i){
+    var suf=_mundoSufixo(m.id),pastas=0;
+    try{pastas=(JSON.parse(VOX_LS.get('vox_folders'+suf)||'[]')||[]).length}catch(e){}
+    var notas=null;
+    if(m.id===_mundoAtivo)notas=document.querySelectorAll('#cardsList .card:not(.proc-card)').length;
+    return {id:m.id,nome:m.nome||t('Sem nome'),desc:m.desc||'',
+            notas:notas,pastas:pastas,c:_mundoPaleta(i),pos:_mundoPos(i),
+            r:m.id===_mundoAtivo?84:68,folders:[],cards:[]};
+  });
+  ativoId=_mundoAtivo;
+  return worlds;
+}
+// A contagem de notas dos outros Worlds: uma leitura por World, e repinta
+// quando chega. Se falhar, a ficha simplesmente não mostra o número — melhor
+// que mostrar um número errado.
+function _mundosContar(){
+  worlds.forEach(function(w){
+    if(w.notas!==null)return;
+    // '!' na frente = chave crua, sem o desvio por World (ver _mundoChave).
+    idbGet('!vox_history'+_mundoSufixo(w.id)).then(function(h){
+      w.notas=(h&&h.length)||0;
+      if(typeof pintarDet==='function'&&aberta)pintarDet();
+    }).catch(function(){});
+  });
+}

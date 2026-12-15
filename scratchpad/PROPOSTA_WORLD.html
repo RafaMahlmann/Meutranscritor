@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Proposta · World (perfis de trabalho isolados) — Vox</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+
+/* ==========================================================================
+   TOKENS COPIADOS DO index.html (não inventar cor nova)
+   ========================================================================== */
+:root{
+  --bg:#f2f2f7;--bg2:#ffffff;--bg3:rgba(255,255,255,0.7);--bg-header:rgba(242,242,247,0.88);
+  --bg-input:rgba(118,118,128,0.12);--bg-card:#ffffff;--border:rgba(0,0,0,0.07);
+  --border2:rgba(0,0,0,0.12);
+  --shadow-card:0 1px 3px rgba(0,0,0,0.07),0 5px 18px rgba(0,0,0,0.07);
+  --shadow-hover:0 2px 8px rgba(0,0,0,0.08),0 12px 32px rgba(0,0,0,0.1);
+  --text:#1d1d1f;--text2:#48484a;--text3:#8e8e93;--text4:#aeaeb2;
+  --accent:#10b981;--accent2:#059669;--accent-glow:rgba(16,185,129,0.18);
+  --radius-card:20px;--radius-btn:12px;
+  --font:'DM Sans',-apple-system,BlinkMacSystemFont,sans-serif;
+  --transition:0.2s cubic-bezier(0.4,0,0.2,1);
+  --saida:cubic-bezier(.22,1,.36,1);
+  /* Tom do véu da troca. NÃO é preto puro (#000 achata tudo e no claro dá um
+     susto de "apagou a tela"). #0e0e11 é o mesmo território do tema escuro do
+     app (--bg do escuro é #131315). */
+  --veu:#0e0e11;
+}
+.palco[data-theme="dark"]{
+  --bg:#131315;--bg2:#202023;--bg3:rgba(32,32,35,0.7);--bg-header:rgba(19,19,21,0.88);
+  --bg-input:rgba(255,255,255,0.10);--bg-card:#212124;--border:rgba(255,255,255,0.11);
+  --border2:rgba(255,255,255,0.18);
+  --shadow-card:0 1px 3px rgba(0,0,0,0.55),0 6px 22px rgba(0,0,0,0.55);
+  --text:#f5f5f7;--text2:#cfcfd4;--text3:#9d9da4;--text4:#8a8a93;
+}
+
+body{font-family:var(--font);background:#e9e9ef;color:#1d1d1f;-webkit-font-smoothing:antialiased;padding:0 0 90px}
+
+/* ---------- moldura do documento de proposta (não é o app) ---------- */
+.doc{max-width:1080px;margin:0 auto;padding:0 22px}
+@media(max-width:520px){.doc{padding:0 8px}.doc-hd h1{font-size:23px}.frames{grid-template-columns:1fr}}
+.doc-hd{padding:46px 0 8px}
+.doc-hd h1{font-size:30px;letter-spacing:-1px;font-weight:700}
+.doc-hd .sub{font-size:14px;color:#6b6b75;margin-top:8px;line-height:1.65;max-width:660px}
+.tagmock{display:inline-block;background:#1d1d1f;color:#fff;font-size:10px;font-weight:700;letter-spacing:.9px;text-transform:uppercase;padding:5px 10px;border-radius:7px;margin-bottom:16px}
+h2.sec{font-size:12px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#8e8e93;margin:52px 0 6px;padding-top:22px;border-top:1px solid #d7d7de}
+h3.sect{font-size:21px;font-weight:700;letter-spacing:-.5px;margin-bottom:10px}
+p.lead{font-size:14.5px;color:#55555f;line-height:1.75;max-width:690px;margin-bottom:18px}
+p.lead b{color:#1d1d1f}
+.nota{background:#fff;border:1px solid #dcdce4;border-left:3px solid #10b981;border-radius:0 12px 12px 0;padding:13px 16px;font-size:13px;color:#55555f;line-height:1.7;max-width:700px;margin:16px 0}
+.nota b{color:#1d1d1f}
+.nota.alerta{border-left-color:#e0932a}
+.nota.corte{border-left-color:#c94f4f}
+
+/* ---------- barra de controle do palco ---------- */
+.ctrls{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:0 0 14px}
+.cbtn{background:#fff;border:1px solid #d3d3dc;border-radius:10px;padding:7px 13px;font-size:12.5px;font-weight:600;font-family:var(--font);color:#44444d;cursor:pointer;transition:transform .12s var(--saida),border-color .15s linear,background .15s linear}
+.cbtn:hover{border-color:#9a9aa6;background:#fafafd}
+.cbtn:active{transform:scale(.965)}
+.cbtn.on{background:#1d1d1f;border-color:#1d1d1f;color:#fff}
+.csep{width:1px;height:22px;background:#d3d3dc;margin:0 4px}
+
+/* ==========================================================================
+   O PALCO — recorte fiel do app
+   ========================================================================== */
+.palco-hold{display:flex;justify-content:center}
+.palco{
+  position:relative;overflow:hidden;isolation:isolate;
+  width:100%;max-width:980px;height:560px;
+  background:var(--bg);color:var(--text);
+  border:1px solid #cfcfd8;border-radius:20px;
+  box-shadow:0 3px 10px rgba(0,0,0,.06),0 18px 50px rgba(0,0,0,.12);
+  font-family:var(--font);
+  transition:width .4s var(--saida),max-width .4s var(--saida);
+}
+.palco.mob{max-width:360px;width:360px;height:600px}
+/* Espelha as regras reais do app em @media(max-width:640px) — sem isso o
+   recorte de celular mentiria a favor da proposta. */
+/* padding-left/right, NÃO o atalho `padding`: a barra de topo é
+   <div class="wrap hd"> e o atalho zerava os 13px verticais do .hd —
+   o cabeçalho encolhia de 66px pra 37,6px. Bug pego medindo. */
+.palco.mob .wrap{padding-left:14px;padding-right:14px}
+.palco.mob .brand{gap:8px;min-width:0;flex:1}
+.palco.mob .brand-name{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.palco.mob .brand-text{min-width:0;flex:1}
+.palco.mob .hd-actions{gap:4px;flex-shrink:0}
+.palco.mob .gbtn{padding:6px 9px}
+.palco.mob .hd{gap:8px}
+
+.palco .wrap{max-width:1100px;margin:0 auto;padding:0 20px;width:100%}
+.palco header{background:var(--bg-header);backdrop-filter:blur(24px) saturate(180%);border-bottom:1px solid var(--border);position:relative;z-index:30}
+.palco .hd{display:flex;align-items:center;justify-content:space-between;padding:13px 0}
+.brand{display:flex;align-items:center;gap:11px;cursor:pointer;min-width:0}
+.brand-icon{width:34px;height:34px;border-radius:10px;flex-shrink:0;position:relative;overflow:hidden;
+  background:linear-gradient(150deg,#12c78d,#059669);box-shadow:0 2px 8px var(--accent-glow);
+  display:flex;align-items:center;justify-content:center}
+.brand-icon img{width:100%;height:100%;object-fit:contain;position:absolute;inset:0}
+.brand-icon svg{color:#fff}
+.brand-text{line-height:1.2;min-width:0}
+.brand-name{font-size:15px;font-weight:700;letter-spacing:-0.3px;white-space:nowrap}
+.brand-sub-row{display:flex;align-items:center;gap:6px}
+.ver-badge{font-size:9px;color:var(--text4);font-weight:600;letter-spacing:.2px}
+.hd-actions{display:flex;align-items:center;gap:7px}
+.gbtn{background:var(--bg-input);border:none;color:var(--text3);border-radius:10px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer;transition:all var(--transition);display:inline-flex;align-items:center;gap:5px;font-family:var(--font);letter-spacing:-.1px;white-space:nowrap}
+.gbtn:hover{background:var(--border2);color:var(--text)}
+.gbtn.on-accent{background:var(--accent-glow);color:var(--accent)}
+.gbtn-help{width:22px;height:22px;flex-shrink:0;border:1px solid var(--border2);background:transparent;color:var(--text4);border-radius:50%;font-size:11px;font-weight:700;font-family:var(--font);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;margin-left:-2px}
+
+/* corpo: coluna de cards + barra de pastas à direita (ordem igual à do app) */
+.palco .corpo{display:flex;gap:16px;padding-top:16px;align-items:flex-start}
+.col-main{flex:1;min-width:0}
+.folders-bar{width:182px;flex-shrink:0;background:var(--bg-card);border:1px solid var(--border);border-radius:18px;padding:9px;box-shadow:var(--shadow-card)}
+.folder-head{display:flex;align-items:center;justify-content:space-between;padding:2px 6px 9px;gap:4px}
+.folder-head-title{font-size:12px;font-weight:700;letter-spacing:.3px;color:var(--text3);text-transform:uppercase}
+.folder-fc-btn{background:none;border:none;color:var(--text4);cursor:pointer;padding:3px;display:flex;border-radius:7px}
+.folder-fc-btn:hover{background:var(--bg-input);color:var(--text2)}
+.folder-item{position:relative;display:flex;align-items:center;gap:6px;width:100%;min-height:34px;padding:4px 26px 4px calc(14px + var(--lvl,0) * 12px);border-radius:9px;background:none;border:1.5px solid transparent;cursor:pointer;font-family:var(--font);color:var(--text);margin-bottom:2px;text-align:left}
+.folder-item:hover{background:var(--bg-input)}
+.folder-name{font-size:13.5px;font-weight:500;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.folder-item.active .folder-name{font-weight:700}
+.folder-count{position:absolute;right:7px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--text3);font-weight:600;font-variant-numeric:tabular-nums}
+.folder-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;border:1.5px solid var(--border2)}
+.folder-ico{display:flex;color:var(--text3);flex-shrink:0}
+
+/* cards (versão enxuta, fiel em cor/raio/sombra) */
+.cards{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-card);box-shadow:var(--shadow-card);padding:14px 16px;position:relative;overflow:hidden}
+.card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--cc,transparent)}
+.card-t{font-size:14px;font-weight:700;letter-spacing:-.25px;margin-bottom:3px}
+.card-m{font-size:10.5px;color:var(--text4);font-weight:600;letter-spacing:.2px;margin-bottom:8px;display:flex;gap:8px;align-items:center}
+.card-b{font-size:12.5px;color:var(--text2);line-height:1.62;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.card-f{display:flex;gap:5px;margin-top:11px;flex-wrap:wrap}
+.pill{background:var(--bg-input);color:var(--text3);border-radius:8px;padding:4px 9px;font-size:10.5px;font-weight:600}
+
+/* estado vazio — mesma anatomia do #emptyState do app */
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px 20px}
+.empty .globo-vazio{opacity:.28;margin-bottom:18px;color:var(--text)}
+.empty h2{font-size:20px;font-weight:700;letter-spacing:-.4px;margin-bottom:8px}
+.empty p{font-size:13px;color:var(--text3);line-height:1.7;max-width:380px}
+/* Estava em --text4 sobre --bg-input: 1,7:1 sobre o fundo claro do app.
+   Isso é invisível, não é "discreto". --text2 dá ~7:1 e continua secundário
+   pelo tamanho (11,5px) e pela caixinha cinza. */
+.empty .rodape{margin-top:18px;font-size:11.5px;color:var(--text2);display:inline-flex;align-items:flex-start;gap:7px;background:var(--bg-input);padding:8px 12px;border-radius:9px;line-height:1.55;text-align:left;max-width:346px}
+.empty .rodape svg{color:var(--text3)}
+.empty-open-btn{margin-top:22px;background:var(--bg-card);border:1px solid var(--border2);color:var(--text2);border-radius:12px;padding:11px 18px;font-size:13px;font-weight:600;font-family:var(--font);cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:all var(--transition)}
+.empty-open-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-glow)}
+
+/* ==========================================================================
+   1. O CHIP DO WORLD (mora na linha do subtítulo da marca)
+   ========================================================================== */
+.world-wrap{position:relative}
+.world-chip{
+  display:inline-flex;align-items:center;gap:6px;
+  background:none;border:none;padding:1px 6px 1px 1px;margin-left:-1px;
+  border-radius:9px;cursor:pointer;font-family:var(--font);max-width:190px;
+  transition:background .15s linear,transform .12s var(--saida);
+}
+.world-chip:hover{background:var(--bg-input)}
+.world-chip:active{transform:scale(.965)}
+.world-chip.afunda{transform:scale(.955)}
+/* A moldura é o que separa este ícone do globo de IDIOMA que já existe no app:
+   globo dentro de um quadradinho = "identidade/perfil", convenção de avatar. */
+.wc-globo{
+  width:19px;height:19px;flex-shrink:0;border-radius:6.5px;
+  border:1px solid var(--border2);background:var(--bg-input);
+  display:flex;align-items:center;justify-content:center;color:var(--text2);
+  transition:border-color .15s linear,color .15s linear;
+}
+.world-chip:hover .wc-globo{border-color:var(--accent);color:var(--accent)}
+.wc-nome{font-size:11.5px;font-weight:700;color:var(--text2);letter-spacing:.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wc-seta{color:var(--text4);flex-shrink:0;transition:transform .2s var(--saida)}
+.world-chip.aberto .wc-seta{transform:rotate(180deg)}
+
+/* ---------- o seletor ---------- */
+.world-pop{
+  position:absolute;top:calc(100% + 9px);left:-4px;z-index:120;
+  width:272px;background:var(--bg-card);border:1px solid var(--border);
+  border-radius:15px;padding:6px;box-shadow:0 10px 44px rgba(0,0,0,.19);
+  transform-origin:14px -6px;  /* nasce no canto do chip, não do centro da tela */
+  transform:scale(.955) translateY(-4px);opacity:0;pointer-events:none;
+  transition:transform .2s var(--saida),opacity .16s linear;
+}
+.world-pop.aberto{transform:none;opacity:1;pointer-events:auto}
+.wp-hd{font-size:9.5px;font-weight:700;letter-spacing:.9px;text-transform:uppercase;color:var(--text4);padding:8px 10px 6px}
+.wp-item{
+  display:flex;align-items:center;gap:10px;width:100%;text-align:left;
+  background:none;border:none;border-radius:11px;padding:9px 10px;cursor:pointer;
+  font-family:var(--font);color:var(--text);position:relative;
+  transition:background .13s linear,transform .11s var(--saida);
+}
+.wp-item:hover{background:var(--bg-input)}
+.wp-item:active{transform:scale(.985)}
+.wp-ico{width:30px;height:30px;flex-shrink:0;border-radius:9px;border:1px solid var(--border2);background:var(--bg-input);display:flex;align-items:center;justify-content:center;color:var(--text3)}
+.wp-txt{min-width:0;flex:1;display:block}
+.wp-t{display:block;font-size:13.5px;font-weight:600;letter-spacing:-.15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
+.wp-s{display:block;font-size:11px;color:var(--text4);font-weight:500;margin-top:2px;line-height:1.3}
+/* o World ATIVO tem presença em REPOUSO (barra + fundo + peso), não só no hover */
+/* Presença em REPOUSO do World ativo: fundo + anel de 1px + globo verde + peso.
+   Testei com uma barrinha de 3px encostada na borda esquerda do popover e ela
+   ficava meio comida pelo raio da caixa — parecia bug, não destaque. O anel
+   inteiro resolve e funciona igual no tema escuro. */
+.wp-item.ativo{background:var(--accent-glow);cursor:default;box-shadow:inset 0 0 0 1px rgba(16,185,129,.34)}
+.wp-item.ativo .wp-ico{border-color:var(--accent);color:var(--accent);background:transparent}
+.wp-item.ativo .wp-t{font-weight:700;color:var(--accent2)}
+.palco[data-theme="dark"] .wp-item.ativo .wp-t{color:#34d8a0}
+.wp-sep{height:1px;background:var(--border);margin:5px 8px}
+.wp-novo .wp-ico{border-style:dashed;color:var(--text4)}
+.wp-novo:hover .wp-ico{border-color:var(--accent);color:var(--accent);border-style:solid}
+.wp-novo .wp-t{font-weight:600;color:var(--text2)}
+/* entrada escalonada: 24ms por item — é o que faz "abrir" em vez de "aparecer" */
+.world-pop .esc{opacity:0;transform:translateY(-5px)}
+.world-pop.aberto .esc{opacity:1;transform:none;transition:opacity .22s linear var(--d,0ms),transform .28s var(--saida) var(--d,0ms)}
+
+/* ---------- o campo de criar ---------- */
+.wp-form{padding:4px 4px 6px;display:none}
+.world-pop.criando .wp-form{display:block}
+.world-pop.criando .wp-lista{display:none}
+.wp-lbl{font-size:11px;color:var(--text3);font-weight:600;padding:4px 8px 8px;line-height:1.55}
+.wp-input{width:100%;background:var(--bg-input);border:1.5px solid transparent;border-radius:11px;padding:11px 12px;font-size:14px;font-family:var(--font);color:var(--text);outline:none;transition:border-color .15s linear,background .15s linear}
+.wp-input::placeholder{color:var(--text4)}
+.wp-input:focus{border-color:var(--accent);background:var(--bg-card)}
+.wp-acoes{display:flex;gap:6px;margin-top:8px}
+.wp-ok{flex:1;background:var(--accent);color:#fff;border:none;border-radius:11px;padding:10px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer;transition:transform .12s var(--saida),opacity .15s linear}
+.wp-ok:active{transform:scale(.97)}
+.wp-ok:disabled{opacity:.4;cursor:default}
+/* --text4 (#aeaeb2) sobre branco dá 2,3:1 — some. --text2 dá 7,8:1 e não
+   compete com o botão verde, que é cheio. */
+.wp-cancel{background:none;border:none;color:var(--text2);font-size:12.5px;font-weight:600;font-family:var(--font);padding:10px 12px;cursor:pointer;border-radius:11px}
+.wp-cancel:hover{background:var(--bg-input);color:var(--text2)}
+
+/* ==========================================================================
+   2. A TROCA — véu + globo que viaja
+   ========================================================================== */
+/* Só transform e opacity animam aqui. O véu é um CÍRCULO escalado (não um
+   clip-path animado): transform puro, sem recálculo de layout, e ele NASCE
+   exatamente em cima do chip do globo. */
+.world-veu{
+  position:absolute;z-index:90;pointer-events:none;border-radius:50%;
+  left:var(--ox,50%);top:var(--oy,0px);
+  width:calc(var(--r,600px) * 2);height:calc(var(--r,600px) * 2);
+  margin-left:calc(var(--r,600px) * -1);margin-top:calc(var(--r,600px) * -1);
+  background:var(--veu);
+  transform:scale(0);
+  transition:transform calc(.44s * var(--vel,1)) var(--saida);
+}
+.world-veu.on{transform:scale(1)}
+.world-veu.off{transition-duration:calc(.42s * var(--vel,1))}
+
+.world-flyer{
+  position:absolute;z-index:95;pointer-events:none;
+  left:50%;top:50%;width:92px;height:92px;margin:-58px 0 0 -46px;
+  color:#eaf7f1;opacity:0;
+  /* .207 = 19px (a molduzinha do chip) ÷ 92px. O globo grande COMEÇA
+     exatamente do tamanho do globo pequeno — é o mesmo objeto, não um segundo. */
+  transform:translate(var(--dx,0px),var(--dy,0px)) scale(.207);
+  transition:transform calc(.5s * var(--vel,1)) var(--saida),opacity calc(.2s * var(--vel,1)) linear;
+}
+.world-flyer.voando{transform:translate(0,0) scale(1);opacity:1}
+/* brilho: permitido AQUI e só aqui — o fundo desta cena é escuro, é onde glow lê.
+   Dessaturado de propósito (o accent puro #10b981 vibra demais no escuro). */
+.world-flyer::before{
+  content:'';position:absolute;inset:-40px;border-radius:50%;
+  background:radial-gradient(circle,rgba(37,178,133,.30),transparent 68%);
+  opacity:0;transition:opacity calc(.34s * var(--vel,1)) linear;
+}
+.world-flyer.voando::before{opacity:1}
+/* o giro: um meio-giro só, NÃO um loop. scaleX 1 → 0 → -1 = o meridiano
+   varrendo a face da esfera. linear porque planeta gira em velocidade constante. */
+.merid{transform-box:fill-box;transform-origin:center}
+.world-flyer.gira .merid{animation:giroMerid calc(.58s * var(--vel,1)) linear both}
+.world-flyer.gira .merid2{animation-delay:calc(.06s * var(--vel,1))}
+@keyframes giroMerid{0%{transform:scaleX(1)}50%{transform:scaleX(.02)}100%{transform:scaleX(-1)}}
+
+.world-label{
+  position:absolute;z-index:96;left:0;right:0;top:calc(50% + 50px);text-align:center;
+  pointer-events:none;opacity:0;transition:opacity .2s linear;
+}
+.world-label.on{opacity:1}
+/* .42 de opacidade dava 3,74:1 sobre o véu — reprova em texto pequeno.
+   .55 sobe pra 5,51:1. Conta feita, não chutada. */
+.wl-k{font-size:10px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:rgba(230,240,236,.55);margin-bottom:7px}
+.wl-n{font-size:20px;font-weight:700;letter-spacing:-.4px;color:#f0f0f4;
+  opacity:0;transform:translateY(7px);
+  transition:opacity calc(.26s * var(--vel,1)) linear,transform calc(.4s * var(--vel,1)) var(--saida)}
+.wl-n.on{opacity:1;transform:none}
+
+/* conteúdo saindo/entrando */
+.palco .corpo,.palco header{transition:transform calc(.32s * var(--vel,1)) var(--saida),opacity calc(.26s * var(--vel,1)) linear}
+.palco.saindo .corpo{transform:translateY(9px) scale(.986);opacity:0}
+.palco.saindo header{opacity:.35}
+/* entrada escalonada dos itens do World que chegou */
+@keyframes entraItem{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+.palco.entrando .card,.palco.entrando .folder-item,.palco.entrando .empty>*{
+  animation:entraItem calc(.42s * var(--vel,1)) var(--saida) both;
+  animation-delay:calc(var(--i,0) * 26ms * var(--vel,1));
+}
+/* modo sem movimento: cross-fade curto e nada mais */
+.palco.quieto .world-veu,.palco.quieto .world-flyer,.palco.quieto .world-label{display:none!important}
+.palco.quieto .corpo{transition:opacity .16s linear!important;transform:none!important}
+
+/* ==========================================================================
+   Storyboard estático (para ler sem clicar)
+   ========================================================================== */
+.frames{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:6px}
+@media(max-width:820px){.frames{grid-template-columns:repeat(2,1fr)}}
+.fr{background:#fff;border:1px solid #dcdce4;border-radius:14px;overflow:hidden}
+.fr-vis{position:relative;height:132px;background:#f2f2f7;overflow:hidden}
+.fr-bar{height:26px;background:rgba(242,242,247,.9);border-bottom:1px solid rgba(0,0,0,.07);display:flex;align-items:center;padding:0 8px;gap:5px}
+.fr-dot{width:12px;height:12px;border-radius:4px;background:linear-gradient(150deg,#12c78d,#059669)}
+.fr-chip{width:34px;height:9px;border-radius:3px;background:rgba(0,0,0,.14)}
+.fr-body{padding:8px;display:flex;gap:6px}
+.fr-cards{flex:1;display:flex;flex-direction:column;gap:6px}
+.fr-c{height:22px;border-radius:7px;background:#fff;border:1px solid rgba(0,0,0,.07);box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.fr-side{width:38px;border-radius:7px;background:#fff;border:1px solid rgba(0,0,0,.07)}
+.fr-veu{position:absolute;border-radius:50%;background:#0e0e11;left:26px;top:13px;transform:translate(-50%,-50%)}
+.fr-globo{position:absolute;color:#eaf7f1;left:50%;top:50%;transform:translate(-50%,-50%)}
+.fr-nome{position:absolute;left:0;right:0;top:64%;text-align:center;font-size:10.5px;font-weight:700;color:#f0f0f4}
+.fr-cap{padding:11px 13px 13px;border-top:1px solid #ececf2}
+.fr-t{font-size:11px;font-weight:700;color:#1d1d1f;display:flex;justify-content:space-between;gap:6px}
+.fr-t span{color:#a0a0ab;font-weight:600;font-variant-numeric:tabular-nums}
+.fr-d{font-size:11.5px;color:#6b6b75;line-height:1.6;margin-top:5px}
+
+/* comparativo de ícones */
+.icocmp{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0}
+.icobox{background:#fff;border:1px solid #dcdce4;border-radius:13px;padding:14px 16px;min-width:168px}
+.icorow{display:flex;align-items:center;gap:10px;margin-bottom:9px}
+.icobig{color:#1d1d1f}
+.icosm{width:21px;height:21px;border-radius:7px;border:1px solid rgba(0,0,0,.12);background:rgba(118,118,128,.12);display:flex;align-items:center;justify-content:center;color:#48484a}
+.icolbl{font-size:11px;font-weight:700;color:#1d1d1f}
+.icosub{font-size:11px;color:#7a7a85;line-height:1.55}
+
+table.med{border-collapse:collapse;font-size:12.5px;margin:14px 0;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.06);width:100%;max-width:760px}
+table.med th{text-align:left;font-size:10px;letter-spacing:.8px;text-transform:uppercase;color:#8e8e93;padding:10px 13px;border-bottom:1px solid #ececf2;font-weight:700}
+table.med td{padding:9px 13px;border-bottom:1px solid #f2f2f7;color:#44444d;line-height:1.55;vertical-align:top}
+table.med tr:last-child td{border-bottom:none}
+table.med td b{color:#1d1d1f}
+table.med td.num{font-variant-numeric:tabular-nums;color:#8e8e93;white-space:nowrap;font-weight:600}
+
+ul.lst{max-width:700px;margin:10px 0 0;padding-left:0;list-style:none}
+ul.lst li{font-size:13.5px;color:#55555f;line-height:1.7;padding:7px 0 7px 22px;position:relative;border-bottom:1px solid #e4e4ec}
+ul.lst li:last-child{border-bottom:none}
+ul.lst li::before{content:'';position:absolute;left:4px;top:16px;width:6px;height:6px;border-radius:50%;background:#c2c2cc}
+ul.lst li.no::before{background:#c94f4f}
+ul.lst li b{color:#1d1d1f}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;background:#eaeaf1;padding:1.5px 5px;border-radius:5px;color:#3a3a44}
+</style>
+</head>
+<body>
+
+<div class="doc">
+  <div class="doc-hd">
+    <div class="tagmock">Mockup de revisão · nada foi mexido no index.html</div>
+    <h1>World — vários Vox dentro do mesmo Vox</h1>
+    <p class="sub">Cada World é um app do zero: pastas próprias, notas próprias, calendário próprio.
+      Configurações e chaves de API continuam <b>globais</b> — quem cria um World novo não recola
+      chave nenhuma. Este arquivo é só a proposta visual: dá pra clicar em tudo.</p>
+  </div>
+
+  <!-- ================= PALCO ================= -->
+  <h2 class="sec">Palco — clique no globo ao lado de "Vox · My Transcriber"</h2>
+  <div class="ctrls">
+    <button class="cbtn on" id="bDesk" onclick="setLarg('desk')">Computador</button>
+    <button class="cbtn" id="bMob" onclick="setLarg('mob')">Celular (360px)</button>
+    <div class="csep"></div>
+    <button class="cbtn on" id="bClaro" onclick="setTema('light')">Claro</button>
+    <button class="cbtn" id="bEscuro" onclick="setTema('dark')">Escuro</button>
+    <div class="csep"></div>
+    <button class="cbtn on" id="bV1" onclick="setVel(1)">Transição completa</button>
+    <button class="cbtn" id="bV2" onclick="setVel(.62)">Enxuta</button>
+    <button class="cbtn" id="bV3" onclick="setVel(3)">Câmera lenta 3×</button>
+    <button class="cbtn" id="bV0" onclick="setVel(0)">Sem movimento</button>
+  </div>
+
+  <div class="palco-hold">
+  <div class="palco" id="palco" data-theme="light">
+    <header>
+      <div class="wrap hd">
+        <div class="brand">
+          <div class="brand-icon">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 11a7 7 0 0 1-14 0"/><line x1="12" y1="18" x2="12" y2="22"/></svg>
+            <img src="../Logo/icon-header.png" alt="" onerror="this.remove()">
+          </div>
+          <div class="brand-text">
+            <div class="brand-name">Vox · My Transcriber</div>
+            <div class="brand-sub-row">
+              <!-- ============ O CHIP DO WORLD ============ -->
+              <div class="world-wrap">
+                <button class="world-chip" id="worldChip" onclick="togglePop(event)" title="Trocar de World">
+                  <span class="wc-globo" id="wcGlobo">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><g transform="rotate(-18 12 12)"><circle cx="12" cy="12" r="8.6"/><path d="M12 3.4c3.1 2.3 3.1 14.9 0 17.2"/><path d="M12 3.4c-3.1 2.3-3.1 14.9 0 17.2"/><path d="M3.9 9.1c5 2 11.2 2 16.2 0"/></g></svg>
+                  </span>
+                  <span class="wc-nome" id="wcNome">Trabalho</span>
+                  <svg class="wc-seta" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+
+                <!-- ============ O SELETOR ============ -->
+                <div class="world-pop" id="worldPop">
+                  <div class="wp-lista" id="wpLista"></div>
+                  <div class="wp-form">
+                    <div class="wp-lbl">Como você quer chamar este espaço?</div>
+                    <input class="wp-input" id="wpInput" maxlength="28" placeholder="Ex.: Consultório" oninput="checaNome()" onkeydown="if(event.key==='Enter')criar();if(event.key==='Escape')cancelarCriar()">
+                    <div class="wp-acoes">
+                      <button class="wp-ok" id="wpOk" onclick="criar()" disabled>Criar e entrar</button>
+                      <button class="wp-cancel" onclick="cancelarCriar()">Cancelar</button>
+                    </div>
+                    <div class="wp-lbl" style="padding-top:10px;color:var(--text4)">Suas chaves e configurações vêm junto. Só as pastas e notas começam vazias.</div>
+                  </div>
+                </div>
+              </div>
+              <span class="ver-badge">v4.7.2</span>
+            </div>
+          </div>
+        </div>
+        <div class="hd-actions" id="hdActions">
+          <button class="gbtn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span class="lbl">Mais</span></button>
+          <button class="gbtn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span class="lbl">Buscar</span></button>
+          <button class="gbtn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg><span class="lbl">Lista</span></button>
+          <button class="gbtn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 9 12 4 17 9"/><line x1="12" y1="4" x2="12" y2="16"/></svg><span class="lbl">Exportar</span></button>
+          <button class="gbtn on-accent"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3.5A2.8 2.8 0 0 0 7 7.2a3 3 0 0 0-1.6 5 3 3 0 0 0 1.3 4.7A2.7 2.7 0 0 0 12 19V4.6a2.6 2.6 0 0 0-2.5-1.1z"/><path d="M14.5 3.5A2.8 2.8 0 0 1 17 7.2a3 3 0 0 1 1.6 5 3 3 0 0 1-1.3 4.7A2.7 2.7 0 0 1 12 19"/></svg><span class="lbl">Cérebro</span></button>
+          <button class="gbtn-help">?</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="wrap corpo">
+      <div class="col-main" id="colMain"></div>
+      <aside class="folders-bar" id="foldersBar">
+        <div class="folder-head">
+          <span class="folder-head-title">Pastas</span>
+          <button class="folder-fc-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="4" cy="12" r="2.3"/><circle cx="18" cy="5" r="2.3"/><circle cx="18" cy="19" r="2.3"/><path d="M6.1 11.1 15.9 6"/><path d="M6.1 12.9 15.9 18"/></svg></button>
+          <button class="folder-fc-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.6"/><ellipse cx="12" cy="12" rx="9.5" ry="4.2" transform="rotate(-25 12 12)"/><circle cx="20.3" cy="8.5" r="1.4"/></svg></button>
+          <button class="folder-fc-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="17" rx="2"/><line x1="16" y1="2.5" x2="16" y2="6.5"/><line x1="8" y1="2.5" x2="8" y2="6.5"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
+        </div>
+        <div id="folderList"></div>
+      </aside>
+    </div>
+
+    <!-- camadas da transição -->
+    <div class="world-veu" id="veu"></div>
+    <div class="world-flyer" id="flyer">
+      <svg width="92" height="92" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round">
+        <g transform="rotate(-18 12 12)">
+          <circle cx="12" cy="12" r="8.6"/>
+          <path class="merid" d="M12 3.4c3.1 2.3 3.1 14.9 0 17.2"/>
+          <path class="merid merid2" d="M12 3.4c-3.1 2.3-3.1 14.9 0 17.2"/>
+          <path d="M3.9 9.1c5 2 11.2 2 16.2 0" opacity=".75"/>
+          <path d="M3.9 14.9c5-2 11.2-2 16.2 0" opacity=".45"/>
+        </g>
+      </svg>
+    </div>
+    <div class="world-label" id="wlabel">
+      <div class="wl-k">Você está em</div>
+      <div class="wl-n" id="wlNome">Trabalho</div>
+    </div>
+  </div>
+  </div>
+
+  <div class="nota">
+    <b>Como testar:</b> clique no globo → escolha outro World → veja a passagem.
+    Depois clique em <b>Criar novo World</b>, digite um nome e confirme: ele nasce vazio,
+    com a tela de começo. Use <b>Câmera lenta 3×</b> pra ver o desenho quadro a quadro e
+    <b>Celular (360px)</b> pra conferir que nada estourou.
+  </div>
+
+  <!-- ================= 1. O ÍCONE ================= -->
+  <h2 class="sec">1 · O símbolo e onde ele mora</h2>
+  <h3 class="sect">Um globo inclinado, dentro de uma molduzinha</h3>
+  <p class="lead">Achei um problema logo no começo: <b>o Vox já tem dois ícones circulares com
+    linhas dentro</b>. O botão de idioma (PT/EN) é um globo, e o botão "Ver como órbita" é um
+    planeta com anel. Um globo solto, a 13px, ia virar o terceiro irmão indistinguível.</p>
+  <p class="lead">A solução não foi mudar o desenho — foi mudar a <b>moldura</b>. O globo do World
+    vive dentro de um quadradinho de 21px com borda, que é a convenção universal de
+    "identidade/perfil" (Chrome, Slack, Google). E o globo em si é <b>inclinado −18°</b>, com dois
+    meridianos e duas latitudes curvas, contra o globo de idioma que é reto e simétrico.</p>
+
+  <div class="icocmp">
+    <div class="icobox">
+      <div class="icorow">
+        <span class="icosm"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><g transform="rotate(-18 12 12)"><circle cx="12" cy="12" r="8.6"/><path d="M12 3.4c3.1 2.3 3.1 14.9 0 17.2"/><path d="M12 3.4c-3.1 2.3-3.1 14.9 0 17.2"/><path d="M3.9 9.1c5 2 11.2 2 16.2 0"/></g></svg></span>
+        <span class="icobig"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><g transform="rotate(-18 12 12)"><circle cx="12" cy="12" r="8.6"/><path d="M12 3.4c3.1 2.3 3.1 14.9 0 17.2"/><path d="M12 3.4c-3.1 2.3-3.1 14.9 0 17.2"/><path d="M3.9 9.1c5 2 11.2 2 16.2 0"/><path d="M3.9 14.9c5-2 11.2-2 16.2 0"/></g></svg></span>
+      </div>
+      <div class="icolbl">World (proposta)</div>
+      <div class="icosub">Inclinado, com moldura. Traço 1,9 a 13px.</div>
+    </div>
+    <div class="icobox">
+      <div class="icorow">
+        <span class="icosm"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>
+        <span class="icobig"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>
+      </div>
+      <div class="icolbl">Já existe: Idioma</div>
+      <div class="icosub">Reto, equador em linha reta, sem moldura. Mora dentro do menu "Mais".</div>
+    </div>
+    <div class="icobox">
+      <div class="icorow">
+        <span class="icosm"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.6"/><ellipse cx="12" cy="12" rx="9.5" ry="4.2" transform="rotate(-25 12 12)"/><circle cx="20.3" cy="8.5" r="1.4"/></svg></span>
+        <span class="icobig"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.6"/><ellipse cx="12" cy="12" rx="9.5" ry="4.2" transform="rotate(-25 12 12)"/><circle cx="20.3" cy="8.5" r="1.4"/></svg></span>
+      </div>
+      <div class="icolbl">Já existe: Órbita</div>
+      <div class="icosub">Anel externo + lua. Mora no cabeçalho de Pastas.</div>
+    </div>
+  </div>
+
+  <h3 class="sect" style="margin-top:30px">Por que na marca, e não no painel de pastas</h3>
+  <p class="lead">Você sugeriu "um lugarzinho no menu de pastas". Discordo por um motivo medível:
+    <b>o painel de pastas fecha</b>. No app ele é <code>.folders-bar</code>, só aparece com a
+    classe <code>.open</code>, e no celular vira gaveta. Se o seletor mora lá, o nome do World
+    ativo — a informação mais importante da feature, "onde eu estou" — some junto com o painel.</p>
+  <p class="lead">Ninguém esconde isso: o perfil do Chrome fica no canto da barra, sempre visível.
+    O nome do vault do Obsidian fica fixo no canto. O workspace do Slack idem.</p>
+  <p class="lead">A vaga certa já existe e hoje é <b>decorativa</b>: a linha do subtítulo da marca,
+    que diz "TRANSCRIPTION" e não faz nada. O chip do World ocupa esse espaço. Resultado:</p>
+  <ul class="lst">
+    <li><b>Zero botão novo</b> na fileira da direita — que já carrega Mais, Buscar, Lista, Exportar, Cérebro e o "?". Ela não aguentava mais um.</li>
+    <li><b>Custo de altura medido: +5px.</b> O cabeçalho vai de <b>61px para 66px</b> (medido no palco aqui do lado, com e sem o chip). Eu tinha escrito "custo zero" antes de medir — era mentira: a linha do subtítulo tem 12px de altura e a molduzinha do globo tem 19px. Se +5px te incomodar, o globo sem moldura a 16px devolve os 61px exatos — mas aí ele volta a se parecer com o globo de idioma. Essa troca é sua.</li>
+    <li><b>No celular sai de graça:</b> a regra <code>@media(max-width:640px){.brand-sub{display:none}}</code> já esvazia essa linha hoje. O chip herda um lugar vago.</li>
+    <li>Lê como caminho: <b>Vox · My Transcriber → Trabalho</b>. É a mesma leitura de "app → espaço".</li>
+  </ul>
+  <div class="nota alerta">
+    <b>Um detalhe de implementação que vai morder:</b> o <code>.brand</code> inteiro hoje tem
+    <code>onclick="openAbout()"</code>. O chip precisa de <code>event.stopPropagation()</code>,
+    senão clicar no globo abre o "Compartilhe" junto.
+  </div>
+
+  <!-- ================= 2. O SELETOR ================= -->
+  <h2 class="sec">2 · O seletor</h2>
+  <p class="lead">272px de largura, ancorado no chip (<code>transform-origin:14px -6px</code> —
+    ele <b>nasce do botão</b>, não do centro da tela). Desenhado para <b>2 a 5 Worlds</b>, que é
+    o volume real: sem busca, sem rolagem, sem arrastar pra reordenar, sem favorito.</p>
+  <ul class="lst">
+    <li><b>O World ativo tem presença em repouso:</b> fundo <code>--accent-glow</code>, anel verde de 1px, globo com contorno verde e título em 700. Não depende de hover — no celular hover não existe.</li>
+    <li><b>Alvo de toque medido: 49,5px de altura por linha.</b> Acima dos 44px de referência da Apple — dá pra acertar com o polegar no ônibus.</li>
+    <li>Cada linha traz o <b>tamanho do World</b> ("128 notas · 9 pastas"). É o que responde "qual era mesmo esse?" sem precisar entrar.</li>
+    <li>Os outros Worlds vêm <b>ordenados por último uso</b>. Com 2-5 itens isso substitui qualquer ordenação manual.</li>
+    <li class="no"><b>Não tem excluir World aqui.</b> Ação destrutiva não mora ao lado da ação de rotina — isso vai pra Configurações, com confirmação por nome.</li>
+  </ul>
+
+  <!-- ================= 3. A TRANSIÇÃO ================= -->
+  <h2 class="sec">3 · A transição</h2>
+  <h3 class="sect">O mundo novo sai de dentro do botão</h3>
+  <p class="lead">A metáfora é <b>passagem</b>, não fade. O véu escuro é um círculo que cresce
+    <i>a partir do chip do globo</i> — o lugar exato onde o dedo tocou. No meio do escuro, o
+    <b>mesmo globo</b> do chip (o mesmo nó, ampliado e transportado) dá meio giro e o nome do
+    novo World aparece embaixo dele. Depois o véu se recolhe pro mesmo ponto e o conteúdo do
+    World que chegou entra escalonado.</p>
+
+  <div class="frames">
+    <div class="fr">
+      <div class="fr-vis">
+        <div class="fr-bar"><span class="fr-dot"></span><span class="fr-chip"></span></div>
+        <div class="fr-body"><div class="fr-cards"><i class="fr-c"></i><i class="fr-c"></i><i class="fr-c"></i></div><div class="fr-side"></div></div>
+      </div>
+      <div class="fr-cap"><div class="fr-t">Toque <span>0 ms</span></div><div class="fr-d">O chip afunda 4,5%. O seletor fecha em 120 ms pra sair da frente.</div></div>
+    </div>
+    <div class="fr">
+      <div class="fr-vis">
+        <div class="fr-bar"><span class="fr-dot"></span><span class="fr-chip"></span></div>
+        <div class="fr-body" style="opacity:.35;transform:translateY(5px)"><div class="fr-cards"><i class="fr-c"></i><i class="fr-c"></i><i class="fr-c"></i></div><div class="fr-side"></div></div>
+        <div class="fr-veu" style="width:120px;height:120px"></div>
+        <div class="fr-globo" style="left:52px;top:38px"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><g transform="rotate(-18 12 12)"><circle cx="12" cy="12" r="8.6"/><path d="M12 3.4c3.1 2.3 3.1 14.9 0 17.2"/><path d="M12 3.4c-3.1 2.3-3.1 14.9 0 17.2"/></g></svg></div>
+      </div>
+      <div class="fr-cap"><div class="fr-t">Abertura <span>0–440 ms</span></div><div class="fr-d">O véu cresce do ponto do globo. O conteúdo recua 9px e some. O globo decola do chip.</div></div>
+    </div>
+    <div class="fr">
+      <div class="fr-vis">
+        <div class="fr-bar"><span class="fr-dot"></span><span class="fr-chip"></span></div>
+        <div class="fr-veu" style="width:460px;height:460px"></div>
+        <div class="fr-globo"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.15"><g transform="rotate(-18 12 12)"><circle cx="12" cy="12" r="8.6"/><path d="M12 3.4c3.1 2.3 3.1 14.9 0 17.2" transform="scale(.15 1) translate(68 0)"/><path d="M3.9 9.1c5 2 11.2 2 16.2 0" opacity=".7"/><path d="M3.9 14.9c5-2 11.2-2 16.2 0" opacity=".45"/></g></svg></div>
+        <div class="fr-nome">Consultório</div>
+      </div>
+      <div class="fr-cap"><div class="fr-t">O giro <span>340–900 ms</span></div><div class="fr-d">Meio giro (não loop). O nome faz cross-fade e sobe 7px. Único momento com brilho — o fundo é escuro.</div></div>
+    </div>
+    <div class="fr">
+      <div class="fr-vis">
+        <div class="fr-bar"><span class="fr-dot"></span><span class="fr-chip"></span></div>
+        <div class="fr-body"><div class="fr-cards"><i class="fr-c"></i><i class="fr-c" style="opacity:.5"></i></div><div class="fr-side"></div></div>
+        <div class="fr-veu" style="width:150px;height:150px;opacity:.9"></div>
+        <div class="fr-globo" style="left:44px;top:28px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><g transform="rotate(-18 12 12)"><circle cx="12" cy="12" r="8.6"/><path d="M12 3.4c-3.1 2.3-3.1 14.9 0 17.2"/></g></svg></div>
+      </div>
+      <div class="fr-cap"><div class="fr-t">Chegada <span>900–1320 ms</span></div><div class="fr-d">O véu se recolhe pro chip, o globo pousa de volta, e os itens do World novo entram de 26 em 26 ms.</div></div>
+    </div>
+  </div>
+
+  <table class="med">
+    <tr><th>Momento</th><th>Duração</th><th>Curva</th><th>O que garante</th></tr>
+    <tr><td><b>Chip afunda</b></td><td class="num">120 ms</td><td class="num">saída forte</td><td>Confirma o toque antes de qualquer outra coisa acontecer.</td></tr>
+    <tr><td><b>Véu abre</b></td><td class="num">440 ms</td><td class="num">.22,1,.36,1</td><td>Círculo escalado (só <code>transform</code>), nascendo na coordenada do chip.</td></tr>
+    <tr><td><b>Globo viaja</b></td><td class="num">500 ms</td><td class="num">.22,1,.36,1</td><td>Mesmo elemento do chip, ampliado 0,24 → 1. Não é um segundo globo.</td></tr>
+    <tr><td><b>Meio giro</b></td><td class="num">580 ms</td><td class="num">linear</td><td>Planeta gira em velocidade constante — aqui o linear é o físico, não preguiça.</td></tr>
+    <tr><td><b>Entrada escalonada</b></td><td class="num">26 ms/item</td><td class="num">.22,1,.36,1</td><td>Faz ler como "abriu", não como "apareceu".</td></tr>
+    <tr><td><b>Total</b></td><td class="num">1350 ms</td><td class="num">—</td><td>Ver a ressalva abaixo. Tem um botão "Enxuta" (840 ms) no palco pra comparar.</td></tr>
+  </table>
+
+  <div class="nota alerta">
+    <b>Minha própria dúvida, honesta:</b> 1,35s é longo pra padrão de UI. Só se sustenta porque
+    trocar de World é uma ação <b>rara</b> (1 a 3 vezes por dia, no máximo) e porque troca
+    <i>tudo</i> na tela — a pessoa precisa de um respiro pra se reancorar. Ainda assim, teste
+    o botão <b>Enxuta</b>: 840ms mantém a leitura e some com a sensação de espera. Se você
+    hesitar entre as duas, a resposta certa é a enxuta.
+    <br><br>
+    E mais um defeito que eu vi e não escondi: entre o nome antigo sair e o novo entrar tem
+    um mergulho de ~100ms em que só sobra o "VOCÊ ESTÁ EM" sozinho. A 1× ninguém percebe;
+    na câmera lenta 3× fica evidente. Se incomodar, a correção é o nome novo entrar antes do
+    antigo terminar de sair.
+  </div>
+  <div class="nota">
+    <b>Acessibilidade:</b> com <code>prefers-reduced-motion</code> ligado, nada disso roda —
+    vira um cross-fade de 160ms. É o botão "Sem movimento" no palco.
+  </div>
+
+  <!-- ================= 4. VAZIO ================= -->
+  <h2 class="sec">4 · O World recém-criado</h2>
+  <p class="lead">O app já tem o <code>#emptyState</code> ("Nenhuma transcrição ainda"). <b>Reaproveitar
+    esse texto seria errado:</b> num World que a pessoa acabou de criar, "nenhuma transcrição ainda"
+    lê como perda, não como começo. Então mantive a <i>anatomia</i> (ícone a 28% de opacidade,
+    título 20px/700, parágrafo 13px em <code>--text3</code>, botão de contorno) e troquei as
+    palavras — e o ícone vira o globo do próprio World.</p>
+  <ul class="lst">
+    <li>O título <b>usa o nome que a pessoa acabou de digitar</b>: "Consultório começa agora". É isso que faz parecer começo e não erro.</li>
+    <li>O parágrafo diz explicitamente que o World anterior <b>continua intacto</b> — é o medo real de quem clica pela primeira vez.</li>
+    <li>O rodapé responde a decisão global/local no exato momento da dúvida: <b>"Suas chaves e configurações vieram junto."</b></li>
+    <li class="no"><b>Não recrio o card demo de boas-vindas</b> ("Falar é mais rápido que digitar") em cada World novo. Ele existe pra ensinar o app, e quem cria o segundo World já aprendeu. Repetir seria poluir um espaço que a pessoa quer vazio.</li>
+  </ul>
+
+  <!-- ================= 5. FORA ================= -->
+  <h2 class="sec">5 · O que ficou de fora, de propósito</h2>
+  <ul class="lst">
+    <li class="no"><b>Estrelas / partículas no véu.</b> Tentador ("é espaço!"), e é exatamente a linha em que juice vira decoração — mais custo de GPU no celular, zero informação. O véu é liso.</li>
+    <li class="no"><b>Cor por World.</b> O Vox já usa cor em duas dimensões: etiqueta de pasta e skin do tema (4 accents). Uma terceira briga com as duas. O World se diferencia pelo <b>nome</b>, que é a única coisa que a pessoa deu. <i>(Decisão minha — vale você discordar.)</i></li>
+    <li class="no"><b>Contador de notas por dia, "World mais usado", medalha, cadeado em World inativo.</b> Isso é sistema de progresso, não game feel. Não existe mecânica por trás, e você já disse que não quer.</li>
+    <li class="no"><b>Ícone escolhido por World.</b> Mais uma coisa pra decidir na hora de criar. Com 2-5 Worlds o nome basta.</li>
+    <li class="no"><b>Mover notas entre Worlds.</b> Existe e vai ser pedido, mas é outra feature (e mexe em dado). A ponte que já existe é "Salvar projeto (.json)" num World e "Abrir projeto salvo" no outro.</li>
+  </ul>
+
+  <h2 class="sec">6 · O que eu medi (e o que consertei medindo)</h2>
+  <table class="med">
+    <tr><th>O que</th><th>Número</th><th>Veredito</th></tr>
+    <tr><td>Altura do cabeçalho, computador</td><td class="num">61 → 66px</td><td><b>+5px.</b> Eu tinha escrito "custo zero" antes de medir. Era mentira.</td></tr>
+    <tr><td>Altura do cabeçalho, celular</td><td class="num">60 → 63,6px</td><td>+3,6px — o subtítulo já sumia aqui, então o chip herda quase tudo.</td></tr>
+    <tr><td>Alvo de toque de cada World</td><td class="num">49,5px</td><td>Acima dos 44px de referência. Passa.</td></tr>
+    <tr><td>Seletor a 360px de largura</td><td class="num">sobram 47px</td><td>Não estoura a tela nem no menor celular.</td></tr>
+    <tr><td>"VOCÊ ESTÁ EM" sobre o véu</td><td class="num">3,74:1 → 5,51:1</td><td>Reprovava. Subi a opacidade de .42 pra .55.</td></tr>
+    <tr><td>Rodapé do estado vazio</td><td class="num">1,7:1 → 7,0:1</td><td>Estava em <code>--text4</code> dentro de caixa cinza: sumia. Virou <code>--text2</code>.</td></tr>
+    <tr><td>"Cancelar" do formulário</td><td class="num">2,3:1 → 7,8:1</td><td>Mesmo problema, mesmo conserto.</td></tr>
+    <tr><td>Cor do véu</td><td class="num">#0e0e11</td><td>Preto puro achata e assusta. Este é o mesmo território do tema escuro do app.</td></tr>
+    <tr><td>Globo grande na transição</td><td class="num">92px</td><td>Comecei em 78px e ficava tímido num palco de 560px de altura.</td></tr>
+  </table>
+  <div class="nota corte">
+    <b>Duas coisas que eu tentei e joguei fora:</b> (1) uma barrinha verde de 3px na borda
+    esquerda do World ativo — encostava no raio da caixa e parecia bug, virou um anel de 1px;
+    (2) animar o véu com <code>clip-path</code> — funciona, mas obriga o navegador a recalcular
+    a cada quadro. Virou um círculo escalado com <code>transform</code>, que roda na placa de vídeo.
+  </div>
+
+  <h2 class="sec">7 · Strings novas (pra nascerem dentro de t())</h2>
+  <table class="med">
+    <tr><th>Português</th><th>English</th></tr>
+    <tr><td>Trocar de World</td><td>Switch World</td></tr>
+    <tr><td>Você está em</td><td>You're in</td></tr>
+    <tr><td>Trocar para</td><td>Switch to</td></tr>
+    <tr><td>Criar novo World</td><td>New World</td></tr>
+    <tr><td>Um espaço em branco, do zero</td><td>A blank space, from scratch</td></tr>
+    <tr><td>Como você quer chamar este espaço?</td><td>What do you want to call this space?</td></tr>
+    <tr><td>Criar e entrar</td><td>Create and enter</td></tr>
+    <tr><td>Suas chaves e configurações vêm junto. Só as pastas e notas começam vazias.</td><td>Your keys and settings come along. Only folders and notes start empty.</td></tr>
+    <tr><td>{nome} começa agora</td><td>{name} starts now</td></tr>
+    <tr><td>Este World está vazio de propósito. As pastas, notas e o calendário daqui são só dele — o que você tem em {outro} continua lá, intacto.</td><td>This World is empty on purpose. Its folders, notes and calendar belong to it alone — what you have in {other} is still there, untouched.</td></tr>
+    <tr><td>Gravar a primeira</td><td>Record the first one</td></tr>
+    <tr><td>Suas chaves e configurações vieram junto — não precisa configurar de novo.</td><td>Your keys and settings came along — no need to set anything up again.</td></tr>
+    <tr><td>{n} notas · {p} pastas</td><td>{n} notes · {p} folders</td></tr>
+  </table>
+</div>
+
+<script>
+/* ============================================================
+   Dados de exemplo. Mockup: nada é salvo, nada toca o app real.
+   ============================================================ */
+var GLOBO_SVG='<g transform="rotate(-18 12 12)"><circle cx="12" cy="12" r="8.6"/><path d="M12 3.4c3.1 2.3 3.1 14.9 0 17.2"/><path d="M12 3.4c-3.1 2.3-3.1 14.9 0 17.2"/><path d="M3.9 9.1c5 2 11.2 2 16.2 0"/></g>';
+function globo(px,w){return '<svg width="'+px+'" height="'+px+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+w+'" stroke-linecap="round">'+GLOBO_SVG+'</svg>';}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+
+var ICO_PASTA='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
+var ICO_TUDO='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>';
+
+var worlds=[
+  {id:'w1',nome:'Trabalho',notas:128,pastas:9,
+   folders:[['Tudo',128,0,null],['Clientes',54,0,'#3b82f6'],['Contratos',18,1,'#3b82f6'],['Reuniões',31,0,'#f59e0b'],['Ideias soltas',22,0,null]],
+   cards:[
+    {t:'Reunião com a Ana — orçamento revisado',m:'hoje, 14:02 · 6 min',c:'#3b82f6',b:'Ela topou o escopo maior, mas pediu pra dividir o pagamento em três. Preciso responder até sexta com a proposta ajustada e o cronograma novo.'},
+    {t:'Ligação Marcos — renovação do contrato',m:'ontem, 09:41 · 12 min',c:'#f59e0b',b:'Contrato vence dia 30. Ele quer manter o valor, mas trocar o entregável mensal por quinzenal. Verificar se isso muda a carga de trabalho.'},
+    {t:'Ideia: newsletter interna',m:'2 dias · 3 min',c:'',b:'Uma vez por mês, um resumo do que cada frente andou. Curto. Ninguém lê nada com mais de uma tela.'}
+   ]},
+  {id:'w2',nome:'Projeto pessoal',notas:34,pastas:4,
+   folders:[['Tudo',34,0,null],['Livro',21,0,'#8b5cf6'],['Capítulo 3',9,1,'#8b5cf6'],['Pesquisa',13,0,'#10b981']],
+   cards:[
+    {t:'Capítulo 3 — a virada da personagem',m:'sábado, 21:15 · 9 min',c:'#8b5cf6',b:'Ela não devia descobrir a verdade pela carta. Isso é fácil demais. Tem que ser ela mesma juntando as peças no meio de uma conversa banal.'},
+    {t:'Nota de leitura — capítulo sobre memória',m:'sexta, 08:20 · 4 min',c:'#10b981',b:'A ideia de que a memória é reconstrução, não gravação, resolve o problema do narrador não-confiável sem precisar avisar o leitor.'}
+   ]},
+  {id:'w3',nome:'Consultório',notas:61,pastas:5,
+   folders:[['Tudo',61,0,null],['Evoluções',38,0,'#0ea5e9'],['Supervisão',11,0,'#ef4444'],['Estudos de caso',12,0,null]],
+   cards:[
+    {t:'Evolução — sessão de terça',m:'terça, 17:30 · 7 min',c:'#0ea5e9',b:'Trouxe de novo o assunto da mudança de cidade, mas dessa vez sem a ansiedade das outras vezes. Vale acompanhar se isso se mantém.'},
+    {t:'Supervisão — caso do adolescente',m:'segunda, 19:05 · 15 min',c:'#ef4444',b:'A supervisora sugeriu incluir a família em uma sessão a cada três. Preciso pensar em como propor isso sem que ele sinta que perdeu o espaço dele.'}
+   ]}
+];
+var ativoId='w1';
+var vel=1, ocupado=false;
+
+var palco=document.getElementById('palco'), chip=document.getElementById('worldChip'),
+    pop=document.getElementById('worldPop'), veu=document.getElementById('veu'),
+    flyer=document.getElementById('flyer'), wlabel=document.getElementById('wlabel'),
+    wlNome=document.getElementById('wlNome'), colMain=document.getElementById('colMain'),
+    folderList=document.getElementById('folderList');
+
+function W(id){for(var i=0;i<worlds.length;i++){if(worlds[i].id===id)return worlds[i];}return worlds[0];}
+
+/* ---------- render do conteúdo do World ---------- */
+function renderWorld(){
+  var w=W(ativoId);
+  document.getElementById('wcNome').textContent=w.nome;
+  var h='',i;
+  for(i=0;i<w.folders.length;i++){
+    var f=w.folders[i];
+    h+='<button class="folder-item'+(i===0?' active':'')+'" style="--lvl:'+f[2]+';--i:'+i+'">'
+      +(i===0?'<span class="folder-ico">'+ICO_TUDO+'</span>':(f[3]?'<span class="folder-dot" style="background:'+f[3]+';border-color:'+f[3]+'"></span>':'<span class="folder-ico">'+ICO_PASTA+'</span>'))
+      +'<span class="folder-name">'+esc(f[0])+'</span><span class="folder-count">'+f[1]+'</span></button>';
+  }
+  folderList.innerHTML=h;
+
+  if(w.cards.length===0){
+    var anterior=w.veioDe||'Trabalho';
+    colMain.innerHTML=
+      '<div class="empty">'
+      +'<div class="globo-vazio" style="--i:0">'+globo(50,1.25)+'</div>'
+      +'<h2 style="--i:1">'+esc(w.nome)+' começa agora</h2>'
+      +'<p style="--i:2">Este World está vazio de propósito. As pastas, notas e o calendário daqui são só dele — o que você tem em <b>'+esc(anterior)+'</b> continua lá, intacto.</p>'
+      +'<button class="empty-open-btn" style="--i:3"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 11a7 7 0 0 1-14 0"/><line x1="12" y1="18" x2="12" y2="22"/></svg>Gravar a primeira</button>'
+      +'<div class="rodape" style="--i:4"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:2px"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3"/></svg>Suas chaves e configurações vieram junto — não precisa configurar de novo.</div>'
+      +'</div>';
+  }else{
+    var c='<div class="cards">';
+    for(i=0;i<w.cards.length;i++){
+      var k=w.cards[i];
+      c+='<div class="card" style="--cc:'+(k.c||'transparent')+';--i:'+i+'">'
+        +'<div class="card-t">'+esc(k.t)+'</div>'
+        +'<div class="card-m">'+esc(k.m)+'</div>'
+        +'<div class="card-b">'+k.b+'</div>'
+        +'<div class="card-f"><span class="pill">Resumir</span><span class="pill">E-mail</span><span class="pill">Tópicos</span><span class="pill">Traduzir</span></div>'
+        +'</div>';
+    }
+    colMain.innerHTML=c+'</div>';
+  }
+}
+
+/* ---------- render do seletor ---------- */
+function renderPop(){
+  var w=W(ativoId),h='',d=0,i;
+  h+='<div class="wp-hd esc" style="--d:0ms">Você está em</div>';
+  h+='<div class="wp-item ativo esc" style="--d:24ms"><span class="wp-ico">'+globo(17,1.7)+'</span>'
+    +'<span class="wp-txt"><span class="wp-t">'+esc(w.nome)+'</span><span class="wp-s">'+w.notas+' notas · '+w.pastas+' pastas</span></span></div>';
+  var outros=[];
+  for(i=0;i<worlds.length;i++){if(worlds[i].id!==ativoId)outros.push(worlds[i]);}
+  if(outros.length){
+    h+='<div class="wp-sep esc" style="--d:48ms"></div>';
+    h+='<div class="wp-hd esc" style="--d:60ms">Trocar para</div>';
+    for(i=0;i<outros.length;i++){
+      d=84+i*24;
+      h+='<button class="wp-item esc" style="--d:'+d+'ms" onclick="trocar(\''+outros[i].id+'\')">'
+        +'<span class="wp-ico">'+globo(17,1.7)+'</span>'
+        +'<span class="wp-txt"><span class="wp-t">'+esc(outros[i].nome)+'</span>'
+        +'<span class="wp-s">'+outros[i].notas+' notas · '+outros[i].pastas+' pastas</span></span></button>';
+    }
+  }
+  d=84+outros.length*24;
+  h+='<div class="wp-sep esc" style="--d:'+d+'ms"></div>';
+  h+='<button class="wp-item wp-novo esc" style="--d:'+(d+18)+'ms" onclick="abrirCriar()">'
+    +'<span class="wp-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span>'
+    +'<span class="wp-txt"><span class="wp-t">Criar novo World</span><span class="wp-s">Um espaço em branco, do zero</span></span></button>';
+  document.getElementById('wpLista').innerHTML=h;
+}
+
+/* ---------- abrir/fechar ---------- */
+function togglePop(e){
+  if(e){e.stopPropagation();}          /* o .brand tem openAbout() por baixo */
+  if(ocupado)return;
+  if(pop.classList.contains('aberto')){fecharPop();return;}
+  renderPop();
+  pop.classList.remove('criando');
+  pop.classList.add('aberto');chip.classList.add('aberto');
+}
+function fecharPop(){
+  pop.classList.remove('aberto','criando');chip.classList.remove('aberto');
+}
+document.addEventListener('click',function(e){
+  if(!pop.contains(e.target)&&!chip.contains(e.target))fecharPop();
+});
+
+/* ---------- criar ---------- */
+function abrirCriar(){
+  pop.classList.add('criando');
+  var inp=document.getElementById('wpInput');inp.value='';checaNome();
+  setTimeout(function(){inp.focus();},60);
+}
+function cancelarCriar(){pop.classList.remove('criando');}
+function checaNome(){
+  var v=document.getElementById('wpInput').value.trim();
+  document.getElementById('wpOk').disabled=(v.length===0);
+}
+function criar(){
+  var v=document.getElementById('wpInput').value.trim();
+  if(!v)return;
+  var novo={id:'w'+(Date.now()),nome:v,notas:0,pastas:0,
+            folders:[['Tudo',0,0,null]],cards:[],veioDe:W(ativoId).nome};
+  worlds.push(novo);
+  trocar(novo.id);
+}
+
+/* ============================================================
+   A TROCA
+   ============================================================ */
+function trocar(id){
+  if(ocupado||id===ativoId)return;
+  ocupado=true;
+  var de=W(ativoId), pra=W(id);
+
+  chip.classList.add('afunda');
+  setTimeout(function(){chip.classList.remove('afunda');},130);
+  fecharPop();
+
+  /* sem movimento: cross-fade e acabou */
+  if(vel===0){
+    palco.classList.add('saindo');
+    setTimeout(function(){
+      ativoId=id;renderWorld();
+      palco.classList.remove('saindo');
+      ocupado=false;
+    },170);
+    return;
+  }
+
+  /* origem = centro EXATO da molduzinha do globo, em coordenadas do palco */
+  var g=document.getElementById('wcGlobo').getBoundingClientRect();
+  var p=palco.getBoundingClientRect();
+  var ox=g.left-p.left+g.width/2, oy=g.top-p.top+g.height/2;
+  var R=Math.hypot(Math.max(ox,p.width-ox),Math.max(oy,p.height-oy))+30;
+  palco.style.setProperty('--ox',ox+'px');
+  palco.style.setProperty('--oy',oy+'px');
+  palco.style.setProperty('--r',R+'px');
+  /* o globo voador começa exatamente em cima do chip */
+  palco.style.setProperty('--dx',(ox-p.width/2)+'px');
+  palco.style.setProperty('--dy',(oy-p.height/2)+'px');
+
+  var T=function(ms){return ms*vel;};
+
+  veu.classList.remove('off');
+  wlNome.textContent=de.nome;
+  wlabel.classList.add('on');wlNome.classList.add('on');
+
+  /* rAF duplo pra garantir que o estado inicial pintou antes de transicionar */
+  requestAnimationFrame(function(){requestAnimationFrame(function(){
+    veu.classList.add('on');
+    flyer.classList.add('voando');
+    palco.classList.add('saindo');
+  });});
+
+  /* nome antigo sai */
+  setTimeout(function(){wlNome.classList.remove('on');},T(300));
+  /* meio giro + nome novo entra */
+  setTimeout(function(){
+    flyer.classList.add('gira');
+    wlNome.textContent=pra.nome;
+    wlNome.classList.add('on');
+  },T(400));
+  /* troca o conteúdo por baixo do véu */
+  setTimeout(function(){
+    ativoId=id;renderWorld();
+    palco.classList.remove('saindo');
+    palco.classList.add('entrando');
+  },T(900));
+  /* véu recolhe pro chip, globo pousa */
+  setTimeout(function(){
+    veu.classList.add('off');veu.classList.remove('on');
+    flyer.classList.remove('voando','gira');
+    wlNome.classList.remove('on');
+    setTimeout(function(){wlabel.classList.remove('on');},T(160));
+  },T(930));
+  setTimeout(function(){
+    palco.classList.remove('entrando');
+    ocupado=false;
+  },T(1380));
+}
+
+/* ---------- controles do documento ---------- */
+function setLarg(m){
+  palco.classList.toggle('mob',m==='mob');
+  document.getElementById('bDesk').classList.toggle('on',m!=='mob');
+  document.getElementById('bMob').classList.toggle('on',m==='mob');
+  var lbls=document.querySelectorAll('#hdActions .lbl');
+  for(var i=0;i<lbls.length;i++){lbls[i].style.display=(m==='mob'?'none':'');}
+  document.getElementById('foldersBar').style.display=(m==='mob'?'none':'');
+  document.getElementById('wcNome').style.maxWidth=(m==='mob'?'96px':'');
+  fecharPop();
+}
+function setTema(t){
+  palco.setAttribute('data-theme',t);
+  document.getElementById('bClaro').classList.toggle('on',t==='light');
+  document.getElementById('bEscuro').classList.toggle('on',t==='dark');
+}
+function setVel(v){
+  vel=v;
+  palco.style.setProperty('--vel',v===0?1:v);
+  palco.classList.toggle('quieto',v===0);
+  var m={1:'bV1',0.62:'bV2',3:'bV3',0:'bV0'};
+  for(var k in m){document.getElementById(m[k]).classList.toggle('on',Number(k)===v);}
+}
+
+renderWorld();
+setVel(1);
+</script>
+</body>
+</html>

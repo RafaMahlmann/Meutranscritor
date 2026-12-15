@@ -1,0 +1,68 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src https: http://localhost:* http://127.0.0.1:* blob: data:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'">
+<title>teste OPFS</title>
+</head>
+<body>
+<div id="out">aguardando…</div>
+<script>
+async function roda(){
+  try{
+    const raiz = await navigator.storage.getDirectory();
+    const arquivo = await raiz.getFileHandle('teste_opfs.bin', {create:true});
+    const gravavel = await arquivo.createWritable();
+    const dados = new Uint8Array(500000); // 500KB, tamanho parecido com uma foto
+    for(let i=0;i<dados.length;i++)dados[i]=i%256;
+    await gravavel.write(dados);
+    await gravavel.close();
+    const lido = await arquivo.getFile();
+    const buf = new Uint8Array(await lido.arrayBuffer());
+    let bateExato = buf.length===dados.length;
+    if(bateExato)for(let i=0;i<buf.length;i+=997){if(buf[i]!==dados[i]){bateExato=false;break}}
+    // limpa
+    await raiz.removeEntry('teste_opfs.bin');
+    // tenta tambem o SyncAccessHandle (mais rapido, só funciona em worker normalmente,
+    // mas alguns motores permitem no main thread; testar sem worker primeiro é suficiente
+    // pra saber se cria o handle no worker)
+    let syncHandleFuncionaEmWorker = null;
+    try{
+      const workerCode = `
+        self.onmessage = async () => {
+          try{
+            const raiz = await navigator.storage.getDirectory();
+            const fh = await raiz.getFileHandle('teste_sync.bin',{create:true});
+            const sync = await fh.createSyncAccessHandle();
+            const dados = new Uint8Array([1,2,3,4,5]);
+            sync.write(dados, {at:0});
+            sync.flush();
+            sync.close();
+            const fh2 = await raiz.getFileHandle('teste_sync.bin');
+            const f = await fh2.getFile();
+            const buf = new Uint8Array(await f.arrayBuffer());
+            await raiz.removeEntry('teste_sync.bin');
+            self.postMessage({ok:true, bytes:[...buf]});
+          }catch(e){ self.postMessage({ok:false, erro:e.message}) }
+        };
+      `;
+      const blob = new Blob([workerCode], {type:'application/javascript'});
+      const w = new Worker(URL.createObjectURL(blob));
+      syncHandleFuncionaEmWorker = await new Promise((resolve)=>{
+        w.onmessage = (e)=>resolve(e.data);
+        w.postMessage('vai');
+        setTimeout(()=>resolve({ok:false, erro:'timeout'}), 5000);
+      });
+    }catch(e){ syncHandleFuncionaEmWorker = {ok:false, erro:'excecao: '+e.message} }
+
+    window.__resultado = {ok:true, bateExato, syncHandleFuncionaEmWorker};
+    document.getElementById('out').textContent = JSON.stringify(window.__resultado);
+  }catch(e){
+    window.__resultado = {ok:false, erro:e.message, stack:e.stack};
+    document.getElementById('out').textContent = 'ERRO: '+e.message;
+  }
+}
+roda();
+</script>
+</body>
+</html>

@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-tema="claro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vox · Pastas — espaçamento, fio clicável e juice</title>
+<style>
+/* ═══ TOKENS: copiados do app, medidos com getComputedStyle em 19/08 ═══ */
+:root{
+  --bg:#f2f2f7; --bg-card:#ffffff; --bg-input:rgba(118,118,128,0.12);
+  --border:rgba(0,0,0,0.07); --border2:rgba(0,0,0,0.12);
+  --text:#1d1d1f; --text2:#48484a; --text3:#8e8e93; --text4:#aeaeb2;
+  --accent:#0e8a8f; --accent-glow:rgba(14,138,143,0.20); --danger:#ff3b30;
+  --shadow-card:0 1px 3px rgba(0,0,0,0.07),0 5px 18px rgba(0,0,0,0.07);
+  --tap:44px;
+  --font:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  --saida:cubic-bezier(.22,1,.36,1);
+  --painel:252px;
+}
+html[data-tema="escuro"]{
+  --bg:#131315; --bg-card:#212124; --bg-input:rgba(255,255,255,0.10);
+  --border:rgba(255,255,255,0.11); --border2:rgba(255,255,255,0.18);
+  --text:#f5f5f7; --text2:#cfcfd4; --text3:#9d9da4; --text4:#8a8a93;
+  --shadow-card:0 1px 3px rgba(0,0,0,0.55),0 6px 22px rgba(0,0,0,0.55);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);
+  -webkit-font-smoothing:antialiased;padding:0 0 80px}
+.wrap{max-width:1320px;margin:0 auto;padding:0 20px}
+h1{font-size:26px;margin:0 0 6px;letter-spacing:-.4px}
+h2{font-size:19px;margin:44px 0 4px;letter-spacing:-.2px}
+h3{font-size:14px;margin:0 0 6px}
+p{line-height:1.55;color:var(--text2);font-size:14px;margin:6px 0}
+.sub{color:var(--text3);font-size:13px}
+code{background:var(--bg-input);padding:1px 5px;border-radius:5px;font-size:12px}
+
+/* ── barra de controle ── */
+.topo{position:sticky;top:0;z-index:60;background:var(--bg);border-bottom:1px solid var(--border);
+  padding:10px 0;margin-bottom:16px}
+.ctrls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{background:var(--bg-card);border:1px solid var(--border2);color:var(--text2);border-radius:10px;
+  padding:7px 13px;font-family:var(--font);font-size:12.5px;font-weight:600;cursor:pointer;
+  transition:transform .12s var(--saida),background .16s linear,color .16s linear}
+.btn:hover{background:var(--bg-input);color:var(--text)}
+.btn:active{transform:scale(.96)}
+.btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.tag{font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--text4)}
+
+/* ═══ PAINEL DE PASTAS (base comum a todas as propostas) ═══ */
+.painel{width:var(--painel);flex:0 0 auto;background:var(--bg-card);border:1px solid var(--border);
+  border-radius:18px;padding:9px;box-shadow:var(--shadow-card);overflow:hidden;position:relative}
+.painel .lista{position:relative}
+
+/* topo antigo */
+.cab{display:flex;align-items:center;justify-content:space-between;padding:2px 6px 9px}
+.cab-t{font-size:12px;font-weight:700;letter-spacing:.3px;color:var(--text3);text-transform:uppercase}
+.cab-ico{width:21px;height:21px;display:inline-flex;align-items:center;justify-content:center;
+  color:var(--text3);cursor:pointer;font-size:13px;border:none;background:none}
+.novabtn{display:flex;align-items:center;gap:8px;width:100%;padding:9px 10px;margin-bottom:8px;
+  border:1px dashed var(--border2);border-radius:11px;background:none;color:var(--accent);
+  font-size:12px;font-weight:600;font-family:var(--font);cursor:pointer}
+
+/* topo novo: uma linha só */
+.cab2{display:flex;align-items:center;justify-content:space-between;gap:6px;height:30px;padding:0 2px 0 6px}
+.cab2 .cab-t{flex:1}
+.mais-topo{width:30px;height:30px;border-radius:9px;border:none;background:none;color:var(--text3);
+  font-size:17px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
+  transition:transform .12s var(--saida),background .15s linear}
+.mais-topo:hover{background:var(--bg-input);color:var(--text)}
+.mais-topo:active{transform:scale(.93)}
+/* campo de filtro (P5) */
+.filtro{display:flex;align-items:center;gap:4px;height:34px;margin-bottom:8px}
+.filtro input{flex:1;min-width:0;height:34px;border:1px solid var(--border2);border-radius:10px;
+  background:var(--bg-input);color:var(--text);font-family:var(--font);font-size:13px;padding:0 10px}
+.filtro input::placeholder{color:var(--text4)}
+.filtro input:focus{outline:none;border-color:var(--accent)}
+
+/* ── LINHA DE PASTA ── */
+.fi{position:relative;display:flex;align-items:center;gap:6px;width:100%;
+  min-height:44px;padding:6px 26px 6px calc(12px + var(--lvl,0)*12px);
+  border-radius:11px;background:none;border:1.5px solid transparent;cursor:pointer;
+  color:var(--text);margin-bottom:2px;
+  transition:background .18s linear,border-color .18s linear,transform .11s var(--saida)}
+.fi:hover{background:var(--bg-input)}
+.fi:active{transform:scale(.985)}
+.fi.ativa{background:var(--accent-glow)}
+.fio{position:absolute;left:calc(4px + var(--lvl,0)*12px);top:9px;bottom:9px;width:3px;
+  border-radius:2px;background:var(--fc);opacity:.9}
+.seta{width:14px;flex:0 0 14px;display:inline-flex;align-items:center;justify-content:center;
+  font-size:9px;color:var(--text4);transition:transform .2s var(--saida)}
+.seta.aberta{transform:rotate(90deg)}
+.ico{font-size:14px;flex-shrink:0}
+.nome{font-size:13.5px;font-weight:500;line-height:1.25;flex:1 1 auto;min-width:0;text-align:left;
+  overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.cnt{position:absolute;right:7px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--text3);
+  font-weight:600;font-variant-numeric:tabular-nums;transition:opacity .12s linear;pointer-events:none}
+.fi:hover .cnt{opacity:0}
+.mais{position:absolute;right:3px;top:50%;transform:translateY(-50%);opacity:0;font-size:15px;
+  color:var(--text4);cursor:pointer;padding:2px 4px;line-height:1;transition:opacity .12s linear}
+.fi:hover .mais{opacity:.6}
+.grip{position:absolute;left:1px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text3);
+  opacity:0;padding:5px 1px;cursor:grab;transition:opacity .12s linear}
+.fi:hover .grip{opacity:.5}
+/* modo toque: sem hover, tudo precisa aparecer sozinho */
+body.toque .fi{padding-right:52px}
+body.toque .mais{opacity:.5}
+body.toque .grip{opacity:.4}
+body.toque .cnt{right:32px}
+body.toque .fi:hover .cnt{opacity:1}
+
+/* colisão de hoje, marcada em vermelho quando o "raio-x" está ligado */
+body.raiox .p0 .fio{outline:2px solid #f43f5e;outline-offset:1px}
+body.raiox .p0 .grip{opacity:1 !important;background:rgba(244,63,94,.22);outline:1px dashed #f43f5e}
+
+/* ═══ ZONA DIREITA COMUM ÀS 5 PROPOSTAS ═══
+   A alça ⠿ sai da esquerda (onde cobria o fio de cor) e vem para a direita,
+   ao lado do ⋯ — é onde o iPhone põe a alça de reordenar. Duas colunas de
+   26px por 44px de altura: 1144px² cada, contra os 271px² de hoje. */
+.nv .grip,.nv .mais{left:auto;top:0;bottom:0;transform:none;height:auto;padding:0;opacity:0;
+  display:flex;align-items:center;justify-content:center;width:26px}
+.nv .mais{right:0;font-size:16px}
+.nv .grip{right:26px;font-size:13px}
+.nv .fi:hover .grip{opacity:.5}
+.nv .fi:hover .mais{opacity:.6}
+.nv .cnt{right:8px}
+body.toque .nv .grip{opacity:.45}
+body.toque .nv .mais{opacity:.55}
+body.toque .nv .fi{padding-right:54px}
+body.toque .nv .cnt{right:56px}
+body.raiox .nv .grip{background:rgba(59,130,246,.18);outline:1px dashed #3b82f6;opacity:1!important}
+
+/* ═══ P1 · RÉGUA DE COR ═══ */
+.p1 .fi{min-height:40px;margin-bottom:0;padding:5px 26px 5px calc(16px + var(--lvl,0)*12px);border-radius:9px}
+.p1 .fio{left:0;top:0;bottom:0;width:4px;border-radius:0;opacity:1}
+.p1 .nome{font-size:13.5px}
+/* Sem isto a régua NÃO é contínua: a borda transparente de 1,5px da linha
+   afasta um fio do outro em 3px e o efeito de "lombada de livro" se perde.
+   Medido: com top/bottom em 0 sobra um vão de 3px entre pastas seguidas. */
+.p1 .fio-alvo{top:-2px;bottom:-2px}
+
+/* ═══ P2 · LINHA DE E-MAIL ═══ */
+.viewport .painel.p2,.painel.p2{width:calc(var(--painel) + 36px)}
+.p2 .fi{min-height:36px;margin-bottom:2px;padding:4px 26px 4px calc(10px + var(--lvl,0)*12px);border-radius:9px}
+.p2 .fio{display:none}
+.p2 .bolinha{width:9px;height:9px;border-radius:50%;background:var(--fc);flex:0 0 9px;
+  box-shadow:0 0 0 1px rgba(0,0,0,.06) inset}
+.p2 .nome{font-size:13px}
+/* Aqui o sinal de cor é a bolinha, então quem é clicável é a bolinha:
+   o alvo invisível de 30×44px cobre ela, e a listra não é desenhada. */
+.p2 .fio-alvo,.p5 .fio-alvo{width:30px}
+.p2 .fio-alvo::after,.p5 .fio-alvo::after{width:0}
+.p2 .fio-alvo:hover::after,.p5 .fio-alvo:hover::after{width:0}
+.p2 .fio-alvo:hover ~ .bolinha,.p5 .fio-alvo:hover ~ .bolinha{transform:scale(1.25)}
+.p2 .bolinha,.p5 .bolinha{transition:transform .18s var(--saida)}
+
+/* ═══ P3 · COR É LUZ ═══ */
+.p3 .fi{min-height:40px;margin-bottom:3px;padding:5px 26px 5px calc(15px + var(--lvl,0)*11px);border-radius:10px}
+.p3 .fio{left:0;top:0;bottom:0;width:3px;border-radius:0;opacity:1}
+.p3 .fi[data-raiz="1"]{background:rgba(var(--fc-rgb),.09)}
+.p3 .fi[data-raiz="1"]:hover{background:rgba(var(--fc-rgb),.16)}
+.p3 .fi.ativa{background:rgba(var(--fc-rgb),.24)!important;box-shadow:inset 0 0 0 1px rgba(var(--fc-rgb),.4)}
+html[data-tema="escuro"] .p3 .fi[data-raiz="1"]{background:rgba(var(--fc-rgb),.14)}
+html[data-tema="escuro"] .p3 .fi[data-raiz="1"]:hover{background:rgba(var(--fc-rgb),.22)}
+
+/* ═══ P4 · ESPINHA DA ÁRVORE ═══ */
+.p4 .fi{min-height:38px;margin-bottom:2px;padding:4px 26px 4px calc(17px + var(--lvl,0)*7px);border-radius:9px}
+.p4 .fio{left:0;top:0;bottom:0;width:4px;border-radius:0;opacity:1}
+/* A espinha: a cor da pasta-MÃE desce por dentro do recuo e amarra o ramo
+   inteiro. É ela que faz a cor virar uma linha alta em vez de um tracinho. */
+.p4 .ramo::before{content:'';position:absolute;left:calc(9px + var(--plvl,0)*7px);top:-2px;bottom:-2px;
+  width:2px;border-radius:1px;background:rgba(var(--pcor-rgb),.7);z-index:2}
+/* Na filha o fio da PRÓPRIA pasta vira um tiquinho curto (é só o botão de
+   cor), e quem faz a coluna contínua é a espinha da mãe. Sem isso os dois
+   viram duas listras concorrentes e a hierarquia não lê. */
+.p4 .ramo .fio-alvo::after{height:14px;border-radius:2px}
+
+/* ═══ P5 · FILTRAR EM VEZ DE ROLAR ═══ */
+.p5 .fi{min-height:40px;margin-bottom:2px;padding:5px 26px 5px calc(10px + var(--lvl,0)*12px);border-radius:10px}
+.p5 .fio{display:none}
+.p5 .bolinha{width:10px;height:10px;border-radius:50%;background:var(--fc);flex:0 0 10px}
+.p5 .criar{display:none;width:100%;margin-top:4px;padding:9px 10px;border:1px dashed var(--border2);
+  border-radius:11px;background:none;color:var(--accent);font-size:12.5px;font-weight:600;
+  font-family:var(--font);cursor:pointer;text-align:left}
+.p5.vazio .criar{display:block}
+
+/* linha fantasma "nova pasta" no fim da lista */
+.fantasma{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:0 10px;
+  border-radius:10px;background:none;border:none;color:var(--text4);font-size:12.5px;font-weight:600;
+  font-family:var(--font);cursor:pointer;opacity:.75;transition:opacity .15s linear,background .15s linear}
+.fantasma:hover{opacity:1;background:var(--bg-input);color:var(--accent)}
+
+/* ── rodapé de vistas ── */
+.fixas{margin-top:8px;padding-top:8px;border-top:1px solid var(--border)}
+
+/* ── cartão de cada proposta ── */
+.grade{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;margin-top:14px}
+.prop{background:var(--bg-card);border:1px solid var(--border);border-radius:20px;padding:16px;
+  box-shadow:var(--shadow-card);width:340px;flex:0 0 auto}
+.prop.larga{width:376px}
+.prop-cab{display:flex;align-items:baseline;gap:8px;margin-bottom:2px}
+.prop-n{font-size:11px;font-weight:800;letter-spacing:.6px;color:#fff;background:var(--accent);
+  border-radius:6px;padding:2px 7px}
+.prop-tit{font-size:16px;font-weight:700;letter-spacing:-.2px}
+.tese{font-size:13px;color:var(--text2);line-height:1.5;margin:6px 0 12px;min-height:76px}
+.medida{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 4px;font-size:11.5px;color:var(--text3)}
+.medida b{color:var(--text);font-variant-numeric:tabular-nums}
+.ganho{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:20px;
+  background:rgba(16,185,129,.16);color:#0b7a5c}
+html[data-tema="escuro"] .ganho{background:rgba(16,185,129,.2);color:#5ee0b0}
+.ganho.zero{background:var(--bg-input);color:var(--text3)}
+.custo{font-size:12px;color:var(--text3);line-height:1.5;margin-top:8px;border-top:1px dashed var(--border2);padding-top:8px}
+.custo b{color:var(--text2)}
+.viewport{position:relative;height:420px;overflow:hidden;border-radius:18px}
+.viewport .painel{max-height:none;position:absolute;inset:0;width:var(--painel);overflow:hidden}
+.corte{position:absolute;left:0;right:0;bottom:0;height:56px;pointer-events:none;
+  background:linear-gradient(to bottom,rgba(0,0,0,0),var(--bg-card))}
+
+/* ═══ FIO CLICÁVEL — alvo e estados ═══ */
+.demo{background:var(--bg-card);border:1px solid var(--border);border-radius:20px;padding:18px;
+  box-shadow:var(--shadow-card);margin-top:14px}
+.fio-alvo{position:absolute;left:0;top:0;bottom:0;width:16px;cursor:pointer;background:none;border:none;
+  padding:0;display:flex;align-items:center;justify-content:flex-start;z-index:3;-webkit-tap-highlight-color:transparent}
+.fio-alvo::after{content:'';width:4px;height:100%;border-radius:0;background:var(--fc);
+  transition:width .22s var(--saida),box-shadow .22s var(--saida)}
+.fio-alvo:hover::after{width:6px}
+.fi[data-estado="2"] .fio-alvo::after,.fi[data-estado="3"] .fio-alvo::after{width:6px}
+.fi[data-estado="2"] .nome,.fi[data-estado="3"] .nome{font-weight:800}
+body.raiox .fio-alvo{background:rgba(14,138,143,.14);outline:1px dashed var(--accent)}
+
+/* os 5 contornos */
+.fi.c1[data-estado="3"]{border-color:var(--fc);border-width:2px;background:rgba(var(--fc-rgb),.07)}
+.fi.c2[data-estado="3"]{border-color:var(--fc);border-width:2px;border-style:dashed}
+.fi.c3[data-estado="3"]{border-color:var(--fc);border-width:1.5px;box-shadow:0 0 0 3px rgba(var(--fc-rgb),.18)}
+.fi.c4[data-estado="3"]{border-color:rgba(var(--fc-rgb),.65);border-width:1px;
+  box-shadow:0 0 12px rgba(var(--fc-rgb),.45),0 0 0 1px rgba(var(--fc-rgb),.3);
+  background:rgba(var(--fc-rgb),.10)}
+.fi.c5[data-estado="3"]{border-color:transparent;border-radius:3px 11px 11px 3px}
+.fi.c5[data-estado="3"] .fio-alvo::after{width:6px}
+.fi.c5[data-estado="3"] .nome{background:linear-gradient(rgba(var(--fc-rgb),.28),rgba(var(--fc-rgb),.28));
+  box-decoration-break:clone;-webkit-box-decoration-break:clone;border-radius:4px;
+  padding:1px 5px;margin-left:-5px}
+.linha-demo{position:relative;width:var(--painel);background:var(--bg-card);border-radius:12px;margin-bottom:10px}
+.contorno-nome{font-size:12px;color:var(--text3);margin:0 0 6px;font-weight:600}
+.escolhas{display:flex;gap:16px;flex-wrap:wrap;margin-top:6px}
+.escolha{width:280px}
+
+/* ═══ JUICE ═══ */
+/* A tinta mora numa camada própria, recortada pelo formato da linha — assim
+   ela não vaza para fora do arredondado nem apaga o halo dos contornos 3 e 4. */
+.camada-tinta{position:absolute;inset:0;overflow:hidden;border-radius:inherit;
+  pointer-events:none;z-index:0}
+.tinta{position:absolute;border-radius:50%;pointer-events:none;opacity:0;
+  transition:transform .46s var(--saida),opacity .26s linear}
+/* CUIDADO: aqui NÃO pode ser `.fi>*` — isso tem a mesma força de `.fio` e,
+   vindo depois, transformaria o fio absoluto em relativo (o fio some do lugar).
+   Só os filhos que realmente precisam subir acima da tinta. */
+.fi>.nome,.fi>.seta,.fi>.cnt,.fi>.ico,.fi>.bolinha,.fi>.mais,.fi>.grip{position:relative;z-index:1}
+.fi>.cnt,.fi>.mais,.fi>.grip{position:absolute}
+.fi .fio-alvo{z-index:3}
+.filho-entra{animation:entra .28s var(--saida) both}
+@keyframes entra{from{opacity:0;transform:translateY(-7px)}to{opacity:1;transform:none}}
+.filho-sai{animation:sai .13s linear both}
+@keyframes sai{to{opacity:0;transform:translateY(-4px)}}
+.menu-topo{position:absolute;z-index:40;background:var(--bg-card);border:1px solid var(--border);
+  border-radius:13px;box-shadow:0 10px 34px rgba(0,0,0,.18);min-width:206px;overflow:hidden;
+  transform-origin:top right;transform:scale(.95);opacity:0;
+  transition:transform .22s var(--saida),opacity .16s linear}
+html[data-tema="escuro"] .menu-topo{box-shadow:0 10px 34px rgba(0,0,0,.6)}
+.menu-topo.on{transform:none;opacity:1}
+.menu-topo button{display:flex;align-items:center;gap:10px;width:100%;background:none;border:none;
+  padding:11px 14px;font-size:13px;font-family:var(--font);font-weight:500;color:var(--text2);
+  cursor:pointer;text-align:left;opacity:0;transform:translateY(-5px)}
+.menu-topo.on button{animation:entra .24s var(--saida) both}
+.menu-topo button:hover{background:var(--bg-input);color:var(--text)}
+.menu-topo hr{border:none;border-top:1px solid var(--border);margin:4px 0}
+
+/* tabela do inventário */
+table{border-collapse:collapse;width:100%;margin-top:10px;font-size:13px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--border);vertical-align:top}
+th{color:var(--text3);font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+td b{font-weight:600}
+.ok{color:#0b7a5c;font-weight:700}
+.mau{color:var(--danger);font-weight:700}
+html[data-tema="escuro"] .ok{color:#5ee0b0}
+
+.aviso{border-left:3px solid var(--danger);background:rgba(255,59,48,.07);padding:10px 14px;
+  border-radius:0 10px 10px 0;margin:12px 0}
+/* Só o começo de cada parágrafo é vermelho. Vermelho em TODO negrito vira
+   parede de alarme e ninguém lê nada — o destaque para de destacar. */
+.aviso b{color:var(--text)}
+.aviso p>b:first-child{color:var(--danger)}
+@media(max-width:760px){
+  .prop,.prop.larga{width:100%}
+  .wrap{padding:0 12px}
+  .escolha{width:100%}
+}
+</style>
+</head>
+<body>
+
+<div class="topo"><div class="wrap ctrls">
+  <button class="btn" id="btTema" onclick="virarTema()">🌙 Tema escuro</button>
+  <button class="btn" id="btToque" onclick="virarToque()">👆 Modo toque</button>
+  <button class="btn" id="btRaio" onclick="virarRaiox()">🔍 Raio-x dos alvos</button>
+  <span class="tag" style="margin-left:8px">Largura do painel</span>
+  <button class="btn on" data-larg="252" onclick="setLarg(this,252)">252 desktop</button>
+  <button class="btn" data-larg="244" onclick="setLarg(this,244)">244 iPad</button>
+  <button class="btn" data-larg="272" onclick="setLarg(this,272)">272 celular</button>
+</div></div>
+
+<div class="wrap">
+<h1>Pastas: mais linhas na mesma tela, cor de volta e um fio que responde ao toque</h1>
+<p class="sub">Cinco propostas medidas, não estimadas. Tudo aqui é maquete — o app não foi tocado.
+Os números de cada proposta são calculados ao vivo pelo próprio navegador, na altura real
+do painel no seu desktop (748px por dentro, numa tela de 900px).</p>
+
+<!-- ══════════ 1. O QUE EXISTE HOJE ══════════ -->
+<h2>1 · O que existe hoje, medido</h2>
+<p>O painel tem 748px por dentro num monitor de 900px de altura. Desses, <b>88px vão para o topo</b>
+(o cabeçalho com 5 ícones e o botão "Nova pasta") e cada linha de pasta ocupa <b>46px</b>
+(44 de altura + 2 de respiro). Resultado: <b>14 linhas</b> aparecem sem rolar — e duas delas
+não são pastas, são "Tudo" e o rodapé de Arquivados/Lixeira.</p>
+
+<div class="aviso">
+  <p><b>Quatro coisas que eu encontrei olhando, e não estavam no pedido:</b></p>
+  <p><b>1. O fio de cor é 100% inclicável hoje nas pastas de primeiro nível.</b> Medi ponto a ponto:
+  numa pasta raiz o fio fica entre x=4 e x=7 da linha, e a alça de arrastar ocupa de x=2 a x=13,8.
+  Testei com <code>elementFromPoint</code> em 4px, 5,5px e 7px: <b>os três caem na alça</b>, que tem
+  <code>event.stopPropagation()</code> — ou seja, o clique morre ali. Não é "difícil de acertar":
+  é impossível. (Nas subpastas o fio anda 12px por nível e escapa da alça — por isso o problema
+  parece intermitente.) Ligue o "Raio-x dos alvos" lá em cima para ver isso desenhado.</p>
+  <p><b>2. No celular, o painel perdeu 150px do rodapé hoje.</b> A gaveta do celular é
+  <code>top:0;bottom:0</code> — deveria ir de ponta a ponta. Mas o <code>max-height</code> novo
+  vale para ela também: medi 531px de gaveta numa tela de 681px. <b>Sobram 150px de buraco
+  embaixo</b>, com o app aparecendo por trás. Conserto de uma linha:
+  <code>max-height:none</code> dentro do <code>@media(max-width:640px)</code>.</p>
+  <p><b>3. No iPad em paisagem, nome de pasta AINDA é cortado — só que só no dedo.</b>
+  A frente anterior mediu "zero cortados nas quatro larguras", e isso era verdade
+  <b>com o mouse</b>. No toque a linha paga 52px de recheio à direita (para a alça e o "⋯"
+  ficarem alcançáveis sem hover), e aí sobram só <b>121px</b> para o nome. Medi no app de
+  verdade, num iPad Pro 11" deitado (1194px, com toque): "Aulas de metodologia científica" e
+  "Contratos e propostas comerciais" aparecem cortados com "…". Todas as propostas daqui
+  resolvem isso de lado — <b>e a P2 é a única que não corta em nenhuma das seis combinações
+  de largura e dedo/mouse que eu testei</b>.</p>
+  <p><b>4. No desktop o painel agora passa POR BAIXO da barra de gravação.</b> A barra vermelha
+  de gravar é fixa e ocupa de y=804 a y=882, indo até x=1250; o painel começa em x=1168.
+  Os 82px em que os dois se cruzam escondem <b>69px do fim da lista</b>. O
+  <code>calc(100vh - 150px)</code> não erra por sobrar espaço: ele erra por <b>faltar 69px de
+  reserva</b> justamente no canto onde a barra de gravação passa.</p>
+</div>
+
+<div class="grade">
+  <div class="prop">
+    <div class="prop-cab"><span class="prop-n" style="background:var(--text4)">HOJE</span>
+      <span class="prop-tit">Como está</span></div>
+    <div class="tese">Cabeçalho com 5 ícones sem rótulo, botão "Nova pasta" fixo ocupando uma faixa
+      inteira, linha de 44px e um fio de cor de 3px que some sob a alça de arrastar.</div>
+    <div class="viewport"><div class="painel p0" id="pain0"></div><div class="corte"></div></div>
+    <div class="medida"><span>topo <b id="m0topo">–</b></span><span>passo da linha <b id="m0passo">–</b></span>
+      <span>linhas sem rolar <b id="m0linhas">–</b></span></div>
+    <span class="ganho zero">base de comparação</span>
+  </div>
+</div>
+
+<!-- ══════════ 2. AS CINCO PROPOSTAS ══════════ -->
+<h2 id="sec2">2 · Cinco propostas — cinco teses diferentes</h2>
+<p>Todas resolvem as três coisas que você pediu: topo num "⋯" só, linha mais baixa, e cor de volta
+à vista. A diferença é <b>de onde cada uma tira o espaço</b> e <b>que forma a cor toma</b>.
+Todas têm as mesmas 20 pastas, com nomes curtos e compridos, até três níveis.</p>
+
+<div class="grade" id="grade"></div>
+
+<h3 style="margin-top:26px">Sobre o "Nova pasta": fica dentro ou fora do ⋯?</h3>
+<p><b>Fora do topo, sim; dentro do ⋯, também.</b> Criar pasta é uma ação <b>rara</b> — algumas vezes
+por mês. Hoje ela cobra <b>44px da lista em todos os segundos do dia</b> para servir a isso.
+Pela régua de frequência (quanto mais raro, menos espaço nobre), ela não paga o aluguel do topo.
+Só que sumir de vez atrapalha quem está começando. A saída que uso em quase todas as propostas:
+ela é o <b>primeiro item do ⋯</b> e <b>também</b> aparece como linha apagadinha no <b>fim da lista</b>
+— que é onde a pasta nova vai nascer (é o que Finder e Things fazem). No fim da lista ela não
+custa nada: você só chega lá se rolar até o fim.</p>
+
+<h3 style="margin-top:26px">As cinco lado a lado, em números</h3>
+<table id="comparar"></table>
+<p class="sub" style="margin-top:8px">"Menor espaço do nome" é a pasta mais funda da lista,
+que é sempre a que sofre primeiro. Medido nas seis combinações: 252px (desktop), 244px (iPad)
+e 272px (celular), cada uma com mouse e com dedo.</p>
+
+<div class="demo" style="border-left:3px solid var(--accent)">
+  <h3>Minha recomendação: a P2, com um empréstimo da P3</h3>
+  <p>A <b>P2 (Linha de e-mail)</b> ganha em tudo que dá para medir: é a que mostra
+  <b>mais linhas</b> (+4, +29%), a que dá <b>mais espaço ao nome</b> (195px contra os 172px de
+  hoje) e <b>a única que não corta nenhum nome em nenhuma das seis combinações</b> — inclusive
+  no iPad com o dedo, onde o app de hoje corta. E ela devolve a bolinha inteira, que é o que
+  você pediu, sem inventar linguagem nova: você já sabe o que uma bolinha de cor significa.</p>
+  <p>O preço é honesto e pequeno: a área dos cards no desktop cai de 794 para 758px. O teto de
+  leitura do app é 1100px e continua folgado.</p>
+  <p><b>O empréstimo:</b> a ideia da P3 (a cor tingindo a superfície) é a mais bonita das cinco e
+  é a que fala a mesma língua dos cards — mas ela é a que menos ganha linhas, e com 20 pastas
+  coloridas vira colcha de retalhos. A saída: guardar o véu de cor da P3 <b>só para a pasta
+  aberta</b>. A pasta em que você está fica com a superfície tingida na cor dela (em vez do
+  verde-água genérico de hoje), e todas as outras ficam com a bolinha limpa da P2. Assim a cor
+  aparece forte no único lugar onde ela responde uma pergunta ("onde eu estou?"), e não vira
+  ruído nas outras 19 linhas.</p>
+  <p><b>Se você quiser o oposto disso:</b> a <b>P4 (Espinha)</b> é a mais elegante
+  estruturalmente e a única que ataca o recuo, que é a causa real do nome quebrado em duas
+  linhas. Ela é a minha segunda escolha, e é a que eu escolheria se você tivesse subpastas de
+  três e quatro níveis com frequência.</p>
+</div>
+
+<!-- ══════════ 3. O FIO CLICÁVEL ══════════ -->
+<h2>3 · O fio colorido vira botão — três estados</h2>
+<p>O fio sai de dentro da linha e <b>encosta na borda esquerda</b>, com um alvo invisível de
+<b>16px de largura por 44px de altura</b> (704px² — 2,6× a área da alça de hoje, que tem 271px²).
+A alça de seis pontinhos <b>continua existindo e continua visível</b>, mas muda de lado:
+vai para a <b>direita</b>, ao lado do "⋯" — é onde o iPhone põe a alça de reordenar, e é o único
+lugar em que ela nunca disputa pixel com a cor. Nenhum dos dois cobre o outro em nenhum nível
+de subpasta.</p>
+<p>Clique 1 → <b>nome em negrito</b>. Clique 2 → <b>contorno de destaque</b>. Clique 3 → volta ao normal.
+No celular vale o toque simples, sem hover nenhum.</p>
+
+<div class="aviso" style="border-color:var(--accent);background:var(--accent-glow)">
+  <p><b style="color:var(--accent)">Onde eu não consigo cumprir os 44px inteiros, e por quê.</b>
+  Medi os alvos novos no modo toque: o fio dá <b>30×34 = 1020px²</b> e a alça <b>26×34 = 884px²</b>
+  — contra os <b>271px²</b> de hoje. É 3 a 4 vezes maior, mas não é o quadrado de 44 que o app
+  promete, porque <b>nenhum alvo pode ser mais alto que a linha</b>, e a P2 baixa a linha para 36px.
+  Nas propostas de 40px (P1, P3, P5) dá 26×38 = 988px². <b>A saída:</b> no dedo
+  (<code>pointer:coarse</code>) a linha volta para 40px e só encolhe no computador — o ganho de
+  densidade importa na tela grande, e no celular a lista já está numa gaveta de tela cheia.
+  Repare que a linha de hoje <b>já tem 44px</b> e mesmo assim a alça usa só 23 deles: o que
+  limitava nunca foi a altura da linha, era o desenho da alça.</p>
+</div>
+
+<div class="demo" id="secFio">
+  <h3>Experimente: clique no fio (a listra colorida na ponta esquerda)</h3>
+  <p class="sub" style="margin-bottom:12px">Estado atual: <b id="estadoAtual">1 · normal</b> —
+    contorno escolhido: <b id="contornoAtual">Anel</b></p>
+  <div id="demoFio"></div>
+  <div style="margin-top:12px"><button class="btn" onclick="resetFio()">Voltar ao normal</button></div>
+</div>
+
+<h3 style="margin-top:26px">Os cinco contornos, lado a lado</h3>
+<p class="sub">Todos já desenhados no estado 3. Escolha um e a demonstração acima passa a usá-lo.</p>
+<div class="escolhas" id="contornos"></div>
+
+<!-- ══════════ 4. JUICE ══════════ -->
+<h2>4 · Juice — quatro momentos, nem um a mais</h2>
+<p>A referência é a tinta que sai da bolinha quando você troca a cor de um card
+(<code>_corSaiDaBolinha</code>): a cor nova <b>nasce no ponto onde você tocou</b> e se espalha por
+baixo do texto até tomar a superfície, em 460ms, sem mexer um pixel do conteúdo.
+Aqui vale o mesmo princípio, adaptado a uma linha de 40px.</p>
+
+<div class="grade" id="gradeJuice">
+  <div class="prop">
+    <div class="prop-cab"><span class="prop-n">A</span><span class="prop-tit">Abrir pasta com filhos</span></div>
+    <div class="tese">As filhas <b>não aparecem juntas</b>: entram escalonadas de 24 em 24ms, cada uma
+      subindo 7px com opacidade. É isso que faz ler como "abriu" em vez de "piscou". Fechar é
+      seco (130ms, sem escalonar): ninguém precisa acompanhar o que está indo embora.</div>
+    <div id="juiceA"></div>
+    <div style="margin-top:10px"><button class="btn" onclick="jAbrir()">Abrir / fechar</button></div>
+    <div class="custo"><b>Só <code>transform</code> e <code>opacity</code>.</b> As linhas filhas
+      são reaproveitadas, não recriadas — o app hoje redesenha o painel inteiro com
+      <code>innerHTML</code>, e é por isso que a pasta ativa "pisca" em vez de deslizar.</div>
+  </div>
+
+  <div class="prop">
+    <div class="prop-cab"><span class="prop-n">B</span><span class="prop-tit">A tinta sai do fio</span></div>
+    <div class="tese">Mesma mecânica da bolinha dos cards: um disco da cor nasce
+      <b>exatamente no fio</b>, cresce até cobrir a linha e some, deixando o estado novo.
+      Serve aos três cliques (negrito, contorno, voltar) e é a única confirmação de que
+      o toque pegou — importante no celular, onde não há hover para confirmar nada.</div>
+    <div id="juiceB"></div>
+    <div style="margin-top:10px"><button class="btn" onclick="jTinta()">Tocar no fio</button></div>
+    <div class="custo">Um <code>&lt;span&gt;</code> temporário por clique, removido em 480ms.
+      Respeita <b>"reduzir movimento"</b> do sistema, igual ao dos cards.</div>
+  </div>
+
+  <div class="prop">
+    <div class="prop-cab"><span class="prop-n">C</span><span class="prop-tit">O menu ⋯ do topo</span></div>
+    <div class="tese">O menu <b>nasce no botão</b> (canto superior direito), de 0,95 para 1 em 220ms,
+      e os itens entram escalonados 20ms. Nada nasce do centro da tela, nada nasce do zero.
+      Fechar: 120ms, sem escalonar.</div>
+    <div style="position:relative;height:344px" id="juiceC">
+      <div class="painel" style="height:100%;--painel:252px">
+        <div class="cab2"><span class="cab-t">Pastas</span>
+          <button class="mais-topo" id="btMenuTopo" onclick="jMenu(event)">⋯</button></div>
+        <div style="padding:8px 6px;font-size:12px;color:var(--text4)">…lista de pastas…</div>
+      </div>
+    </div>
+    <div class="custo">É o menu que absorve <b>baixar pastas, formato do download, fluxograma,
+      órbita, nova pasta e recolher</b> — os 5 ícones sem rótulo do topo viram 6 linhas
+      com nome escrito.</div>
+  </div>
+
+  <div class="prop">
+    <div class="prop-cab"><span class="prop-n">D</span><span class="prop-tit">A linha afunda</span></div>
+    <div class="tese">Já existe no app e fica como está: <code>scale(.985)</code> em 110ms ao apertar.
+      É o único movimento numa ação de alta frequência (você clica em pasta dezenas de vezes por dia)
+      — e é o mais barato que existe.</div>
+    <div id="juiceD"></div>
+    <div class="custo"><b>O que fica de fora, de propósito:</b> nada de partícula, brilho pulsante,
+      contador que sobe animado, medalha, sequência de dias ou selo de conquista. Isso é sistema de
+      pontos, não é tato — e não existe mecânica nenhuma por trás disso aqui. Também fica de fora
+      qualquer animação no <b>hover</b> das linhas: no celular hover não existe, e no computador
+      isso acontece o dia inteiro.</p></div>
+  </div>
+</div>
+
+<!-- ══════════ 5. INVENTÁRIO ══════════ -->
+<h2>5 · Todos os botões do painel, um por um</h2>
+<p class="sub">Levantado no código, não de memória. Nenhum some — todos têm destino.</p>
+<table id="inv"></table>
+
+<h2>6 · A pergunta sobre reordenar em outro aparelho</h2>
+<div class="demo">
+<p><b>A resposta curta: hoje não existe reordenar pasta. Em aparelho nenhum.</b></p>
+<p>Eu testei o arrasto por toque de verdade (evento de toque sintético, o mesmo caminho de código
+que um dedo dispara): funcionou — a sombra da pasta apareceu, o destino ficou destacado, e a pasta
+"Podcast" foi parar <b>dentro</b> de "Ideias". Mas a ordem da lista raiz continuou exatamente igual.
+Olhando o código: soltar uma pasta em cima de outra chama <code>moveFolder()</code>, que só troca
+o <b>pai</b>. Não há nada que troque a <b>posição</b>. A ordem que você vê é a ordem em que as
+pastas foram criadas, e não há como mudá-la — nem com mouse, nem com dedo.</p>
+<p>Ou seja: a alça de seis pontinhos hoje serve para <b>colocar uma pasta dentro de outra</b>
+(e para tirar, soltando em "Tudo"). Nada mais.</p>
+<p><b>E ela é descobrível no celular?</b> Metade. No toque ela fica sempre visível
+(<code>opacity:.4</code>), então dá pra ver. Mas o alvo tem <b>11,8 × 23px = 271px²</b>, contra os
+<b>44 × 44 = 1936px²</b> que o próprio app promete no <code>--card-tap-min</code>. É <b>14%</b> do
+tamanho mínimo. Com o polegar, você acerta a linha (e entra na pasta) muito mais vezes do que acerta
+a alça.</p>
+<p><b>E tem um segundo problema, que só apareceu ontem:</b> agora que o painel rola por dentro,
+o arrasto <b>não acompanha</b>. O código de rolagem automática durante o arrasto usa
+<code>window.scrollBy</code> — rola a <b>página</b>, e a página do app não rola (mede 900px numa
+janela de 900px). Medi: o painel tem 1182px de conteúdo e mostra 748. <b>434px de lista ficam
+inalcançáveis durante um arrasto</b> — você não consegue arrastar uma pasta para outra que esteja
+fora da parte visível.</p>
+<p><b>O que eu proponho, junto com a mudança de lado da alça:</b> alça de <b>44px de altura</b> na
+direita (alvo 7× maior), rolagem automática do <b>painel</b> durante o arrasto, e — se você quiser
+reordenar de verdade um dia — guardar um campo <code>ordem</code> em cada pasta e deixar soltar
+<b>entre</b> duas linhas, não só em cima delas. Isso é uma frente à parte; hoje não existe.</p>
+</div>
+
+</div>
+
+<script>
+/* ══════════════════════════════════════════════════════════════════════
+   Dados: 20 pastas, nomes curtos e compridos, três níveis.
+   ══════════════════════════════════════════════════════════════════════ */
+var CORES=['#10b981','#3b82f6','#a78bfa','#f97316','#ec4899','#06b6d4','#eab308','#f43f5e'];
+var DADOS=[
+ ['Transcritor',0,14],['Gravadores de tela',1,3],['Mindly',1,8],['Notas rápidas',2,2],
+ ['Modelo de negócio',1,5],
+ ['Transcrições da banca de mestrado',0,31],
+ ['Aulas',0,0],['Aulas de metodologia científica',1,12],['Semana 1',2,4],
+ ['Podcast',0,7],
+ ['Entrevistas de campo',0,19],['Reuniões de segunda',1,6],
+ ['Ideias',0,3],
+ ['Vox',0,44],['Roadmap do produto',1,9],['Bugs',1,15],
+ ['Financeiro',0,2],['Contratos e propostas comerciais',1,11],
+ ['Pessoal',0,0],['Livros',0,6]
+];
+function rgb(hex){var h=hex.replace('#','');return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)].join(',')}
+
+/* ── uma linha de pasta ─────────────────────────────────────────────── */
+function linha(o){
+  var cor=o.cor,lvl=o.lvl;
+  var d=document.createElement('div');
+  d.className='fi'+(o.ativa?' ativa':'')+(o.ramo?' ramo':'');
+  d.style.setProperty('--lvl',lvl);
+  d.style.setProperty('--fc',cor);
+  d.style.setProperty('--fc-rgb',rgb(cor));
+  if(o.plvl!=null){d.style.setProperty('--plvl',o.plvl);d.style.setProperty('--pcor-rgb',rgb(o.pcor))}
+  if(lvl===0)d.setAttribute('data-raiz','1');
+  var html='';
+  if(o.alvo)html+='<button class="fio-alvo" aria-label="Destacar pasta"></button>';
+  else html+='<span class="fio"></span>';
+  if(o.bolinha)html+='<span class="bolinha"></span>';
+  html+='<span class="seta'+(o.aberta?' aberta':'')+'">'+(o.filhos?'▶':'')+'</span>';
+  html+='<span class="nome">'+o.nome+'</span>';
+  if(o.n)html+='<span class="cnt">'+o.n+'</span>';
+  html+='<span class="mais" title="Opções da pasta">⋯</span>';
+  html+='<span class="grip" title="Arrastar para aninhar">⠿</span>';
+  d.innerHTML=html;
+  return d;
+}
+function vista(ico,nome,n){
+  var d=document.createElement('div');d.className='fi';d.style.setProperty('--lvl',0);
+  d.innerHTML='<span class="seta"></span><span class="ico">'+ico+'</span><span class="nome">'+nome+
+    '</span>'+(n?'<span class="cnt">'+n+'</span>':'');
+  return d;
+}
+
+/* ── monta um painel inteiro ────────────────────────────────────────── */
+function montaPainel(el,cfg){
+  el.innerHTML='';
+  var topo=document.createElement('div');
+  if(cfg.topo==='velho'){
+    topo.className='cab';
+    topo.innerHTML='<span class="cab-t">Pastas</span>'+
+      ['↓','⚙','⋔','◍','▣'].map(function(i){return '<button class="cab-ico">'+i+'</button>'}).join('');
+    el.appendChild(topo);
+    var nb=document.createElement('button');nb.className='novabtn';
+    nb.innerHTML='<span>🗀</span><span>Nova pasta</span>';el.appendChild(nb);
+  }else if(cfg.topo==='filtro'){
+    topo.className='filtro';
+    topo.innerHTML='<input placeholder="Filtrar pastas…" oninput="filtrar(this)">'+
+      '<button class="mais-topo">⋯</button>';
+    el.appendChild(topo);
+  }else{
+    topo.className='cab2';
+    topo.innerHTML='<span class="cab-t">Pastas</span><button class="mais-topo">⋯</button>';
+    el.appendChild(topo);
+  }
+  var lista=document.createElement('div');lista.className='lista';el.appendChild(lista);
+  lista.appendChild(vista('📥','Tudo','138'));
+  var pai={};
+  DADOS.forEach(function(d,i){
+    var cor=CORES[i%8];
+    if(d[1]===0)pai[0]={lvl:0,cor:cor}; if(d[1]===1)pai[1]={lvl:1,cor:cor};
+    var prox=DADOS[i+1];
+    lista.appendChild(linha({
+      nome:d[0],lvl:d[1],n:d[2],cor:cor,
+      filhos:!!(prox&&prox[1]>d[1]),aberta:!!(prox&&prox[1]>d[1]),
+      alvo:cfg.alvo,bolinha:cfg.bolinha,
+      ramo:cfg.ramo&&d[1]>0,
+      plvl:cfg.ramo&&d[1]>0?d[1]-1:null,
+      pcor:cfg.ramo&&d[1]>0?(pai[d[1]-1]||{}).cor||'#888':null
+    }));
+  });
+  if(cfg.fantasma){
+    var f=document.createElement('button');f.className='fantasma';
+    f.innerHTML='<span>＋</span><span>Nova pasta</span>';lista.appendChild(f);
+  }
+  if(cfg.criar){
+    var c=document.createElement('button');c.className='criar';
+    c.textContent='＋ Criar pasta “…”';lista.appendChild(c);
+  }
+  var fx=document.createElement('div');fx.className='fixas';
+  fx.appendChild(vista('📦','Arquivados','4'));
+  fx.appendChild(vista('🗑️','Lixeira','2'));
+  el.appendChild(fx);
+}
+
+/* ── as cinco propostas ─────────────────────────────────────────────── */
+var PROPOSTAS=[
+ {id:'p1',n:'P1',tit:'Régua de cor',larga:false,
+  cfg:{topo:'novo',alvo:true,fantasma:true},
+  tese:'O topo não é lugar de ferramenta, é uma etiqueta: vira uma linha de 30px com "PASTAS" e um ⋯ que engole tudo. As linhas se encostam (sem respiro entre elas) e o fio de cor sai do recuo — vai para a borda do painel, com 4px e altura cheia. Os fios das pastas seguidas formam uma <b>coluna contínua de cor</b>, como a lombada dos livros numa estante: você acha a pasta pela cor antes de ler o nome.',
+  custo:'<b>Custo:</b> as linhas se tocam, então o realce da pasta ativa é o que separa uma da outra — em lista muito colorida pode ficar denso. <b>Ganho extra:</b> o alinhamento dos fios funciona igual em qualquer nível de subpasta.'},
+ {id:'p2',n:'P2',tit:'Linha de e-mail',larga:true,
+  cfg:{topo:'novo',alvo:true,bolinha:true,fantasma:true},
+  tese:'Pasta não é cartão, é item de lista — e no desktop <b>sobra largura, não altura</b>. Então: linha de 36px (a densidade do Gmail) e o painel alarga de 252 para <b>288px</b>. Com 36px a mais de largura, quase todo nome cabe em uma linha só, e a bolinha de cor <b>volta inteira</b> antes do nome, com 9px. Nome que não couber ainda quebra em duas linhas — nada de reticências.',
+  custo:'<b>Custo:</b> a área dos cards cai de 794 para 758px no desktop (o teto de leitura de 1100px continua folgado). É a única proposta que mexe na largura do painel.'},
+ {id:'p3',n:'P3',tit:'Cor é luz',larga:false,
+  cfg:{topo:'novo',alvo:true,fantasma:true},
+  tese:'A mesma linguagem que você aprovou nos cards: a cor <b>não é um enfeite ao lado do nome, é a superfície</b>. A linha inteira recebe um véu de 9% da cor da pasta, e o fio vira a borda esquerda cheia. Nenhum pixel de largura é gasto com sinal de cor, e a cor fica visível do outro lado da sala — coisa que um fio de 3px nunca vai ser.',
+  custo:'<b>Contenção necessária:</b> só as pastas de <b>primeiro nível</b> recebem o véu; as filhas ficam com a barrinha. Sem essa regra, 20 pastas coloridas viram colcha de retalhos. <b>Custo:</b> é a proposta que menos ganha linhas (43px de passo), porque as tarjas precisam de 3px de respiro para não colar.'},
+ {id:'p4',n:'P4',tit:'Espinha da árvore',larga:false,
+  cfg:{topo:'novo',alvo:true,ramo:true},
+  tese:'A tese contrária: o problema não é a <b>altura</b>, é o <b>recuo</b>. Cada nível come 12px de largura, e é isso que quebra nome em duas linhas — o que custa 20px de altura de uma vez. Então o recuo cai de 12 para 7px e ganha uma <b>espinha vertical pintada com a cor da pasta-mãe</b>. A cor deixa de ser um tracinho de 26px e vira uma linha alta, do tamanho do ramo inteiro.',
+  custo:'<b>Ganho duplo:</b> economiza altura (38px de linha) <b>e</b> largura (5px por nível), então menos nomes quebram em duas linhas. <b>Custo:</b> a cor da filha aparece menos que a da mãe — é uma escolha de hierarquia, não um acidente.'},
+ {id:'p5',n:'P5',tit:'Filtrar em vez de rolar',larga:false,
+  cfg:{topo:'filtro',alvo:true,bolinha:true,criar:true},
+  tese:'Com dezenas de pastas, <b>nenhuma altura de linha salva</b> — 40 pastas não cabem em tela nenhuma. O que salva é procurar. O cabeçalho inteiro vira um campo de filtro (mesmo espaço, custo zero), e a lista mostra só o que casa, já com as mães abertas. E quando não acha nada, aparece "criar pasta …" com o que você digitou: é aí que o "Nova pasta" mora, no exato momento em que ele faz sentido.',
+  custo:'<b>Custo:</b> o topo é o mais alto das cinco (52px), e um campo de texto pede teclado no celular. <b>Ganho:</b> é a única que continua funcionando com 80 pastas. Experimente digitar "au" ou "trans" no campo.'}
+];
+
+var grade=document.getElementById('grade');
+PROPOSTAS.forEach(function(p){
+  var d=document.createElement('div');
+  d.className='prop'+(p.larga?' larga':'');
+  d.innerHTML='<div class="prop-cab"><span class="prop-n">'+p.n+'</span><span class="prop-tit">'+p.tit+'</span></div>'+
+    '<div class="tese">'+p.tese+'</div>'+
+    '<div class="viewport"><div class="painel nv '+p.id+'" id="pain_'+p.id+'"></div><div class="corte"></div></div>'+
+    '<div class="medida"><span>topo <b id="t_'+p.id+'">–</b></span>'+
+      '<span>passo <b id="s_'+p.id+'">–</b></span>'+
+      '<span>linhas sem rolar <b id="l_'+p.id+'">–</b></span></div>'+
+    '<div><span class="ganho" id="g_'+p.id+'">–</span></div>'+
+    '<div class="custo">'+p.custo+'</div>';
+  grade.appendChild(d);
+  montaPainel(d.querySelector('#pain_'+p.id),p.cfg);
+});
+montaPainel(document.getElementById('pain0'),{topo:'velho'});
+
+/* ── MEDIÇÃO AO VIVO: quantas linhas cabem em 748px ──────────────────── */
+var ALTURA_UTIL=748; // painel por dentro, num monitor de 900px (medido no app)
+function medir(){
+  function med(painel,ids){
+    var lista=painel.querySelector('.lista');
+    var topo=lista.getBoundingClientRect().top-painel.getBoundingClientRect().top;
+    var ls=lista.querySelectorAll('.fi');
+    var passo=ls.length>3?(ls[3].getBoundingClientRect().top-ls[2].getBoundingClientRect().top):46;
+    var linhas=Math.floor((ALTURA_UTIL-topo)/passo);
+    document.getElementById(ids[0]).textContent=Math.round(topo)+'px';
+    document.getElementById(ids[1]).textContent=passo.toFixed(1)+'px';
+    document.getElementById(ids[2]).textContent=linhas;
+    return linhas;
+  }
+  var base=med(document.getElementById('pain0'),['m0topo','m0passo','m0linhas']);
+  PROPOSTAS.forEach(function(p){
+    var n=med(document.getElementById('pain_'+p.id),['t_'+p.id,'s_'+p.id,'l_'+p.id]);
+    var g=document.getElementById('g_'+p.id);
+    var d=n-base, pct=Math.round(d/base*100);
+    g.textContent=(d>0?'+'+d+' linhas na mesma tela  ·  +'+pct+'%':'sem ganho');
+    g.className='ganho'+(d>0?'':' zero');
+  });
+}
+setTimeout(medir,60);
+window.addEventListener('resize',function(){clearTimeout(window._m);window._m=setTimeout(medir,120)});
+
+/* ── quadro comparativo: mede as 6 combinações de largura × dedo/mouse ── */
+function comparar(){
+  var ids=['pain0','pain_p1','pain_p2','pain_p3','pain_p4','pain_p5'];
+  var rot={pain0:'Hoje',pain_p1:'P1 Régua de cor',pain_p2:'P2 Linha de e-mail',
+           pain_p3:'P3 Cor é luz',pain_p4:'P4 Espinha',pain_p5:'P5 Filtrar'};
+  var larguraAntes=getComputedStyle(document.documentElement).getPropertyValue('--painel');
+  var toqueAntes=document.body.classList.contains('toque');
+  var dados={};ids.forEach(function(i){dados[i]={lin:0,menor:9999,corta:0}});
+  [252,244,272].forEach(function(w){
+    [false,true].forEach(function(tq){
+      document.documentElement.style.setProperty('--painel',w+'px');
+      document.body.classList.toggle('toque',tq);
+      ids.forEach(function(id){
+        var p=document.getElementById(id);
+        var lista=p.querySelector('.lista');
+        var topo=lista.getBoundingClientRect().top-p.getBoundingClientRect().top;
+        var ls=lista.querySelectorAll('.fi');
+        var passo=ls[3].getBoundingClientRect().top-ls[2].getBoundingClientRect().top;
+        var lin=Math.floor((ALTURA_UTIL-topo)/passo);
+        if(w===252&&!tq)dados[id].lin=lin;
+        [].forEach.call(lista.querySelectorAll('.nome'),function(n){
+          var lg=n.getBoundingClientRect().width;
+          if(lg<dados[id].menor)dados[id].menor=lg;
+          if(n.scrollHeight>n.clientHeight+1)dados[id].corta++;
+        });
+      });
+    });
+  });
+  document.documentElement.style.setProperty('--painel',larguraAntes.trim()||'252px');
+  document.body.classList.toggle('toque',toqueAntes);
+  var h='<tr><th>Proposta</th><th>Linhas sem rolar<br><span class="sub">tela de 900px</span></th>'+
+    '<th>Menor espaço do nome<br><span class="sub">pior das 6 combinações</span></th>'+
+    '<th>Nomes cortados<br><span class="sub">somando as 6</span></th><th>Cor volta como</th></tr>';
+  var como={pain0:'fio de 3px (invisível na raiz)',pain_p1:'régua de 4px na margem',
+    pain_p2:'bolinha de 9px',pain_p3:'a linha inteira tingida',
+    pain_p4:'espinha do ramo, na cor da mãe',pain_p5:'bolinha de 10px'};
+  ids.forEach(function(id){
+    var d=dados[id];
+    h+='<tr><td><b>'+rot[id]+'</b></td><td><b>'+d.lin+'</b></td><td>'+Math.round(d.menor)+'px</td>'+
+       '<td class="'+(d.corta?'mau':'ok')+'">'+(d.corta?d.corta:'nenhum')+'</td><td class="sub">'+como[id]+'</td></tr>';
+  });
+  document.getElementById('comparar').innerHTML=h;
+}
+setTimeout(comparar,200);
+
+/* ── filtro do P5 ───────────────────────────────────────────────────── */
+function filtrar(inp){
+  var painel=inp.closest('.painel');
+  var q=inp.value.trim().toLowerCase();
+  var achou=0;
+  painel.querySelectorAll('.lista .fi').forEach(function(l){
+    var n=l.querySelector('.nome');
+    if(!n)return;
+    var casa=!q||n.textContent.toLowerCase().indexOf(q)>=0;
+    l.style.display=casa?'':'none';
+    if(casa&&q)achou++;
+  });
+  var c=painel.querySelector('.criar');
+  if(c){c.textContent='＋ Criar pasta “'+(inp.value||'…')+'”'}
+  painel.classList.toggle('vazio',!!q&&achou===0);
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   FIO CLICÁVEL — três estados + os cinco contornos
+   ══════════════════════════════════════════════════════════════════════ */
+var CONTORNOS=[
+  {c:'c1',nome:'1 · Anel',desc:'Borda de 2px na cor da pasta + fundo de 7%. O mais discreto: parece que a linha ganhou peso, não que virou outra coisa.'},
+  {c:'c2',nome:'2 · Tracejado',desc:'Borda de 2px tracejada. Lê como "marcado por mim", não como "selecionado pelo sistema" — o app já usa tracejado para alvo de arrasto, então é linguagem conhecida.'},
+  {c:'c3',nome:'3 · Anel duplo',desc:'Borda fina de 1,5px + um halo externo de 3px a 18%. É o mais visível dos cinco sem gritar; funciona bem quando várias pastas estão marcadas.'},
+  {c:'c4',nome:'4 · Brilho',desc:'Borda fina + brilho de 12px na cor. <b>Só rende de verdade no tema escuro</b> — no claro vira uma sombra colorida discreta. Vale se você usa o Vox no escuro.'},
+  {c:'c5',nome:'5 · Marca-texto',desc:'Sem borda em volta: o fio engrossa, o canto esquerdo fica reto (vira uma fita) e o <b>nome ganha fundo de marca-texto</b>. É o único que continua legível numa lista com 10 pastas marcadas.'}
+];
+var contornoEscolhido='c1';
+var demoLinha;
+function montaDemoFio(){
+  var box=document.getElementById('demoFio');box.innerHTML='';
+  var l=linha({nome:'Transcrições da banca de mestrado',lvl:0,n:31,cor:'#3b82f6',alvo:true,filhos:false});
+  l.classList.add(contornoEscolhido);
+  l.setAttribute('data-estado','1');
+  l.style.width='var(--painel)';
+  var w=document.createElement('div');w.className='linha-demo';w.appendChild(l);box.appendChild(w);
+  demoLinha=l;
+  l.querySelector('.fio-alvo').addEventListener('click',function(e){e.stopPropagation();cicla(l)});
+}
+function cicla(l){
+  var e=+(l.getAttribute('data-estado')||1);
+  var novo=e>=3?1:e+1;
+  l.setAttribute('data-estado',novo);
+  tintaDoFio(l);
+  document.getElementById('estadoAtual').textContent=
+    novo===1?'1 · normal':novo===2?'2 · nome em negrito':'3 · contorno de destaque';
+}
+function resetFio(){if(demoLinha){demoLinha.setAttribute('data-estado','1');
+  document.getElementById('estadoAtual').textContent='1 · normal'}}
+function montaContornos(){
+  var box=document.getElementById('contornos');box.innerHTML='';
+  CONTORNOS.forEach(function(c){
+    var d=document.createElement('div');d.className='escolha';
+    d.innerHTML='<p class="contorno-nome">'+c.nome+'</p>';
+    var l=linha({nome:'Entrevistas de campo',lvl:0,n:19,cor:'#3b82f6',alvo:true,filhos:false});
+    l.classList.add(c.c);l.setAttribute('data-estado','3');l.style.width='100%';
+    var w=document.createElement('div');w.className='linha-demo';w.style.width='100%';
+    w.style.padding='4px 2px';w.appendChild(l);d.appendChild(w);
+    var p=document.createElement('p');p.className='sub';p.style.margin='8px 0 0';p.innerHTML=c.desc;
+    d.appendChild(p);
+    var b=document.createElement('button');b.className='btn';b.style.marginTop='8px';
+    b.textContent='Usar este';
+    b.onclick=function(){contornoEscolhido=c.c;
+      document.getElementById('contornoAtual').textContent=c.nome.replace(/^\d+ · /,'');
+      montaDemoFio()};
+    d.appendChild(b);
+    box.appendChild(d);
+  });
+}
+montaDemoFio();montaContornos();
+
+/* ══════════════════════════════════════════════════════════════════════
+   JUICE
+   ══════════════════════════════════════════════════════════════════════ */
+/* A · abrir/fechar com filhos escalonados — REAPROVEITA os nós, não recria */
+var jaAberto=true,filhosA=[];
+function montaJuiceA(){
+  var box=document.getElementById('juiceA');box.innerHTML='';
+  var p=document.createElement('div');p.className='painel p1';p.style.setProperty('--painel','100%');
+  p.style.boxShadow='none';
+  var mae=linha({nome:'Vox',lvl:0,n:44,cor:'#a78bfa',alvo:true,filhos:true,aberta:true});
+  mae.querySelector('.seta').style.cursor='pointer';
+  p.appendChild(mae);
+  ['Roadmap do produto','Bugs','Ideias soltas','Entrevistas com usuários'].forEach(function(n,i){
+    var f=linha({nome:n,lvl:1,n:[9,15,4,7][i],cor:['#06b6d4','#f43f5e','#eab308','#10b981'][i],alvo:true});
+    p.appendChild(f);filhosA.push(f);
+  });
+  box.appendChild(p);
+  window._setaA=mae.querySelector('.seta');
+}
+function jAbrir(){
+  jaAberto=!jaAberto;
+  window._setaA.classList.toggle('aberta',jaAberto);
+  filhosA.forEach(function(f,i){
+    f.style.animation='none';void f.offsetWidth;
+    if(jaAberto){
+      f.style.display='';
+      f.style.animation='entra .28s cubic-bezier(.22,1,.36,1) '+(i*24)+'ms both';
+    }else{
+      f.style.animation='sai .13s linear both';
+      setTimeout(function(){if(!jaAberto)f.style.display='none'},130);
+    }
+  });
+}
+montaJuiceA();
+
+/* B · a tinta sai do fio — mesma mecânica de _corSaiDaBolinha */
+function tintaDoFio(l){
+  if(window.matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  var alvo=l.querySelector('.fio-alvo');if(!alvo)return;
+  var lr=l.getBoundingClientRect(),ar=alvo.getBoundingClientRect();
+  if(!lr.width)return;
+  var camada=document.createElement('span');camada.className='camada-tinta';
+  var t=document.createElement('span');t.className='tinta';
+  var d=10;
+  t.style.width=t.style.height=d+'px';
+  t.style.background=getComputedStyle(l).getPropertyValue('--fc');
+  t.style.left=(ar.left-lr.left)+'px';
+  t.style.top=(lr.height/2-d/2)+'px';
+  var cx=ar.left-lr.left+d/2, cy=lr.height/2;
+  var alcance=Math.hypot(Math.max(cx,lr.width-cx),Math.max(cy,lr.height-cy));
+  camada.appendChild(t);l.appendChild(camada);
+  requestAnimationFrame(function(){
+    t.style.transform='scale('+((alcance*2)/d+.2)+')';
+    t.style.opacity='.30';
+  });
+  setTimeout(function(){t.style.opacity='0'},280);
+  setTimeout(function(){camada.remove()},560);
+}
+var linhaB;
+function montaJuiceB(){
+  var box=document.getElementById('juiceB');box.innerHTML='';
+  var p=document.createElement('div');p.className='painel p3';p.style.setProperty('--painel','100%');
+  p.style.boxShadow='none';
+  linhaB=linha({nome:'Entrevistas de campo',lvl:0,n:19,cor:'#f97316',alvo:true});
+  linhaB.classList.add('c1');linhaB.setAttribute('data-estado','1');
+  p.appendChild(linhaB);box.appendChild(p);
+  linhaB.querySelector('.fio-alvo').addEventListener('click',function(e){e.stopPropagation();cicloB()});
+}
+function cicloB(){
+  var e=+(linhaB.getAttribute('data-estado')||1);
+  linhaB.setAttribute('data-estado',e>=3?1:e+1);
+  tintaDoFio(linhaB);
+}
+function jTinta(){cicloB()}
+montaJuiceB();
+
+/* C · o menu nasce no botão */
+var menuAberto=null;
+function jMenu(ev){
+  ev.stopPropagation();
+  if(menuAberto){fechaMenu();return}
+  var btn=ev.currentTarget;
+  var pai=document.getElementById('juiceC');
+  var m=document.createElement('div');m.className='menu-topo';
+  m.innerHTML=
+    '<button>🗀  Nova pasta</button>'+
+    '<hr>'+
+    '<button>↓  Baixar pastas</button>'+
+    '<button>⚙  Formato do download (TXT)</button>'+
+    '<hr>'+
+    '<button>⋔  Ver como fluxograma</button>'+
+    '<button>◍  Ver como órbita</button>'+
+    '<hr>'+
+    '<button>▣  Recolher o painel</button>';
+  pai.appendChild(m);
+  var br=btn.getBoundingClientRect(),pr=pai.getBoundingClientRect();
+  m.style.top=(br.bottom-pr.top+6)+'px';
+  m.style.right=(pr.right-br.right)+'px';
+  m.querySelectorAll('button').forEach(function(b,i){b.style.animationDelay=(i*20)+'ms'});
+  requestAnimationFrame(function(){m.classList.add('on')});
+  menuAberto=m;
+  setTimeout(function(){document.addEventListener('click',fechaMenu,{once:true})},0);
+}
+function fechaMenu(){
+  if(!menuAberto)return;
+  var m=menuAberto;menuAberto=null;
+  m.style.transition='transform .12s linear,opacity .12s linear';
+  m.classList.remove('on');
+  setTimeout(function(){m.remove()},130);
+}
+
+/* D · a linha afunda */
+(function(){
+  var box=document.getElementById('juiceD');
+  var p=document.createElement('div');p.className='painel p1';p.style.setProperty('--painel','100%');
+  p.style.boxShadow='none';
+  ['Aulas','Podcast','Financeiro'].forEach(function(n,i){
+    p.appendChild(linha({nome:n,lvl:0,n:[12,7,2][i],cor:CORES[i+2],alvo:true}));
+  });
+  box.appendChild(p);
+})();
+
+/* ══════════════════════════════════════════════════════════════════════
+   INVENTÁRIO DE BOTÕES
+   ══════════════════════════════════════════════════════════════════════ */
+var INV=[
+ ['TOPO','Baixar pastas (↓)','ícone sem rótulo, 21×21','vai para o ⋯, com o nome escrito'],
+ ['TOPO','Configurar formato do download (⚙ → TXT/MD/HTML)','ícone + painel de 48px que abre embaixo','vira uma linha do ⋯ que mostra o formato atual; o painel de 48px deixa de existir'],
+ ['TOPO','Ver como fluxograma (⋔)','ícone sem rótulo','vai para o ⋯'],
+ ['TOPO','Ver como órbita (◍)','ícone sem rótulo','vai para o ⋯'],
+ ['TOPO','Recolher o painel (▣)','ícone sem rótulo','vai para o ⋯ (e o botão "Pastas" da barra de cima continua fazendo o mesmo)'],
+ ['TOPO','Nova pasta','faixa tracejada de 36px + 8 de margem','primeiro item do ⋯ <b>e</b> linha apagadinha no fim da lista'],
+ ['LINHA','Alça de arrastar (⠿)','esquerda, 11,8×23px, <span class="mau">por baixo do fio de cor</span>','<b>muda de lado</b>: vai para a direita, ao lado do ⋯, com 44px de altura'],
+ ['LINHA','Abrir/fechar subpastas (▶)','14px, em fluxo','fica como está, com entrada escalonada das filhas'],
+ ['LINHA','Fio de cor','3px, decorativo, <span class="mau">inclicável na pasta raiz</span>','vira botão de 16×44px na borda esquerda, com três estados'],
+ ['LINHA','Nome da pasta','até duas linhas, 13,5px','fica; ganha o negrito como estado 2'],
+ ['LINHA','Contador','some no hover para dar lugar ao ⋯','fica; no toque divide a vaga com ⋯ e ⠿'],
+ ['LINHA','Menu da pasta (⋯)','direita, aparece no hover','fica, agora com a alça ⠿ ao lado'],
+ ['MENU ⋯ DA PASTA','Nova subpasta','','sem mudança'],
+ ['MENU ⋯ DA PASTA','Renomear','','sem mudança'],
+ ['MENU ⋯ DA PASTA','Transferir (QR / link)','','sem mudança'],
+ ['MENU ⋯ DA PASTA','Exportar pasta','','sem mudança'],
+ ['MENU ⋯ DA PASTA','Limpar pasta','','sem mudança'],
+ ['MENU ⋯ DA PASTA','Arquivar pasta','','sem mudança'],
+ ['MENU ⋯ DA PASTA','Excluir pasta','','sem mudança'],
+ ['RODAPÉ','Arquivados / Lixeira','duas linhas de 46px + fio separador','sem mudança (ganham o passo novo da linha)'],
+ ['RODAPÉ','Restaurar (pasta arquivada) · Esvaziar lixeira','só dentro da vista','sem mudança'],
+ ['MODO BAIXAR','Selecionar tudo · caixinha por pasta · Salvar projeto inteiro · Baixar (n) · Cancelar','substitui a lista toda enquanto está ligado','sem mudança']
+];
+(function(){
+  var t=document.getElementById('inv');
+  var h='<tr><th>Onde</th><th>Botão</th><th>Como está hoje</th><th>Para onde vai</th></tr>';
+  INV.forEach(function(r){
+    h+='<tr><td><b>'+r[0]+'</b></td><td><b>'+r[1]+'</b></td><td class="sub">'+r[2]+'</td><td>'+r[3]+'</td></tr>';
+  });
+  t.innerHTML=h;
+})();
+
+/* ── controles ──────────────────────────────────────────────────────── */
+function virarTema(){
+  var e=document.documentElement.getAttribute('data-tema')==='escuro';
+  document.documentElement.setAttribute('data-tema',e?'claro':'escuro');
+  document.getElementById('btTema').textContent=e?'🌙 Tema escuro':'☀️ Tema claro';
+  document.getElementById('btTema').classList.toggle('on',!e);
+}
+function virarToque(){
+  document.body.classList.toggle('toque');
+  document.getElementById('btToque').classList.toggle('on',document.body.classList.contains('toque'));
+  setTimeout(medir,50);
+}
+function virarRaiox(){
+  document.body.classList.toggle('raiox');
+  document.getElementById('btRaio').classList.toggle('on',document.body.classList.contains('raiox'));
+}
+function setLarg(btn,px){
+  document.querySelectorAll('[data-larg]').forEach(function(b){b.classList.remove('on')});
+  btn.classList.add('on');
+  document.documentElement.style.setProperty('--painel',px+'px');
+  setTimeout(medir,50);
+}
+</script>
+</body>
+</html>

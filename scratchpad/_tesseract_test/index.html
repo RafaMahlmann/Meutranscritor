@@ -1,0 +1,36 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src https: http://localhost:* http://127.0.0.1:* blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'">
+<title>teste CSP</title>
+</head>
+<body>
+<div id="out">aguardando…</div>
+<script src="tesseract.min.js"></script>
+<script>
+async function roda(){
+  const t0 = performance.now();
+  try{
+    const worker = await Tesseract.createWorker('eng', 1, {
+      workerPath: 'worker.min.js',
+      corePath: 'tesseract-core-simd-lstm.wasm.js',
+      langPath: 'lang',
+      gzip: true,
+      logger: m => { window.__log = window.__log||[]; window.__log.push(m.status+':'+Math.round((m.progress||0)*100)); }
+    });
+    const t1 = performance.now();
+    const { data: { text } } = await worker.recognize('teste_limpo.png');
+    const t2 = performance.now();
+    await worker.terminate();
+    document.getElementById('out').textContent = JSON.stringify({ok:true, texto:text, msInit:(t1-t0).toFixed(0), msRecon:(t2-t1).toFixed(0)});
+    window.__resultado = {ok:true, texto:text, msInit:t1-t0, msRecon:t2-t1};
+  }catch(e){
+    document.getElementById('out').textContent = 'ERRO: '+e.message;
+    window.__resultado = {ok:false, erro:e.message};
+  }
+}
+roda();
+</script>
+</body>
+</html>

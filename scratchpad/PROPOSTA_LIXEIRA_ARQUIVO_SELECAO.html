@@ -1,0 +1,971 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vox · Lixeira, Arquivo e seleção múltipla — propostas</title>
+<style>
+:root{
+  --bg:#f2f2f7;--bg2:#ffffff;--bg3:rgba(255,255,255,0.7);
+  --bg-input:rgba(118,118,128,0.12);--bg-card:#ffffff;--border:rgba(0,0,0,0.07);
+  --border2:rgba(0,0,0,0.12);
+  --shadow-card:0 1px 3px rgba(0,0,0,0.07),0 5px 18px rgba(0,0,0,0.07);
+  --shadow-bar:0 2px 8px rgba(0,0,0,.10),0 18px 44px rgba(0,0,0,.16);
+  --text:#1d1d1f;--text2:#48484a;--text3:#8e8e93;--text4:#aeaeb2;
+  --accent:#10b981;--accent2:#059669;--accent-glow:rgba(16,185,129,0.18);
+  /* MEDIDO: o #10b981 sobre o branco do card dá 2,56:1 — reprova no mínimo de
+     3:1 que a WCAG 1.4.11 exige de elemento não-textual, e o anel de seleção é
+     exatamente isso (a única coisa que diz "marcado"). O #059669 dá 3,76:1.
+     No escuro o problema não existe: 6,26:1 sobre o #212124 do card. */
+  --anel-sel:#059669;
+  --danger:#ff3b30;--danger-glow:rgba(255,59,48,.12);--warning:#ff9500;
+  --radius-card:20px;--radius-btn:12px;
+  --font:'DM Sans',-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --curva:cubic-bezier(.22,1,.36,1);
+  --sel-tint:rgba(16,185,129,.055);
+  --barra-bg:#1d1d1f;--barra-tx:#f0f0f4;--barra-tx2:#a9a9b2;--barra-linha:rgba(255,255,255,.14);
+  --calha:32px;
+}
+[data-theme="dark"]{
+  --bg:#131315;--bg2:#202023;--bg3:rgba(32,32,35,0.7);
+  --bg-input:rgba(255,255,255,0.10);--bg-card:#212124;--border:rgba(255,255,255,0.11);
+  --border2:rgba(255,255,255,0.18);
+  --shadow-card:0 1px 3px rgba(0,0,0,0.55),0 6px 22px rgba(0,0,0,0.55);
+  --shadow-bar:0 2px 10px rgba(0,0,0,.6),0 20px 50px rgba(0,0,0,.65);
+  --text:#f0f0f4;--text2:#cfcfd4;--text3:#9d9da4;--text4:#8a8a93;
+  --sel-tint:rgba(16,185,129,.10);
+  --anel-sel:#10b981;
+  --barra-bg:#2b2b30;--barra-tx:#f0f0f4;--barra-tx2:#b0b0b8;--barra-linha:rgba(255,255,255,.13);
+  --danger:#ff6b60;--danger-glow:rgba(255,107,96,.16);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);
+  -webkit-font-smoothing:antialiased;line-height:1.5}
+svg{display:block}
+.ic{width:1em;height:1em;display:inline-flex;vertical-align:-.15em;flex:none}
+.ic svg{width:100%;height:100%}
+
+/* ─────────── documento ─────────── */
+.doc{max-width:1120px;margin:0 auto;padding:26px 18px 120px}
+.topo{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:6px}
+h1{font-size:23px;margin:0;letter-spacing:-.3px}
+.sub{color:var(--text3);font-size:13.5px;margin:4px 0 0;max-width:62ch}
+.topo-btns{margin-left:auto;display:flex;gap:8px}
+.mini{border:1px solid var(--border2);background:var(--bg2);color:var(--text2);
+  font-family:var(--font);font-size:12px;font-weight:700;padding:7px 12px;border-radius:20px;
+  cursor:pointer;display:inline-flex;align-items:center;gap:6px;
+  transition:transform .12s var(--curva),background .14s linear,color .14s linear}
+.mini:hover{color:var(--text)}
+.mini:active{transform:scale(.96)}
+
+h2{font-size:12px;letter-spacing:.9px;text-transform:uppercase;color:var(--text3);
+  margin:34px 0 12px;font-weight:800}
+.resumos{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;
+  align-items:start}
+.rz{background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:14px 15px;
+  box-shadow:var(--shadow-card);position:relative;overflow:hidden}
+.rz h3{margin:0 0 6px;font-size:14.5px;display:flex;align-items:center;gap:7px}
+.rz p{margin:0;font-size:12.8px;color:var(--text2);line-height:1.55}
+.rz .tag{font-size:10px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;
+  padding:2px 8px;border-radius:20px;background:var(--bg-input);color:var(--text3)}
+.rz.rec{border-color:color-mix(in srgb,var(--accent) 42%,transparent)}
+.rz.rec .tag{background:var(--accent-glow);color:var(--accent2)}
+[data-theme="dark"] .rz.rec .tag{color:var(--accent)}
+.rz.fix{border-color:color-mix(in srgb,var(--warning) 40%,transparent)}
+.rz.fix .tag{background:rgba(255,149,0,.16);color:#b26a00}
+[data-theme="dark"] .rz.fix .tag{color:var(--warning)}
+.rz ul{margin:8px 0 0;padding-left:17px;font-size:12.6px;color:var(--text2)}
+.rz li{margin:3px 0}
+kbd{font:inherit;font-size:11.5px;font-weight:700;background:var(--bg-input);
+  padding:1px 6px;border-radius:6px;color:var(--text2)}
+
+/* ─────────── palco ─────────── */
+.palco-wrap{margin-top:14px;background:var(--bg);border:1px solid var(--border2);
+  border-radius:22px;overflow:hidden;box-shadow:var(--shadow-card)}
+.abas{display:flex;gap:2px;padding:8px 8px 0;background:var(--bg2);
+  border-bottom:1px solid var(--border);flex-wrap:wrap}
+.aba{border:none;background:none;font-family:var(--font);font-size:12.5px;font-weight:700;
+  color:var(--text3);padding:9px 13px 10px;border-radius:11px 11px 0 0;cursor:pointer;
+  position:relative;transition:color .14s linear,transform .12s var(--curva)}
+.aba:hover{color:var(--text2)}
+.aba:active{transform:scale(.97)}
+.aba.on{color:var(--text)}
+.aba .fio{position:absolute;left:10px;right:10px;bottom:0;height:2.5px;border-radius:3px;
+  background:var(--accent);opacity:0;transform:scaleX(.4);transform-origin:50% 50%;
+  transition:opacity .18s linear,transform .32s var(--curva)}
+.aba.on .fio{opacity:1;transform:scaleX(1)}
+
+.palco{padding:0 0 18px;position:relative;min-height:520px}
+/* A barra flutua POR CIMA da lista (é o certo — ela acompanha a rolagem). Em
+   troca, a lista precisa de chão sobrando embaixo, senão o último card fica
+   permanentemente coberto. Sem transição de propósito: mexer em padding é
+   mexer em layout, e isso não se anima. */
+.palco.com-barra{padding-bottom:92px}
+/* o cabeçalho da vista apaga enquanto a barra ocupa o lugar dele — só opacidade,
+   sem tirar do fluxo, senão a lista inteira daria um pulo de 50px */
+.palco.barra-no-topo .vista-bar{opacity:0;pointer-events:none;
+  transition:opacity .18s linear}
+.vista-bar{transition:opacity .22s linear}
+@media(max-width:640px){.palco.com-barra{padding-bottom:126px}}
+
+/* barra da vista (cabeçalho da lista, como no app) */
+.vista-bar{display:flex;align-items:center;gap:9px;padding:13px 16px 11px;flex-wrap:wrap;
+  position:relative;z-index:3}
+.vista-nome{display:flex;align-items:center;gap:7px;font-size:15px;font-weight:800;letter-spacing:-.2px}
+.vista-nome .ic{font-size:16px;color:var(--text3)}
+.vista-cnt{font-size:11.5px;color:var(--text3);font-weight:600}
+.vista-troca{margin-left:auto;display:flex;gap:4px;background:var(--bg-input);
+  padding:3px;border-radius:12px}
+.vista-troca button{border:none;background:none;font-family:var(--font);font-size:11.5px;
+  font-weight:700;color:var(--text3);padding:5px 10px;border-radius:9px;cursor:pointer;
+  display:inline-flex;align-items:center;gap:5px;
+  transition:color .14s linear,background .16s linear,transform .12s var(--curva)}
+.vista-troca button:active{transform:scale(.96)}
+.vista-troca button.on{background:var(--bg2);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.07)}
+.vista-troca button .ic{font-size:13px}
+
+#btnSelecionar{border:1px solid var(--border2);background:var(--bg2);color:var(--text2);
+  font-family:var(--font);font-size:11.5px;font-weight:700;padding:6px 11px;border-radius:20px;
+  cursor:pointer;display:inline-flex;align-items:center;gap:6px;
+  transition:transform .12s var(--curva),color .14s linear,border-color .14s linear,opacity .2s linear}
+#btnSelecionar .ic{font-size:14px}
+#btnSelecionar:hover{color:var(--text);border-color:var(--text4)}
+#btnSelecionar:active{transform:scale(.96)}
+body[data-modo="B"] #btnSelecionar,body[data-modo="C"] #btnSelecionar{display:none}
+
+/* lista */
+.lista{display:flex;flex-direction:column;gap:13px;padding:0 16px}
+
+/* ─────────── card ─────────── */
+.card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-card);
+  box-shadow:var(--shadow-card);position:relative;
+  transition:background .18s linear,box-shadow .2s linear,transform .3s var(--curva),opacity .24s linear}
+.card.oculto{display:none}
+.card.saindo{transform:translateX(64px);opacity:0}
+.card .anel{position:absolute;inset:-1px;border-radius:var(--radius-card);pointer-events:none;
+  border:2px solid var(--anel-sel);opacity:0;transform:scale(1.012);
+  transition:opacity .2s linear,transform .3s var(--curva)}
+.card.marcado .anel{opacity:1;transform:scale(1)}
+/* A tinta sozinha é um sussurro (1,08:1 sobre o branco) — quem grita é o anel e
+   a caixinha cheia. A tinta só existe pra linha não ficar "branca com moldura". */
+.card.marcado{background:color-mix(in srgb,var(--accent) 7%,var(--bg-card))}
+[data-theme="dark"] .card.marcado{background:color-mix(in srgb,var(--accent) 10%,var(--bg-card))}
+
+.ch{display:flex;align-items:flex-start;padding:0 8px 0 4px;border-bottom:1px solid var(--border);
+  flex-wrap:wrap}
+
+/* A CALHA — mesmo lugar da alça de arrastar do app real */
+.calha{position:relative;width:var(--calha);height:44px;flex:none;display:flex;
+  align-items:center;justify-content:center;
+  transition:width .26s var(--curva)}
+.grip{position:absolute;color:var(--text4);font-size:16px;opacity:.55;
+  transition:opacity .18s linear,transform .26s var(--curva)}
+.grip .ic{font-size:16px}
+/* MEDIDO: com o --border2 do app (rgba(0,0,0,.12)) a caixa vazia dá 1,32:1
+   sobre o branco do card — invisível. O --text3 (#8e8e93) dá 3,27:1 e passa no
+   mínimo de 3:1 da WCAG 1.4.11. Uma caixa de marcar que não se vê não é
+   discrição, é ausência. */
+.cbx{position:absolute;width:19px;height:19px;border-radius:6px;border:1.6px solid var(--text3);
+  background:var(--bg2);cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;
+  color:#fff;opacity:0;transform:translateX(-7px) scale(.9);pointer-events:none;
+  transition:opacity .2s linear,transform .28s var(--curva),background .16s linear,border-color .16s linear}
+.cbx::after{content:'';position:absolute;top:50%;left:50%;width:44px;height:44px;
+  transform:translate(-50%,-50%)}
+.cbx .ic{font-size:13px;opacity:0;transform:scale(.5);
+  transition:opacity .14s linear,transform .26s var(--curva)}
+.cbx:active{transform:translateX(0) scale(.9)}
+.card.marcado .cbx{background:var(--anel-sel);border-color:var(--anel-sel)}
+.card.marcado .cbx .ic{opacity:1;transform:scale(1)}
+/* visível: modo seleção (A/B) ou sempre (C) */
+body.sel-on .cbx,body[data-modo="C"] .cbx{opacity:1;transform:translateX(0) scale(1);pointer-events:auto}
+body.sel-on .grip,body[data-modo="C"] .grip{opacity:0;transform:translateX(7px)}
+/* A proposta C NÃO consegue ser discreta e visível ao mesmo tempo: a 42% de
+   opacidade a caixa cai pra 1,13:1 sobre o branco e some. Então na C ela fica
+   inteira, sempre — e esse é o preço dela, não um detalhe de ajuste. */
+body[data-modo="C"] .cbx{opacity:1}
+/* B: só no hover, até a primeira marca */
+body[data-modo="B"]:not(.sel-on) .cbx{opacity:0;pointer-events:auto;transform:translateX(-7px) scale(.9)}
+body[data-modo="B"]:not(.sel-on) .card:hover .cbx{opacity:1;transform:translateX(0) scale(1)}
+body[data-modo="B"]:not(.sel-on) .card:hover .grip{opacity:0}
+
+.ch-left{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1;min-width:0;min-height:44px;
+  padding:2px 0}
+.badge{font-size:10px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;padding:2px 8px;
+  border-radius:20px;background:var(--accent-glow);color:var(--accent2);flex:none}
+[data-theme="dark"] .badge{color:var(--accent)}
+.nome{font-size:11.5px;font-weight:700;color:var(--text2);white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;min-width:0}
+.ts{font-size:11px;color:var(--text3);font-weight:500;flex:none}
+/* No app real o grupo de controles mora na PONTA DIREITA do cabeçalho: a
+   .cdot-wrap tem order:9 e margin-left:auto, e o .ch-del-btn vem em order:10.
+   A pílula Restaurar entra nesse mesmo grupo, no lugar exato em que a pasta
+   já põe a dela (nome … prazo · Restaurar). */
+.ch-dir{display:flex;align-items:center;gap:6px;margin-left:auto;flex-wrap:wrap;
+  justify-content:flex-end;min-width:0}
+/* display:contents — o slot existe só pra ser um ponto de inserção; quem
+   participa do flex são o prazo e a pílula, não a casca. */
+.restaurar-slot{display:contents}
+.dot{width:15px;height:15px;border-radius:50%;border:1.5px solid var(--border2);flex:none}
+.dot[data-c]{border-color:transparent}
+.corpo{padding:11px 14px 13px 14px;font-size:13.5px;color:var(--text2);line-height:1.65}
+.corpo em{font-style:normal;color:var(--text4)}
+
+/* botões da direita do cabeçalho */
+.ch-btn{position:relative;width:22px;height:22px;flex:none;display:inline-flex;align-items:center;
+  justify-content:center;border:none;background:none;border-radius:7px;color:var(--text4);
+  cursor:pointer;padding:0;font-size:12px;
+  transition:background .13s linear,color .13s linear,transform .12s var(--curva)}
+.ch-btn::after{content:'';position:absolute;top:50%;left:50%;width:44px;height:44px;transform:translate(-50%,-50%)}
+.ch-btn .ic{font-size:12px}
+.ch-btn:active{transform:scale(.88)}
+.ch-btn.del:hover{background:var(--danger-glow);color:var(--danger)}
+.ch-btn.arq:hover{background:var(--bg-input);color:var(--text2)}
+body[data-arq="off"] .ch-btn.arq{display:none}
+
+/* pílula Restaurar — mesma peça da pasta (.folder-desarq) */
+/* MEDIDO: a pílula desenhada tem 25px de altura. A .folder-desarq do app hoje
+   tem ~22 e nunca ganhou alvo de toque — aqui ela ganha os 44px que o próprio
+   Vox promete em --card-tap-min, pelo mesmo truque de pseudo-elemento
+   invisível que o .ch-del-btn já usa. */
+.pill{position:relative;border:1px solid var(--border2);background:none;color:var(--accent2);
+  font-family:var(--font);
+  font-size:11px;font-weight:800;padding:4px 10px 4px 8px;border-radius:20px;cursor:pointer;flex:none;
+  display:inline-flex;align-items:center;gap:5px;
+  transition:background .13s linear,transform .12s var(--curva),border-color .13s linear}
+.pill::after{content:'';position:absolute;top:50%;left:0;right:0;height:44px;transform:translateY(-50%)}
+[data-theme="dark"] .pill{color:var(--accent)}
+.pill .ic{font-size:12px}
+.pill:hover{background:var(--accent-glow);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+.pill:active{transform:scale(.96)}
+.prazo{font-size:10px;font-weight:800;letter-spacing:.3px;padding:2px 7px;border-radius:20px;
+  background:rgba(255,149,0,.15);color:#a35f00;flex:none}
+[data-theme="dark"] .prazo{color:var(--warning)}
+.prazo.urgente{background:var(--danger-glow);color:var(--danger)}
+
+/* bandeja de duas escolhas que nasce do "x" */
+.bandeja{position:absolute;z-index:40;background:var(--bg2);border:1px solid var(--border2);
+  border-radius:14px;box-shadow:var(--shadow-bar);padding:5px;display:flex;flex-direction:column;
+  gap:2px;min-width:172px;transform-origin:var(--ox,100%) var(--oy,0%);
+  opacity:0;transform:scale(.94);transition:opacity .16s linear,transform .3s var(--curva)}
+.bandeja.on{opacity:1;transform:scale(1)}
+.bandeja button{border:none;background:none;font-family:var(--font);font-size:13px;font-weight:600;
+  color:var(--text);padding:9px 11px;border-radius:10px;cursor:pointer;text-align:left;
+  display:flex;align-items:center;gap:9px;transition:background .12s linear}
+.bandeja button .ic{font-size:15px;color:var(--text3)}
+.bandeja button:hover{background:var(--bg-input)}
+.bandeja button small{display:block;font-size:10.5px;font-weight:500;color:var(--text3);margin-top:1px}
+.bandeja .sep{height:1px;background:var(--border);margin:3px 6px}
+
+/* ─────────── barra de ações ─────────── */
+.barra{position:absolute;left:50%;z-index:30;display:flex;align-items:center;gap:7px;
+  background:var(--barra-bg);color:var(--barra-tx);border-radius:17px;padding:8px 9px 8px 13px;
+  box-shadow:var(--shadow-bar);pointer-events:none;
+  opacity:0;transition:opacity .2s linear,transform .34s var(--curva)}
+.barra.baixo{bottom:16px;transform:translate(-50%,14px)}
+/* No modo B a barra não flutua: ela TOMA a linha do cabeçalho da vista, de
+   ponta a ponta. Uma barra estreita ali deixaria o "Trabalho · 3 cards"
+   espiando pelas beiradas — dois cabeçalhos ao mesmo tempo. */
+.barra.topo{top:9px;left:16px;right:16px;transform:translateY(-12px)}
+.barra.on{opacity:1;pointer-events:auto}
+.barra.baixo.on{transform:translate(-50%,0)}
+.barra.topo.on{transform:translateY(0)}
+[data-theme="dark"] .barra{border:1px solid var(--barra-linha)}
+.b-cnt{display:flex;align-items:baseline;gap:5px;font-size:13px;font-weight:700;padding-right:3px;
+  white-space:nowrap}
+/* MEDIDO: a caixa tinha 14,9px de altura e o line-box do dígito 19,5px (13px de
+   fonte × line-height 1.5 herdado do body). Com overflow:hidden, o topo do "2"
+   era cortado e ele virava um rabisco. O flex centraliza sem depender do
+   line-height herdado — e é o que faz o truque do dígito deslizante funcionar. */
+.b-num{position:relative;display:inline-block;min-width:.72em;height:1.25em;overflow:hidden;
+  font-variant-numeric:tabular-nums;line-height:1}
+.b-num i{position:absolute;inset:0;font-style:normal;line-height:1;
+  display:flex;align-items:center;justify-content:center;
+  transition:transform .26s var(--curva),opacity .2s linear}
+.b-num i.sobe{transform:translateY(-100%);opacity:0}
+.b-num i.entra{transform:translateY(100%);opacity:0}
+.b-cnt small{font-size:11.5px;font-weight:600;color:var(--barra-tx2)}
+.b-sep{width:1px;height:22px;background:var(--barra-linha);flex:none}
+/* Ordem explícita: no desktop é uma fila só; em 360px a .b-quebra vira um item
+   de flex-basis:100% e altura zero, e empurra os verbos pra segunda linha —
+   mesmo truque que o .ch::after do app já usa pra separar nome de meta. */
+.b-cnt{order:1}
+.barra [data-a="tudo"]{order:2}
+.b-quebra{display:none;order:4}
+.b-acts{order:5;display:flex;align-items:center;gap:7px}
+.b-sair{order:9}
+.b-act{border:none;background:rgba(255,255,255,.09);color:var(--barra-tx);font-family:var(--font);
+  font-size:12.5px;font-weight:700;padding:8px 12px;border-radius:11px;cursor:pointer;
+  display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+  transition:background .14s linear,transform .12s var(--curva),color .14s linear}
+.b-act .ic{font-size:14px}
+.b-act:hover{background:rgba(255,255,255,.17)}
+.b-act:active{transform:scale(.965)}
+.b-act.perigo:hover{background:rgba(255,90,80,.26);color:#ffd9d5}
+.b-act.fantasma{background:none;color:var(--barra-tx2);padding:8px 9px}
+.b-act.fantasma:hover{background:rgba(255,255,255,.1);color:var(--barra-tx)}
+.b-conf{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700}
+.b-conf .aviso{color:#ffb0a9;display:flex;align-items:center;gap:7px}
+.b-conf .aviso .ic{font-size:15px}
+.barra.perigo{background:#5c1a16}
+[data-theme="dark"] .barra.perigo{background:#4a1512}
+
+/* toast */
+.toast{position:absolute;left:50%;bottom:16px;transform:translate(-50%,16px);z-index:50;
+  display:flex;align-items:center;gap:11px;background:var(--barra-bg);color:var(--barra-tx);
+  border-radius:15px;padding:11px 11px 11px 15px;box-shadow:var(--shadow-bar);
+  font-size:12.8px;font-weight:600;opacity:0;pointer-events:none;max-width:calc(100% - 32px);
+  transition:opacity .2s linear,transform .34s var(--curva)}
+.toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+/* ACHADO MEDINDO (print): barra e toast nascem os dois em bottom:16px e se
+   sobrepõem — o Desfazer fica escondido atrás da confirmação vermelha justo
+   quando ele mais importa. Com a barra em cena, o toast sobe pra cima dela.
+   Isso vale pro app de verdade: lá o toast é global e não sabe da barra. */
+.palco.com-barra .toast{bottom:76px}
+[data-theme="dark"] .toast{border:1px solid var(--barra-linha)}
+.toast .ic{font-size:16px;color:var(--accent);flex:none}
+.toast .msg{min-width:0}
+.toast button{border:none;background:rgba(255,255,255,.14);color:var(--barra-tx);font-family:var(--font);
+  font-size:12px;font-weight:800;padding:7px 12px;border-radius:10px;cursor:pointer;flex:none;
+  transition:background .14s linear,transform .12s var(--curva)}
+.toast button:hover{background:rgba(255,255,255,.24)}
+.toast button:active{transform:scale(.96)}
+
+.vazio{padding:40px 16px;text-align:center;color:var(--text3);font-size:13px}
+
+/* recado fixo da demo do Mural — vive fora do palco, então é fixed */
+.recado{position:fixed;left:50%;bottom:18px;z-index:90;display:flex;align-items:center;gap:11px;
+  background:var(--barra-bg);color:var(--barra-tx);border-radius:15px;padding:11px 11px 11px 15px;
+  box-shadow:var(--shadow-bar);font-size:12.8px;font-weight:600;max-width:min(560px,calc(100vw - 24px));
+  opacity:0;pointer-events:none;transform:translate(-50%,16px);
+  transition:opacity .2s linear,transform .34s var(--curva)}
+.recado.on{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+.recado .ic{font-size:17px;color:var(--accent);flex:none}
+.recado.ruim{background:#5c1a16}
+.recado.ruim .ic{color:#ff9a92}
+.recado button{border:none;background:rgba(255,255,255,.14);color:var(--barra-tx);font-family:var(--font);
+  font-size:12px;font-weight:800;padding:7px 12px;border-radius:10px;cursor:pointer;flex:none;
+  transition:background .14s linear,transform .12s var(--curva)}
+.recado button:hover{background:rgba(255,255,255,.24)}
+.recado button:active{transform:scale(.96)}
+
+/* nota de rodapé do palco */
+.dica{margin:14px 16px 0;font-size:12.2px;color:var(--text3);display:flex;gap:9px;align-items:flex-start;
+  background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:11px 13px}
+.dica .ic{font-size:15px;color:var(--text4);flex:none;margin-top:1px}
+.dica b{color:var(--text2)}
+
+/* tabela de contexto */
+table{width:100%;border-collapse:collapse;font-size:12.8px;background:var(--bg2);
+  border:1px solid var(--border);border-radius:14px;overflow:hidden}
+th,td{text-align:left;padding:10px 13px;border-bottom:1px solid var(--border);vertical-align:top}
+th{font-size:10.5px;text-transform:uppercase;letter-spacing:.7px;color:var(--text3);background:var(--bg)}
+tr:last-child td{border-bottom:none}
+td b{color:var(--text)}
+.no{color:var(--text4)}
+
+/* ── comparação Mural: hoje × proposta ── */
+.conserto{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px}
+.cs-col{display:flex;flex-direction:column;gap:9px}
+.cs-rot{font-size:10.5px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;
+  padding:3px 10px;border-radius:20px;align-self:flex-start}
+.cs-rot.ruim{background:var(--danger-glow);color:var(--danger)}
+.cs-rot.bom{background:var(--accent-glow);color:var(--accent2)}
+[data-theme="dark"] .cs-rot.bom{color:var(--accent)}
+.cs-tx{margin:0;font-size:12.6px;color:var(--text2);line-height:1.55}
+/* O Mural é sempre escuro no app, mesmo no tema claro — por isso ele não usa
+   as variáveis de tema aqui. */
+.orb{background:#16161a;border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:11px}
+.orb-ficha{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08);
+  border-radius:12px;padding:10px 12px 11px}
+.orb-nm{font-size:13px;font-weight:700;color:#f0f0f4}
+.orb-pv{font-size:11.8px;color:#a0a0a8;margin-top:3px;line-height:1.5}
+.orb-acoes{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.orb-acoes button{appearance:none;border:1px solid rgba(255,255,255,.13);border-radius:8px;
+  background:rgba(255,255,255,.06);color:#c8c8d0;cursor:pointer;font-family:var(--font);
+  font-size:11px;font-weight:600;padding:5px 9px;display:inline-flex;align-items:center;gap:5px;
+  transition:background .15s var(--curva),color .15s var(--curva),transform .12s var(--curva)}
+.orb-acoes button .ic{font-size:13px}
+.orb-acoes button:hover{background:rgba(255,255,255,.12);color:#f0f0f4}
+.orb-acoes button:active{transform:scale(.96)}
+.orb-acoes .orb-del{padding:5px 7px}
+.orb-acoes .orb-del:hover{color:#ff8b83;border-color:rgba(255,139,131,.4)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;
+  background:var(--bg-input);padding:1px 5px;border-radius:5px}
+
+.lacunas{list-style:none;padding:0;margin:0;display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:10px}
+.lacunas li{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:12px 14px;
+  font-size:12.7px;color:var(--text2)}
+.lacunas li b{display:block;color:var(--text);font-size:13.2px;margin-bottom:3px}
+.lacunas li.bug{border-color:color-mix(in srgb,var(--danger) 40%,transparent)}
+.lacunas li.bug b{color:var(--danger)}
+
+@media(max-width:640px){
+  .doc{padding:18px 12px 100px}
+  h1{font-size:19px}
+  .vista-troca{margin-left:0;width:100%;order:5}
+  /* MEDIDO em 360px: numa fila só a barra pedia 561px e tinha 310 — o botão de
+     sair e o "Mover para…" ficavam fora da tela. Duas linhas resolve sem
+     esconder nada importante; o "Mover para…" desce pro "⋯", que é o que as
+     referências de bulk action recomendam pro que não cabe. */
+  .barra{left:10px;right:10px;transform:none!important;border-radius:16px;
+    flex-wrap:wrap;row-gap:7px;gap:6px;padding:9px 10px}
+  .barra.baixo{bottom:12px}
+  .barra.on{transform:none}
+  .b-cnt{margin-right:auto;padding-right:0}
+  .b-quebra{display:block;flex-basis:100%;height:0}
+  .b-acts{flex-basis:100%;justify-content:stretch;gap:6px}
+  .b-acts .b-act{flex:1;justify-content:center;padding:9px 8px}
+  /* o "⋯" não é um verbo: não merece a mesma fatia que Arquivar e Excluir */
+  .b-acts .b-act.fantasma{flex:0 0 44px;padding:9px 0}
+  .b-sair{order:3}
+  .barra .b-sep{display:none}
+  .barra [data-a="mover"]{display:none}
+  .barra.perigo{flex-wrap:wrap}
+  .b-conf{flex-basis:100%}
+  .toast{left:12px;right:12px;transform:translateY(16px)}
+  .toast.on{transform:translateY(0)}
+  .lista{padding:0 12px}
+}
+@media(prefers-reduced-motion:reduce){
+  *{transition-duration:.01ms!important;animation-duration:.01ms!important}
+}
+</style>
+</head>
+<body data-modo="A" data-arq="on" data-xmodo="direto">
+<div class="doc">
+
+<div class="topo">
+  <div>
+    <h1>Excluir, arquivar, restaurar e selecionar vários</h1>
+    <p class="sub">Três jeitos de resolver a mesma coisa, mais um bloco de consertos que vale em qualquer um dos três. Tudo aqui é clicável — marque cards, troque de vista, restaure.</p>
+  </div>
+  <div class="topo-btns">
+    <button class="mini" id="btnTema"><span class="ic" id="icTema"></span><span id="txTema">Escuro</span></button>
+  </div>
+</div>
+
+<h2>Em uma frase cada</h2>
+<div class="resumos">
+
+  <div class="rz fix">
+    <h3><span class="tag">vale pras 3</span></h3>
+    <p><b>Os consertos.</b> O card ganha uma pílula <b>Restaurar</b> dentro da Lixeira e do Arquivo (a mesma pílula que a pasta já tem). O Mural e o Fluxograma param de apagar pra sempre e passam a mandar pra lixeira, com Desfazer. E ganham <b>Arquivar</b> do lado do excluir, como o resto do app.</p>
+  </div>
+
+  <div class="rz rec">
+    <h3><span class="tag">recomendada</span> A · Selecionar declarado</h3>
+    <p>Um botão <b>Selecionar</b> mora ao lado do nome da vista. Clicou, todo card mostra uma caixinha na calha da alça de arrastar. A barra preta sobe de baixo com a conta e os verbos. Segurar um card também entra no modo, como atalho de quem já sabe.</p>
+    <p style="margin-top:8px"><b>Por que esta:</b> é a única das três que funciona igual no computador e no telefone, sem depender de gesto escondido nem de enfeite permanente. E a barra embaixo cai no alcance do polegar.</p>
+  </div>
+
+  <div class="rz">
+    <h3>B · Sem modo, marca na hora</h3>
+    <p>Nenhum botão novo: a caixinha aparece quando o mouse passa por cima do card. Marcou a primeira, todas as outras acendem. A barra toma o lugar do cabeçalho da vista, no topo — jeito do Gmail.</p>
+    <p style="margin-top:8px"><b>O custo, dito na cara:</b> no celular não existe passar o mouse. A única porta vira segurar o card por meio segundo — e gesto escondido é gesto que ninguém acha sozinho. Como o Rafa usa muito no telefone, essa é a fraqueza real da B.</p>
+  </div>
+
+  <div class="rz">
+    <h3>C · Caixinha sempre lá</h3>
+    <p>A caixinha vive na calha o tempo todo. Não existe modo pra entrar nem gesto pra descobrir: é só clicar. É a mais fácil de aprender das três.</p>
+    <p style="margin-top:8px"><b>O custo, medido:</b> tentei deixá-la apagadinha (42%) e o contraste caiu pra 1,13:1 sobre o branco do card — some. Pra ela existir de verdade precisa de 3,27:1, ou seja, <b>visível o tempo todo</b>. Aí some a alça de arrastar (as duas não cabem no mesmo canto) e todo card ganha um controle permanente que 95% do tempo não serve pra nada.</p>
+  </div>
+</div>
+
+<h2>Experimente</h2>
+<div class="palco-wrap">
+  <div class="abas">
+    <button class="aba on" data-modo="A">A · Selecionar declarado<span class="fio"></span></button>
+    <button class="aba" data-modo="B">B · Sem modo<span class="fio"></span></button>
+    <button class="aba" data-modo="C">C · Caixinha sempre lá<span class="fio"></span></button>
+  </div>
+
+  <div class="palco" id="palco">
+    <div class="vista-bar">
+      <span class="vista-nome"><span class="ic" id="icVista"></span><span id="nomeVista">Trabalho</span></span>
+      <span class="vista-cnt" id="cntVista">3 cards</span>
+      <button id="btnSelecionar"><span class="ic" data-ico="checkSquare"></span>Selecionar</button>
+      <div class="vista-troca">
+        <button data-vista="pasta" class="on"><span class="ic" data-ico="folder"></span>Pasta</button>
+        <button data-vista="lix"><span class="ic" data-ico="trash"></span>Lixeira</button>
+        <button data-vista="arq"><span class="ic" data-ico="archive"></span>Arquivo</button>
+      </div>
+    </div>
+
+    <div class="lista" id="lista"></div>
+    <div class="vazio" id="vazio" hidden>Nada por aqui.</div>
+
+    <div class="dica" id="dica"><span class="ic" data-ico="bulb"></span><span id="dicaTx"></span></div>
+
+    <div class="barra baixo" id="barra"></div>
+    <div class="toast" id="toast"><span class="ic" data-ico="check"></span><span class="msg" id="toastMsg"></span><button id="toastBtn">Desfazer</button></div>
+  </div>
+</div>
+
+<h2>O conserto do Mural e da lista do Fluxograma</h2>
+<div class="conserto">
+  <div class="cs-col">
+    <div class="cs-rot ruim">Hoje</div>
+    <div class="orb">
+      <div class="orb-ficha">
+        <div class="orb-nm">Reunião com a Ana — orçamento</div>
+        <div class="orb-pv">Ela pediu pra revisar o orçamento até sexta…</div>
+        <div class="orb-acoes">
+          <button type="button" id="orbVelhoFloat"><span class="ic" data-ico="expand"></span>Abrir flutuante</button>
+          <button type="button" class="orb-del" id="orbVelhoDel" title="Excluir"><span class="ic" data-ico="trash"></span></button>
+        </div>
+      </div>
+    </div>
+    <p class="cs-tx">Duas ações só. O lixo chama a função de apagar <b>definitivo</b> — a mesma que a lixeira usa por dentro. Um aviso do navegador na frente, e acabou: <b>não vai pra lixeira, some</b>. Depois não tem Desfazer nenhum.</p>
+  </div>
+  <div class="cs-col">
+    <div class="cs-rot bom">Proposta</div>
+    <div class="orb">
+      <div class="orb-ficha">
+        <div class="orb-nm">Reunião com a Ana — orçamento</div>
+        <div class="orb-pv">Ela pediu pra revisar o orçamento até sexta…</div>
+        <div class="orb-acoes">
+          <button type="button" id="orbNovoFloat"><span class="ic" data-ico="expand"></span>Abrir flutuante</button>
+          <button type="button" id="orbNovoArq"><span class="ic" data-ico="archive"></span>Arquivar</button>
+          <button type="button" class="orb-del" id="orbNovoDel" title="Excluir"><span class="ic" data-ico="trash"></span></button>
+        </div>
+      </div>
+    </div>
+    <p class="cs-tx">Três ações, as mesmas que a lista principal oferece. O lixo passa a mandar <b>pra lixeira</b>, sem perguntar, com Desfazer na hora — igualzinho ao "x" do card. E <b>Arquivar</b> aparece, que ali nunca existiu.</p>
+  </div>
+</div>
+<div class="dica" style="margin:12px 0 0"><span class="ic" data-ico="bulb"></span><span>Clique nos dois botões de lixo acima pra sentir a diferença. Uma linha de código separa uma coisa da outra: <b>trocar <code>doDelete(id)</code> por <code>paraLixeira(id)</code></b> nas duas funções (<code>_orbMuralExcluir</code> e <code>_fcExcluirCard</code>), e tirar o <code>confirm()</code> junto, que deixa de fazer sentido quando a ação tem volta.</span></div>
+
+<h2>A pergunta em aberto — o que o "x" do card faz</h2>
+<div class="resumos">
+  <div class="rz rec">
+    <h3><span class="tag">minha recomendação</span></h3>
+    <p>Um card só continua sem pergunta: um toque manda pra lixeira e o Desfazer fica 6 segundos na tela. Isso preserva a decisão de 19/08 ("essa função tem que ser sempre fácil"). O que muda é que <b>Arquivar sai do menu escondido</b> e vira um botão visível ao lado do x — a escolha passa a existir <i>sem virar pergunta</i>.</p>
+    <p style="margin-top:8px">Em lote a escolha também não é pergunta: a barra tem <b>Arquivar</b> e <b>Excluir</b> como botões separados. Só o que não tem volta (<b>Apagar de vez</b>, dentro da Lixeira) pede confirmação — e ela acontece dentro da própria barra, com o número na frente.</p>
+  </div>
+  <div class="rz">
+    <h3>A outra leitura</h3>
+    <p>Se o Rafa quiser mesmo a pergunta no card único, ela não precisa ser um "tem certeza?": pode ser uma bandeja de duas escolhas que <b>nasce do próprio x</b> — Arquivar ou Lixeira. Custa um toque a mais na ação mais frequente do app, e isso contraria 19/08. Ligue abaixo e sinta a diferença nos dois.</p>
+    <div style="margin-top:10px;display:flex;gap:7px;flex-wrap:wrap">
+      <button class="mini xm on" data-x="direto">x = lixeira direto</button>
+      <button class="mini xm" data-x="bandeja">x = bandeja de 2 escolhas</button>
+    </div>
+  </div>
+  <div class="rz">
+    <h3>Arquivar ao lado do x</h3>
+    <p>O botão de arquivar no cabeçalho do card resolve o que o Rafa está sentindo sem cobrar toque nenhum. Medi no cabeçalho real em 360px: cabe. Desligue aqui pra comparar.</p>
+    <div style="margin-top:10px;display:flex;gap:7px;flex-wrap:wrap">
+      <button class="mini am on" data-arq="on">com Arquivar</button>
+      <button class="mini am" data-arq="off">sem Arquivar</button>
+    </div>
+  </div>
+</div>
+
+<h2>O que cada vista oferece em lote</h2>
+<table>
+  <tr><th>Vista</th><th>Ações na barra</th><th>Pergunta?</th><th>Desfazer</th></tr>
+  <tr><td><b>Pasta / Tudo</b></td><td>Arquivar · Excluir · Mover para… · <span class="no">(mais: tirar etiqueta)</span></td><td class="no">não — o verbo é a escolha</td><td>toast único do lote inteiro</td></tr>
+  <tr><td><b>Lixeira</b></td><td>Restaurar · Apagar de vez</td><td><b>só o "apagar de vez"</b>, dentro da própria barra</td><td>só no Restaurar (apagar de vez não tem)</td></tr>
+  <tr><td><b>Arquivo</b></td><td>Restaurar · Excluir · Mover para…</td><td class="no">não</td><td>toast único do lote inteiro</td></tr>
+  <tr><td><b>Busca</b></td><td>igual à Pasta — sai de graça, a busca usa a mesma lista</td><td class="no">não</td><td>toast único</td></tr>
+  <tr><td><b>Mural / Fluxograma</b></td><td class="no">nenhuma — só o conserto (arquivar + lixeira em vez de sumiço)</td><td class="no">—</td><td>toast</td></tr>
+  <tr><td><b>Calendário</b></td><td class="no">nenhuma — hoje nem excluir tem ali</td><td class="no">—</td><td>—</td></tr>
+</table>
+
+<h2>Coisas que ninguém pediu, e que fazem parte disso</h2>
+<ul class="lacunas">
+  <li class="bug"><b>Arrastar o card de lado arquiva — inclusive dentro da Lixeira</b>O gesto de deslizar não olha em que vista está. Deslizar um card já arquivado diz "Card arquivado" e não muda nada; deslizar um card da lixeira arquiva um card que continua na lixeira. Dentro dessas duas vistas, deslizar deveria ser <i>Restaurar</i>.</li>
+  <li class="bug"><b>Mural e Fluxograma apagam pra sempre</b>Os dois chamam a função de apagar definitivo, com só um aviso do navegador na frente. O resto do app treinou a esperar lixeira. Isso é o conserto mais urgente da lista.</li>
+  <li><b>O card na lixeira não mostra prazo nenhum</b>A pasta mostra "3d" na última semana. O card guarda a data e não diz nada. Mesma pílula, mesma regra.</li>
+  <li><b>Card arquivado achado na busca não tem volta</b>Ele aparece com um selinho no canto, que é só desenho e não aceita clique. A mesma pílula Restaurar resolve.</li>
+  <li><b>"Esvaziar lixeira" usa a janelinha do navegador</b>A única porta sem volta do app inteiro é guardada por um aviso que no celular pode nem aparecer. Merece a confirmação de dentro do app, com o número.</li>
+  <li><b>A seleção precisa sobreviver ao redesenho</b>A lista é redesenhada o tempo todo. A marca tem que morar numa lista de ids no código, não só na aparência do card — e não pode entrar no histórico salvo, que é de conteúdo, não de sessão.</li>
+  <li><b>Trocar de pasta com coisa marcada</b>Sugestão: mudar de vista limpa a seleção em silêncio; o filtro de cor mantém, mas a barra avisa "2 fora do filtro".</li>
+  <li><b>Desfazer um Restaurar em lote</b>Cada card volta pra pasta em que estava — o código já sabe fazer isso no menu da etiqueta, e o mesmo cuidado precisa valer aqui.</li>
+  <li><b>Modo Documento não entra</b>Ali é um card por vez. O botão Selecionar não deve nem aparecer.</li>
+  <li><b>No app a barra tem que ser <code>fixed</code>, não <code>absolute</code></b>Aqui na maquete ela mora dentro do palco pra não flutuar sobre o texto da proposta. No Vox ela precisa estar grudada no rodapé da <i>tela</i>, senão some da vista assim que a pessoa rola a lista — e some justo quando ela está escolhendo o quinto card.</li>
+  <li><b>Contraste do que marca</b>Dois números que só apareceram medindo: o verde <code>#10b981</code> como anel de seleção dá 2,56:1 sobre o card branco (reprova nos 3:1 da WCAG para elemento não-textual) — trocado pelo <code>#059669</code>, 3,76:1. E a caixa vazia com o <code>--border2</code> do app dá 1,32:1: some. Precisa do <code>--text3</code>, 3,27:1.</li>
+</ul>
+
+<h2>Ícones novos (SVG de linha, 24×24, traço 2 — nenhum emoji)</h2>
+<div class="resumos" id="galeria"></div>
+
+</div>
+
+<script>
+/* ═══════════ ícones ═══════════ */
+const S='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
+const ICO={
+  // já existem no app
+  trash:S+'<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
+  archive:S+'<polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5" rx="1"/><line x1="10" y1="12" x2="14" y2="12"/></svg>',
+  folder:S+'<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
+  close:S+'<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+  check:S+'<polyline points="20 6 9 17 4 12"/></svg>',
+  checkSquare:S+'<polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
+  grip:'<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="9" cy="5" r="1.2"/><circle cx="15" cy="5" r="1.2"/><circle cx="9" cy="12" r="1.2"/><circle cx="15" cy="12" r="1.2"/><circle cx="9" cy="19" r="1.2"/><circle cx="15" cy="19" r="1.2"/></svg>',
+  more:'<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>',
+  bulb:S+'<path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V18h8v-3.3A7 7 0 0 0 12 2z"/></svg>',
+  expand:S+'<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>',
+  sun:S+'<circle cx="12" cy="12" r="4.2"/><line x1="12" y1="1.5" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22.5"/><line x1="4.2" y1="4.2" x2="6" y2="6"/><line x1="18" y1="18" x2="19.8" y2="19.8"/><line x1="1.5" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22.5" y2="12"/><line x1="4.2" y1="19.8" x2="6" y2="18"/><line x1="18" y1="6" x2="19.8" y2="4.2"/></svg>',
+  moon:S+'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
+  // NOVOS
+  restaurar:S+'<polyline points="2 5 2 11 8 11"/><path d="M4.2 15.5a8.5 8.5 0 1 0 1.9-8.9L2 11"/></svg>',
+  selecionarTudo:S+'<polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
+  quadroVazio:S+'<rect x="3" y="3" width="18" height="18" rx="3"/></svg>',
+  limparSel:S+'<rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="12" x2="15" y2="12"/></svg>',
+  alerta:S+'<path d="M10.3 3.6 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
+};
+document.querySelectorAll('[data-ico]').forEach(e=>e.innerHTML=ICO[e.dataset.ico]||'');
+
+const GALERIA=[
+  ['restaurar','Restaurar','Seta voltando. Não é o Desfazer (que é uma seta reta) nem o Recarregar (que é círculo fechado): esta abre a volta e para.'],
+  ['selecionarTudo','Selecionar / Selecionar tudo','O checkSquare que o app já tem, reaproveitado.'],
+  ['quadroVazio','Caixa vazia','O estado não-marcado da caixinha. Desenhada em CSS no card, mas é este o símbolo no menu.'],
+  ['limparSel','Limpar seleção','Caixa com um traço — "nem marcado nem desmarcado".'],
+  ['alerta','Aviso do sem-volta','Só aparece na barra vermelha do "apagar de vez". Em nenhum outro lugar.']
+];
+document.getElementById('galeria').innerHTML=GALERIA.map(([k,n,d])=>
+  `<div class="rz"><h3><span class="ic" style="font-size:20px;color:var(--accent)">${ICO[k]}</span>${n}</h3><p>${d}</p></div>`).join('');
+
+/* ═══════════ dados ═══════════ */
+const DADOS=[
+  {id:'c1',nome:'Reunião com a Ana — orçamento',ts:'14:32',cor:'#10b981',estado:'normal',pasta:'Trabalho',
+   txt:'Ela pediu pra revisar o orçamento até sexta. Ficou combinado que eu mando a planilha antes…'},
+  {id:'c2',nome:'Ideia do app de receitas',ts:'11:07',cor:'#f97316',estado:'normal',pasta:'Trabalho',
+   txt:'E se a lista de compras se montasse sozinha a partir das receitas da semana? O difícil é…'},
+  {id:'c3',nome:'Consulta 12/08 — anotações',ts:'09:48',cor:'',estado:'normal',pasta:'Trabalho',
+   txt:'Exame de sangue em jejum. Voltar em três meses. Trocar o remédio da noite pelo genérico…'},
+  {id:'c4',nome:'Lista do mercado',ts:'ontem',cor:'#3b82f6',estado:'lix',pasta:'Casa',dias:2,
+   txt:'Arroz, café, papel toalha, aquela pasta de dente que a Bia gosta…'},
+  {id:'c5',nome:'Aula de violão — acordes',ts:'seg',cor:'',estado:'lix',pasta:'Estudos',dias:19,
+   txt:'Sol maior com pestana no segundo traste. Praticar a troca lenta antes de acelerar…'},
+  {id:'c6',nome:'Entrevista com o João',ts:'12/07',cor:'#8b5cf6',estado:'arq',pasta:'Podcast',
+   txt:'Bloco 1: a infância no interior. Bloco 2: como ele chegou na fotografia. Bloco 3…'},
+  {id:'c7',nome:'Rascunho do episódio 4',ts:'03/07',cor:'',estado:'arq',pasta:'Podcast',
+   txt:'Abertura curta, sem vinheta. Entrar direto no assunto e voltar pro contexto depois…'}
+];
+const VISTAS={
+  pasta:{nome:'Trabalho',ico:'folder',filtro:d=>d.estado==='normal'},
+  lix:{nome:'Lixeira',ico:'trash',filtro:d=>d.estado==='lix'},
+  arq:{nome:'Arquivados',ico:'archive',filtro:d=>d.estado==='arq'}
+};
+
+let vista='pasta', modo='A', selMode=false;
+const sel=new Set();
+const nos=new Map();          // id → nó. Criado UMA vez. Nunca recriado.
+const lista=document.getElementById('lista');
+
+/* ═══════════ construção dos cards (uma vez só) ═══════════ */
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+DADOS.forEach((d,i)=>{
+  const el=document.createElement('div');
+  el.className='card';el.id=d.id;el.style.setProperty('--i',i);
+  el.innerHTML=`<span class="anel"></span>
+    <div class="ch">
+      <div class="calha">
+        <span class="grip"><span class="ic">${ICO.grip}</span></span>
+        <button class="cbx" type="button" aria-label="Marcar este card"><span class="ic">${ICO.check}</span></button>
+      </div>
+      <div class="ch-left">
+        <span class="badge">Whisper</span>
+        <span class="nome">${esc(d.nome)}</span>
+        <span class="ts">${esc(d.ts)}</span>
+        <span class="ch-dir">
+          <span class="restaurar-slot"></span>
+          <span class="dot"${d.cor?` data-c="1" style="background:${d.cor}"`:''}></span>
+          <button class="ch-btn arq" type="button" title="Arquivar" aria-label="Arquivar"><span class="ic">${ICO.archive}</span></button>
+          <button class="ch-btn del" type="button" title="Excluir" aria-label="Excluir"><span class="ic">${ICO.close}</span></button>
+        </span>
+      </div>
+    </div>
+    <div class="corpo">${esc(d.txt)}</div>`;
+  // caixinha
+  el.querySelector('.cbx').addEventListener('click',ev=>{ev.stopPropagation();alterna(d.id)});
+  // x
+  el.querySelector('.ch-btn.del').addEventListener('click',ev=>{ev.stopPropagation();cliqueX(d.id,ev.currentTarget)});
+  // arquivar
+  el.querySelector('.ch-btn.arq').addEventListener('click',ev=>{ev.stopPropagation();
+    mover([d.id],'arq','1 card arquivado');});
+  // clique no card em modo seleção
+  el.addEventListener('click',ev=>{
+    if(ev.target.closest('button'))return;
+    if(document.body.classList.contains('sel-on')||modo==='C')alterna(d.id);
+  });
+  // segurar (celular e mouse) entra no modo seleção — A e B
+  let tmr=null;
+  const seg=()=>{tmr=setTimeout(()=>{if(modo!=='C'&&!selMode){entraSel();alterna(d.id);vibra()}},430)};
+  const solta=()=>{clearTimeout(tmr)};
+  el.addEventListener('pointerdown',ev=>{if(!ev.target.closest('button'))seg()});
+  ['pointerup','pointerleave','pointercancel'].forEach(e=>el.addEventListener(e,solta));
+  lista.appendChild(el);nos.set(d.id,el);
+});
+function vibra(){try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}}
+
+/* ═══════════ render (só mexe no que mudou) ═══════════ */
+function render(){
+  const V=VISTAS[vista];let n=0;
+  DADOS.forEach(d=>{
+    const el=nos.get(d.id),dentro=V.filtro(d);
+    el.classList.toggle('oculto',!dentro);
+    if(dentro)n++;
+    // pílula Restaurar: existe só nas duas vistas de volta
+    const slot=el.querySelector('.restaurar-slot');
+    const querPill=dentro&&(vista==='lix'||vista==='arq');
+    if(querPill&&!slot.firstChild){
+      const prazo=(vista==='lix'&&d.dias<=7)
+        ?`<span class="prazo${d.dias<=1?' urgente':''}">${d.dias<=1?'some hoje':d.dias+'d'}</span>`:'';
+      slot.innerHTML=prazo+`<button class="pill" type="button"><span class="ic">${ICO.restaurar}</span>Restaurar</button>`;
+      slot.querySelector('.pill').addEventListener('click',ev=>{ev.stopPropagation();restaura([d.id])});
+    }else if(!querPill&&slot.firstChild){slot.innerHTML=''}
+    // o x muda de significado dentro da lixeira
+    const bx=el.querySelector('.ch-btn.del');
+    bx.title=vista==='lix'?'Apagar de vez':'Excluir';
+    bx.classList.toggle('so-lixeira',vista==='lix');
+    el.querySelector('.ch-btn.arq').style.display=(vista==='pasta')?'':'none';
+  });
+  document.getElementById('nomeVista').textContent=V.nome;
+  document.getElementById('icVista').innerHTML=ICO[V.ico];
+  document.getElementById('cntVista').textContent=n===1?'1 card':n+' cards';
+  document.getElementById('vazio').hidden=n>0;
+  document.querySelectorAll('.vista-troca button').forEach(b=>b.classList.toggle('on',b.dataset.vista===vista));
+  DADOS.forEach(d=>nos.get(d.id).classList.toggle('marcado',sel.has(d.id)));
+  desenhaBarra();
+  dica();
+}
+function dica(){
+  const txt={
+    A:'<b>Proposta A:</b> clique em <b>Selecionar</b> ali em cima — ou segure um card por meio segundo, que é o atalho do celular.',
+    B:'<b>Proposta B:</b> passe o mouse por cima de um card: a caixinha aparece na calha da esquerda. No celular, segure o card.',
+    C:'<b>Proposta C:</b> as caixinhas já estão lá, apagadinhas. É só clicar em uma.'
+  }[modo];
+  const extra=vista==='lix'
+    ?' Nesta vista o <b>x</b> vira "apagar de vez" — é a única porta sem volta, e é a única que pergunta.'
+    :vista==='arq'?' No Arquivo não há prazo: o card fica até você querer.':'';
+  document.getElementById('dicaTx').innerHTML=txt+extra;
+}
+
+/* ═══════════ seleção ═══════════ */
+function entraSel(){selMode=true;document.body.classList.add('sel-on');render()}
+function saiSel(){selMode=false;sel.clear();document.body.classList.remove('sel-on');render()}
+function alterna(id){
+  if(modo!=='C'&&!selMode)entraSel();
+  sel.has(id)?sel.delete(id):sel.add(id);
+  if(modo==='B'&&sel.size)document.body.classList.add('sel-on');
+  render();
+}
+function visiveis(){return DADOS.filter(VISTAS[vista].filtro).map(d=>d.id)}
+
+/* ═══════════ barra de ações ═══════════ */
+let confirmando=false;
+function desenhaBarra(){
+  const b=document.getElementById('barra');
+  const n=sel.size;
+  b.classList.toggle('topo',modo==='B');
+  b.classList.toggle('baixo',modo!=='B');
+  const palco=document.getElementById('palco');
+  palco.classList.toggle('com-barra',!!n&&modo!=='B');
+  palco.classList.toggle('barra-no-topo',!!n&&modo==='B');
+  if(!n){b.classList.remove('on','perigo');confirmando=false;setTimeout(()=>{if(!sel.size)b.innerHTML=''},220);return}
+  if(confirmando){
+    b.classList.add('on','perigo');
+    b.innerHTML=`<span class="b-conf"><span class="aviso"><span class="ic">${ICO.alerta}</span>Apagar ${n===1?'1 card':n+' cards'} de vez? Não tem volta.</span></span>
+      <button class="b-act perigo" id="bSim">Apagar de vez</button>
+      <button class="b-act fantasma" id="bNao">Cancelar</button>`;
+    b.querySelector('#bSim').onclick=()=>{apagaDeVez([...sel])};
+    b.querySelector('#bNao').onclick=()=>{confirmando=false;desenhaBarra()};
+    return;
+  }
+  b.classList.remove('perigo');
+  const acts=vista==='lix'
+    ?`<button class="b-act" data-a="rest"><span class="ic">${ICO.restaurar}</span>Restaurar</button>
+      <button class="b-act perigo" data-a="devez"><span class="ic">${ICO.trash}</span>Apagar de vez</button>`
+    :vista==='arq'
+    ?`<button class="b-act" data-a="rest"><span class="ic">${ICO.restaurar}</span>Restaurar</button>
+      <button class="b-act" data-a="lix"><span class="ic">${ICO.trash}</span>Excluir</button>
+      <button class="b-act fantasma" data-a="mais"><span class="ic">${ICO.more}</span></button>`
+    :`<button class="b-act" data-a="arq"><span class="ic">${ICO.archive}</span>Arquivar</button>
+      <button class="b-act" data-a="lix"><span class="ic">${ICO.trash}</span>Excluir</button>
+      <button class="b-act" data-a="mover"><span class="ic">${ICO.folder}</span>Mover para…</button>
+      <button class="b-act fantasma" data-a="mais"><span class="ic">${ICO.more}</span></button>`;
+  const jaTinha=b.querySelector('.b-num');
+  if(!jaTinha){
+    b.innerHTML=`<span class="b-cnt"><span class="b-num"><i>${n}</i></span><small>${n===1?'selecionado':'selecionados'}</small></span>
+      <button class="b-act fantasma" data-a="tudo" title="Selecionar tudo" aria-label="Selecionar tudo"><span class="ic">${ICO.selecionarTudo}</span></button>
+      <button class="b-act fantasma b-sair" data-a="sair" title="Sair da seleção" aria-label="Sair da seleção"><span class="ic">${ICO.close}</span></button>
+      <span class="b-quebra"></span>
+      <span class="b-acts"><span class="b-sep"></span>${acts}<span class="b-sep"></span></span>`;
+  }else{
+    trocaDigito(b.querySelector('.b-num'),n);
+    b.querySelector('.b-cnt small').textContent=n===1?'selecionado':'selecionados';
+  }
+  b.classList.add('on');
+  b.querySelectorAll('[data-a]').forEach(x=>x.onclick=()=>agir(x.dataset.a));
+}
+/* dígito velho sobe, novo entra por baixo — o mesmo truque que o app já usa nas etiquetas */
+function trocaDigito(cx,n){
+  const atual=cx.querySelector('i:not(.sobe)');
+  if(!atual||atual.textContent===String(n))return;
+  atual.classList.add('sobe');const velho=atual;setTimeout(()=>velho.remove(),300);
+  const novo=document.createElement('i');novo.textContent=String(n);novo.classList.add('entra');
+  cx.appendChild(novo);requestAnimationFrame(()=>requestAnimationFrame(()=>novo.classList.remove('entra')));
+}
+function agir(a){
+  const ids=[...sel];
+  if(a==='sair')return saiSel();
+  if(a==='tudo'){const v=visiveis();v.every(i=>sel.has(i))?sel.clear():v.forEach(i=>sel.add(i));return render()}
+  if(a==='mais')return mostra('Aqui abriria o menu com o resto: tirar etiqueta, exportar juntos, mesclar.');
+  if(a==='mover')return mostra(ids.length+' cards iriam para a pasta escolhida — cada um lembra de onde saiu.');
+  if(a==='rest')return restaura(ids);
+  if(a==='devez'){confirmando=true;return desenhaBarra()}
+  if(a==='arq')return mover(ids,'arq',ids.length===1?'1 card arquivado':ids.length+' cards arquivados');
+  if(a==='lix')return mover(ids,'lix',ids.length===1?'1 card na lixeira · some em 30 dias':ids.length+' cards na lixeira · somem em 30 dias');
+}
+
+/* ═══════════ ações ═══════════ */
+function anima(ids,depois){
+  ids.forEach(id=>nos.get(id).classList.add('saindo'));
+  setTimeout(()=>{ids.forEach(id=>nos.get(id).classList.remove('saindo'));depois()},260);
+}
+function mover(ids,destino,msg){
+  const antes=ids.map(id=>({id,e:DADOS.find(d=>d.id===id).estado}));
+  anima(ids,()=>{
+    antes.forEach(a=>DADOS.find(d=>d.id===a.id).estado=destino);
+    sel.clear();if(modo!=='C')saiSel();else render();
+    mostra(msg,()=>{antes.forEach(a=>DADOS.find(d=>d.id===a.id).estado=a.e);render();
+      mostra(ids.length===1?'O card voltou pro lugar':'Os '+ids.length+' cards voltaram pro lugar')});
+  });
+}
+function restaura(ids){
+  const antes=ids.map(id=>({id,e:DADOS.find(d=>d.id===id).estado}));
+  const pastas=[...new Set(ids.map(id=>DADOS.find(d=>d.id===id).pasta))];
+  anima(ids,()=>{
+    ids.forEach(id=>DADOS.find(d=>d.id===id).estado='normal');
+    sel.clear();if(selMode)saiSel();else render();
+    const onde=pastas.length===1?'voltou para "'+pastas[0]+'"':'cada um voltou pra pasta em que estava';
+    mostra(ids.length===1?'Card restaurado — '+onde:ids.length+' cards restaurados — '+onde,
+      ()=>{antes.forEach(a=>DADOS.find(d=>d.id===a.id).estado=a.e);render();mostra('Voltaram pra onde estavam')});
+  });
+}
+function apagaDeVez(ids){
+  confirmando=false;
+  anima(ids,()=>{
+    ids.forEach(id=>{const i=DADOS.findIndex(d=>d.id===id);if(i>=0)DADOS.splice(i,1);nos.get(id).remove();nos.delete(id)});
+    sel.clear();saiSel();
+    mostra(ids.length===1?'1 card apagado de vez':ids.length+' cards apagados de vez');
+  });
+}
+
+/* ═══════════ o "x" do card ═══════════ */
+function cliqueX(id,btn){
+  if(vista==='lix'){       // dentro da lixeira o x é a porta sem volta: pergunta sempre
+    sel.clear();sel.add(id);confirmando=true;entraSel();return;
+  }
+  if(document.body.dataset.xmodo==='bandeja')return bandeja(id,btn);
+  mover([id],'lix','Card na lixeira · some em 30 dias');
+}
+let _bnd=null;
+function bandeja(id,btn){
+  fechaBandeja();
+  const r=btn.getBoundingClientRect(),p=document.getElementById('palco').getBoundingClientRect();
+  const el=document.createElement('div');
+  el.className='bandeja';
+  el.innerHTML=`<button data-b="arq"><span class="ic">${ICO.archive}</span><span>Arquivar<small>fica guardado, sem prazo</small></span></button>
+    <div class="sep"></div>
+    <button data-b="lix"><span class="ic">${ICO.trash}</span><span>Mandar pra lixeira<small>volta até 30 dias depois</small></span></button>`;
+  document.getElementById('palco').appendChild(el);
+  const w=el.offsetWidth;
+  let left=r.left-p.left-w+r.width+6;
+  if(left<8)left=8;
+  el.style.left=left+'px';
+  el.style.top=(r.bottom-p.top+6)+'px';
+  // nasce do próprio botão, não do centro da tela
+  el.style.setProperty('--ox',(r.left-p.left-left+r.width/2)+'px');
+  el.style.setProperty('--oy','0%');
+  requestAnimationFrame(()=>el.classList.add('on'));
+  el.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{
+    fechaBandeja();
+    b.dataset.b==='arq'?mover([id],'arq','Card arquivado')
+                       :mover([id],'lix','Card na lixeira · some em 30 dias');
+  });
+  _bnd=el;
+  setTimeout(()=>document.addEventListener('pointerdown',foraBandeja,{once:true}),0);
+}
+function foraBandeja(e){if(_bnd&&!_bnd.contains(e.target))fechaBandeja()}
+function fechaBandeja(){if(_bnd){const b=_bnd;_bnd=null;b.classList.remove('on');setTimeout(()=>b.remove(),200)}}
+
+/* ═══════════ toast ═══════════ */
+let _tt=null;
+function mostra(msg,desfazer){
+  const t=document.getElementById('toast'),b=document.getElementById('toastBtn');
+  document.getElementById('toastMsg').textContent=msg;
+  b.hidden=!desfazer;
+  b.onclick=desfazer?()=>{t.classList.remove('on');clearTimeout(_tt);desfazer()}:null;
+  t.classList.add('on');clearTimeout(_tt);
+  _tt=setTimeout(()=>t.classList.remove('on'),6000);
+}
+
+/* ═══════════ controles do documento ═══════════ */
+document.querySelectorAll('.aba').forEach(a=>a.onclick=()=>{
+  document.querySelectorAll('.aba').forEach(x=>x.classList.toggle('on',x===a));
+  modo=a.dataset.modo;document.body.dataset.modo=modo;
+  sel.clear();selMode=false;document.body.classList.remove('sel-on');
+  render();
+});
+document.querySelectorAll('.vista-troca button').forEach(b=>b.onclick=()=>{
+  vista=b.dataset.vista;sel.clear();selMode=false;confirmando=false;
+  document.body.classList.remove('sel-on');fechaBandeja();render();
+});
+document.getElementById('btnSelecionar').onclick=()=>selMode?saiSel():entraSel();
+document.querySelectorAll('.xm').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.xm').forEach(x=>x.classList.toggle('on',x===b));
+  document.body.dataset.xmodo=b.dataset.x;
+});
+document.querySelectorAll('.am').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.am').forEach(x=>x.classList.toggle('on',x===b));
+  document.body.dataset.arq=b.dataset.arq;
+});
+document.getElementById('btnTema').onclick=()=>{
+  const esc=document.documentElement.dataset.theme==='dark';
+  document.documentElement.dataset.theme=esc?'light':'dark';
+  document.getElementById('icTema').innerHTML=esc?ICO.moon:ICO.sun;
+  document.getElementById('txTema').textContent=esc?'Escuro':'Claro';
+};
+document.getElementById('icTema').innerHTML=ICO.moon;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){fechaBandeja();if(selMode)saiSel()}});
+
+/* ═══════════ demo do Mural (hoje × proposta) ═══════════ */
+const rec=document.createElement('div');rec.className='recado';rec.id='recado';document.body.appendChild(rec);
+let _rt=null;
+function recado(html,tom){
+  rec.innerHTML=html;rec.className='recado on'+(tom?' '+tom:'');
+  clearTimeout(_rt);_rt=setTimeout(()=>rec.classList.remove('on'),5200);
+}
+const _mural={vivo:true};
+document.getElementById('orbVelhoDel').onclick=()=>{
+  if(!confirm('Excluir "Reunião com a Ana — orçamento"?'))return;
+  const f=document.querySelector('#orbVelhoDel').closest('.orb-ficha');
+  f.style.transition='opacity .2s linear,transform .3s var(--curva)';
+  f.style.opacity='0';f.style.transform='scale(.96)';
+  setTimeout(()=>{f.style.opacity='';f.style.transform=''},1400);
+  recado('<span class="ic">'+ICO.alerta+'</span><span><b>Apagada de vez.</b> Não foi pra lixeira, não tem Desfazer, não tem como voltar. É isso que acontece hoje.</span>','ruim');
+};
+document.getElementById('orbNovoDel').onclick=()=>{
+  const f=document.querySelector('#orbNovoDel').closest('.orb-ficha');
+  f.style.transition='opacity .2s linear,transform .3s var(--curva)';
+  f.style.opacity='0';f.style.transform='translateX(40px)';
+  setTimeout(()=>{f.style.opacity='';f.style.transform=''},1400);
+  recado('<span class="ic">'+ICO.check+'</span><span>Nota na lixeira · some em 30 dias</span><button id="recDesfaz">Desfazer</button>');
+  const bd=document.getElementById('recDesfaz');
+  if(bd)bd.onclick=()=>{rec.classList.remove('on');recado('<span class="ic">'+ICO.check+'</span><span>A nota voltou pro Mural</span>')};
+};
+document.getElementById('orbNovoArq').onclick=()=>
+  recado('<span class="ic">'+ICO.check+'</span><span>Nota arquivada · fica guardada, sem prazo</span><button onclick="document.getElementById(\'recado\').classList.remove(\'on\')">Desfazer</button>');
+document.getElementById('orbVelhoFloat').onclick=document.getElementById('orbNovoFloat').onclick=()=>
+  recado('<span class="ic">'+ICO.expand+'</span><span>Aqui abriria a janela flutuante — isso já funciona hoje.</span>');
+
+render();
+</script>
+</body>
+</html>

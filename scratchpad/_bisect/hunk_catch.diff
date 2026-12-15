@@ -1,0 +1,20 @@
+--- a/index.html
++++ b/index.html
+@@ -20891,7 +20891,17 @@ async function _anexarUmaImagem(cid,file){
+   try{
+     await imgSalvar(file,w,h,chave);
+   }catch(e){
++    // Falhou de verdade (ex.: sem espaco) -- desfaz o otimista. Sem isto a
++    // chave ficava em dataset.images apontando pra um Blob que nunca existiu,
++    // e no proximo reload virava uma miniatura eternamente quebrada, sem
++    // nenhum sinal do que aconteceu. O aviso ja disparou (_imgAvisoFalha);
++    // aqui o card so volta a ficar como se a foto nunca tivesse entrado.
+     _imgAvisoFalha(e);
++    _imagesSet(card,_imagesGet(card).filter(im=>im.k!==chave));
++    no.remove();
++    _imgRevoke(chave);
++    _tiraLimparSeVazia(cid);
++    return null;
+   }
+   no.classList.remove('salvando');
+   return chave;

@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1 · O reflexo de vidro — Vox</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,system-ui,sans-serif;
+  background:#e9e9ef;color:#1c1c1e;display:flex;flex-direction:column;
+  -webkit-font-smoothing:antialiased;overflow:hidden;
+}
+body[data-tema=escuro]{background:#0d0d10;color:#f0f0f4}
+
+/* ─── chrome do mockup (mesmo padrão das propostas anteriores) ─── */
+.topo{
+  flex-shrink:0;display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  padding:9px 16px;background:#fff;border-bottom:1px solid rgba(0,0,0,.08);
+}
+body[data-tema=escuro] .topo{background:#141417;border-bottom-color:rgba(255,255,255,.09)}
+.topo h1{font-size:13.5px;font-weight:700;margin:0;letter-spacing:-.01em}
+.topo h1 b{color:#0a7d72}
+body[data-tema=escuro] .topo h1 b{color:#4fd6c1}
+.topo .sep{flex:1}
+.grupo{display:flex;background:rgba(0,0,0,.055);border-radius:9px;padding:2px;gap:2px}
+body[data-tema=escuro] .grupo{background:rgba(255,255,255,.07)}
+.grupo button{
+  appearance:none;border:0;background:none;font:inherit;font-size:11.5px;font-weight:650;
+  color:inherit;opacity:.55;padding:5px 11px;border-radius:7px;cursor:pointer;
+  transition:opacity 160ms cubic-bezier(.22,1,.36,1),transform 110ms cubic-bezier(.22,1,.36,1),background-color 160ms cubic-bezier(.22,1,.36,1);
+}
+.grupo button:active{transform:scale(.96)}
+.grupo button[aria-pressed=true]{opacity:1;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.12),0 2px 6px rgba(0,0,0,.06)}
+body[data-tema=escuro] .grupo button[aria-pressed=true]{background:#33333a;box-shadow:0 1px 2px rgba(0,0,0,.5)}
+a.voltar{font-size:11.5px;font-weight:650;color:#0a7d72;text-decoration:none;opacity:.8}
+body[data-tema=escuro] a.voltar{color:#4fd6c1}
+a.voltar:hover{opacity:1;text-decoration:underline}
+
+.arena{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto}
+.cena{display:flex;flex-direction:column;align-items:center;gap:14px}
+.dupla{display:flex;gap:30px;align-items:flex-start}
+/* Em tela estreita os dois painéis (288+30+288 = 606px) não cabem lado a
+   lado: empilham. Medido em 360px — sem isto os dois ficavam cortados. */
+@media(max-width:680px){
+  .arena{align-items:flex-start;padding:12px 10px}
+  .dupla{flex-direction:column;gap:16px;align-items:center}
+  .rodape{max-height:46vh}
+}
+.rodape{
+  flex-shrink:0;padding:9px 16px;font-size:11.5px;line-height:1.55;
+  background:#fff;border-top:1px solid rgba(0,0,0,.08);color:#5b5b63;
+  display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;
+  max-height:32vh;overflow-y:auto;
+}
+body[data-tema=escuro] .rodape{background:#141417;border-top-color:rgba(255,255,255,.09);color:#9a9aa6}
+.rodape b{color:#0a7d72}
+body[data-tema=escuro] .rodape b{color:#4fd6c1}
+.rodape .col{flex:1;min-width:210px}
+.rodape .corta{color:#b0472f}
+body[data-tema=escuro] .rodape .corta{color:#ff9c85}
+.rodape h4{margin:0 0 4px;font-size:11px;letter-spacing:.07em;text-transform:uppercase;opacity:.7}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;
+  background:rgba(0,0,0,.06);padding:1px 4px;border-radius:4px}
+body[data-tema=escuro] code{background:rgba(255,255,255,.09)}
+
+/* ── TAMANHO DA LEITURA ──
+   Zoom só no texto explicativo. A maquete NÃO cresce: ela é medida em px
+   reais do app (270×36 por linha) e esticar destruiria a única coisa que
+   ela prova. */
+.topo,.rodape{zoom:var(--esc,1)}
+.tam{display:flex;align-items:baseline;gap:0}
+.tam button{
+  appearance:none;border:0;background:none;font-family:inherit;color:inherit;opacity:.5;
+  cursor:pointer;padding:3px 9px;border-radius:7px;font-weight:750;line-height:1;
+  transition:opacity 160ms cubic-bezier(.22,1,.36,1),transform 110ms cubic-bezier(.22,1,.36,1);
+}
+.tam button:active{transform:scale(.94)}
+.tam button[aria-pressed=true]{opacity:1;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+body[data-tema=escuro] .tam button[aria-pressed=true]{background:#33333a}
+.tam button:nth-child(1){font-size:12px}
+.tam button:nth-child(2){font-size:15px}
+.tam button:nth-child(3){font-size:19px}
+
+/* ─── O PAINEL DE PASTAS — medidas tiradas do app real com
+   getBoundingClientRect(): .folders-bar tem 288px, 9px de padding, e a
+   plaqueta da pasta ativa mede 268×36 com o centro da bolinha a 32px da
+   borda esquerda. A diagonal dessa faixa é de só 7,7° — é por isso que a
+   inclinação da luz precisa ser dada por skew, não pelo ângulo do degradê. */
+.pilha{display:flex;flex-direction:column;align-items:center;gap:9px;width:288px}
+.legenda{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;opacity:.5}
+.painel{
+  width:288px;padding:9px;border-radius:18px;
+  background:#fff;border:1px solid rgba(0,0,0,.07);
+  box-shadow:0 1px 3px rgba(0,0,0,.07),0 5px 18px rgba(0,0,0,.07);
+}
+body[data-tema=escuro] .painel{background:#212124;border-color:rgba(255,255,255,.11);
+  box-shadow:0 1px 3px rgba(0,0,0,.55),0 6px 22px rgba(0,0,0,.55)}
+.painel-tit{font-size:11.5px;font-weight:800;letter-spacing:.06em;color:#8e8e93;padding:2px 4px 9px}
+body[data-tema=escuro] .painel-tit{color:#9d9da4}
+.lista{position:relative}
+.linha{
+  position:relative;display:flex;align-items:center;gap:6px;width:100%;min-height:36px;
+  padding:4px 26px 4px calc(48px + var(--lvl,0) * 12px);border-radius:9px;
+  border:1.5px solid transparent;cursor:pointer;margin-bottom:2px;
+  font-size:13.5px;font-weight:500;color:#1d1d1f;
+  transition:transform .11s cubic-bezier(.22,1,.36,1);
+}
+body[data-tema=escuro] .linha{color:#f5f5f7}
+.linha:active{transform:scale(.985)}
+.linha.ativa{font-weight:700}
+.linha .nome{flex:1 1 auto;min-width:0;text-align:left;line-height:1.25;position:relative;z-index:2}
+.linha .cont{font-size:11px;color:#8e8e93;font-weight:600;position:relative;z-index:2}
+.dotbtn{
+  position:absolute;left:calc(18px + var(--lvl,0) * 12px);top:0;bottom:0;width:26px;
+  display:flex;align-items:center;justify-content:center;
+  border:none;background:none;padding:0;cursor:pointer;z-index:3;-webkit-tap-highlight-color:transparent;
+}
+.dotpt{position:relative;width:11px;height:11px;pointer-events:none}
+.linha[data-lvl="1"] .dotpt{width:7px;height:7px}
+.cordot{display:block;position:absolute;inset:0;border-radius:50%;background:var(--fcor);
+  box-shadow:0 0 0 1px rgba(0,0,0,.07) inset;transition:transform .18s cubic-bezier(.22,1,.36,1)}
+body[data-tema=escuro] .cordot{box-shadow:none}
+.dotbtn:hover .cordot{transform:scale(1.3)}
+.anel{position:absolute;inset:0;border-radius:50%;border:1.5px solid var(--fcor);opacity:0;pointer-events:none}
+@keyframes soco{0%{transform:scale(1)}38%{transform:scale(1.5)}100%{transform:scale(1)}}
+@keyframes anelAbre{from{transform:scale(1);opacity:.62}to{transform:scale(3.4);opacity:0}}
+.cordot.soco{animation:soco var(--tSoco,.26s) cubic-bezier(.22,1,.36,1)}
+.anel.abre{animation:anelAbre var(--tAnel,.34s) cubic-bezier(.22,1,.36,1)}
+
+/* a plaqueta: um nó só, atrás da linha, com as camadas de cor e de efeito */
+.plaq{
+  position:absolute;left:0;right:0;top:0;height:36px;border-radius:9px;
+  z-index:0;pointer-events:none;overflow:hidden;isolation:isolate;
+  box-shadow:0 3px 9px -6px var(--quinaS);
+}
+body[data-tema=escuro] .plaq{box-shadow:0 0 14px -6px var(--quinaS),inset 0 0 0 1px rgba(255,255,255,.07)}
+.cam{position:absolute;inset:0}
+/* a 2ª camada só é usada na proposta 3 (crossfade); nas outras ela existe
+   pra as três maquetes terem o mesmo esqueleto, e fica apagada. */
+.camB{opacity:0}
+.quina{position:absolute;inset:0 0 auto 0;height:1px;z-index:5;
+  background:linear-gradient(90deg,transparent,var(--quina),transparent)}
+
+/* ── OS EFEITOS DESTA PROPOSTA ── */
+.fx{position:absolute;pointer-events:none}
+.fx-varre{inset:0;z-index:1}
+/* O reflexo especular: faixa ESTREITA e inclinada (skew -22°, que sobre os
+   36px de altura desloca 14,5px — dá pra ver que é diagonal), com um ombro
+   escuro na frente do núcleo branco. O ombro é o que salva o tema claro:
+   branco puro sobre pastel claro quase não muda nada; branco COM um degrau
+   escuro logo à frente lê como reflexo mesmo em fundo claro. */
+.fx-brilho{top:-60%;height:220%;width:64px;left:0;z-index:3;background:var(--g);will-change:transform}
+body[data-tema=escuro] .fx-brilho{mix-blend-mode:screen}
+/* O fio de luz que corre a aresta de cima — a MESMA luz pegando a quina,
+   andando em lockstep com a faixa. Não é um movimento a mais. */
+.fx-fio{top:0;height:1.6px;width:96px;left:0;z-index:6;border-radius:1px;background:var(--gf);will-change:transform}
+
+/* modo "como é hoje" — a pluma real do app, do jeito que ela está */
+.fx-pluma-hoje{top:0;bottom:0;width:24px;z-index:2;background:linear-gradient(90deg,var(--pl),transparent)}
+
+.aviso{
+  font-size:11.5px;font-weight:650;padding:6px 11px;border-radius:10px;width:288px;text-align:center;
+  background:rgba(176,71,47,.1);color:#8c3520;border:1px solid rgba(176,71,47,.25);
+}
+body[data-tema=escuro] .aviso{background:rgba(255,156,133,.1);color:#ffb5a1;border-color:rgba(255,156,133,.3)}
+.aviso.ok{background:rgba(10,125,114,.1);color:#0a6b62;border-color:rgba(10,125,114,.25)}
+body[data-tema=escuro] .aviso.ok{background:rgba(79,214,193,.1);color:#8fe8d9;border-color:rgba(79,214,193,.28)}
+.dica{font-size:12px;opacity:.62;max-width:520px;text-align:center;line-height:1.5;margin:0}
+</style></head>
+<body data-tema="claro">
+<div class="topo">
+  <h1>Vox · <b>1 · O reflexo de vidro</b></h1>
+  <a class="voltar" href="PROPOSTAS_BRILHO_PASTA.html">← as 3 propostas</a>
+  <span class="sep"></span>
+  <div class="grupo tam" role="group" aria-label="Tamanho">
+    <button type="button" data-esc="1" aria-pressed="true" title="Tamanho normal">A</button>
+    <button type="button" data-esc="1.3" aria-pressed="false" title="Maior">A</button>
+    <button type="button" data-esc="1.6" aria-pressed="false" title="Bem maior">A</button>
+  </div>
+  <div class="grupo" role="group" aria-label="Tema">
+    <button type="button" id="bClaro" aria-pressed="true">claro</button>
+    <button type="button" id="bEscuro" aria-pressed="false">escuro</button>
+  </div>
+  <div class="grupo" role="group" aria-label="Velocidade">
+    <button type="button" id="bNormal" aria-pressed="true">velocidade real</button>
+    <button type="button" id="bLento" aria-pressed="false">câmera lenta 5×</button>
+    <button type="button" id="bPico" aria-pressed="false">congelar no pico</button>
+  </div>
+</div>
+
+<div class="arena">
+  <div class="cena">
+    <div class="dupla">
+      <div class="pilha">
+        <span class="legenda">como é hoje</span>
+        <div class="painel" id="painelHoje"></div>
+        <div class="aviso">a “pluma” de hoje pinta <b>0 pixels</b> — medido</div>
+      </div>
+      <div class="pilha">
+        <span class="legenda">a proposta 1</span>
+        <div class="painel" id="painelNovo"></div>
+        <div class="aviso ok">reflexo diagonal por cima da tinta</div>
+      </div>
+    </div>
+    <p class="dica">Clique na <b>bolinha</b> da “Pasta Teste” (ou na linha inteira): os dois painéis trocam de cor ao mesmo tempo,
+    então dá pra comparar lado a lado. Use <b>câmera lenta</b> pra ver a luz andando.</p>
+  </div>
+</div>
+
+<div class="rodape">
+  <div class="col">
+    <h4>a ideia</h4>
+    A tinta continua correndo da bolinha pra direita, igual hoje — é ela que
+    conta <i>o que</i> mudou. O que entra é <b>uma faixa de luz por cima</b>,
+    inclinada 22°, com um degrau escuro na frente e um núcleo branco atrás.
+    É o brilho que a tela do celular dá quando você inclina ela na luz.
+  </div>
+  <div class="col">
+    <h4>por que hoje não aparece</h4>
+    <span class="corta">Medido no app:</span> a “pluma” pinta a linha com
+    <b>exatamente a mesma cor</b> que a tinta acabou de pôr ali. Comparei o
+    mesmo quadro com e sem a pluma: <b>0 pixels diferentes</b> de 9.648, nos
+    dois temas. Ela existe, ela anima, e não se enxerga.
+  </div>
+  <div class="col">
+    <h4>o que fica de fora</h4>
+    Nada de partícula, faísca ou brilho de fundo. A luz é <b>uma faixa só</b> —
+    três camadas de brilho viram enfeite. O fio da quina de cima anda em
+    lockstep com a faixa: é a mesma luz pegando a aresta, não um quarto
+    movimento.
+  </div>
+  <div class="col">
+    <h4>custo e risco</h4>
+    Barato: 3 nós temporários, só <code>transform</code>, 330&nbsp;ms.
+    <span class="corta">Risco:</span> no tema claro o branco tem pouco onde
+    brilhar — o degrau escuro resolve, mas no <b>amarelo</b> e no <b>rosa</b>
+    claros é onde fica mais fraco. É a mais conservadora das três.
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+// ── paleta idêntica ao app (FOLDER_COLORS + FOLDER_LUZ do index.html) ──
+var CORES=['#10b981','#3b82f6','#a78bfa','#f97316','#ec4899','#06b6d4','#eab308','#f43f5e'];
+var LUZ={
+ claro:[
+  {ca:'#259f56',a:'#dbf9e2',b:'#b1e9bf'},{ca:'#4885df',a:'#e8f1ff',b:'#c3dbff'},
+  {ca:'#956ed2',a:'#f2edff',b:'#dfd0ff'},{ca:'#c9690c',a:'#feece1',b:'#feceae'},
+  {ca:'#c35c9b',a:'#fee9f4',b:'#ffc6e5'},{ca:'#0d98a4',a:'#cefaff',b:'#96e9f3'},
+  {ca:'#a18304',a:'#fbf0cf',b:'#ecd89b'},{ca:'#d15c56',a:'#feebe9',b:'#ffcbc5'}],
+ escuro:[
+  {ca:'#63ca84',a:'#2e854d',b:'#0c4824'},{ca:'#7fb3ff',a:'#4371b7',b:'#1d3b67'},
+  {ca:'#bf9bfc',a:'#7d5fad',b:'#433061'},{ca:'#f49752',a:'#a65c20',b:'#5d2d03'},
+  {ca:'#ef8bc5',a:'#a25281',b:'#5a2746'},{ca:'#11c8d8',a:'#0a818b',b:'#04444a'},
+  {ca:'#d1ad32',a:'#896f02',b:'#493a02'},{ca:'#fe8b83',a:'#ad524d',b:'#612724'}]
+};
+function esc(){return document.body.dataset.tema==='escuro'}
+function luz(i){return LUZ[esc()?'escuro':'claro'][((i%8)+8)%8]}
+function rgba(h,a){h=h.replace('#','');
+  return 'rgba('+parseInt(h.slice(0,2),16)+','+parseInt(h.slice(2,4),16)+','+parseInt(h.slice(4,6),16)+','+a+')'}
+function corpo(i){var L=luz(i);if(esc())return L.a;
+  var b=L.b.replace('#',''),ca=L.ca.replace('#',''),out='#';
+  for(var k=0;k<3;k++){var x=parseInt(b.substr(k*2,2),16),y=parseInt(ca.substr(k*2,2),16);
+    var v=Math.round(x+(y-x)*0.28).toString(16);out+=(v.length<2?'0':'')+v}
+  return out}
+function degrade(i){var L=luz(i);
+  return esc()?'linear-gradient(100deg,'+L.a+' 0%,'+L.b+' 84%)'
+              :'linear-gradient(100deg,'+L.a+' 0%,'+corpo(i)+' 30%)'}
+
+// ── monta um painel de pastas ──
+var LINHAS=[{n:'Tudo',lvl:0,dot:false,cont:'1'},{n:'Pasta Teste',lvl:0,dot:true,ativa:true},
+            {n:'Rascunhos',lvl:1,dot:true},{n:'Outra pasta',lvl:0,dot:true,fixa:1}];
+function montar(host){
+  var h='<div class="painel-tit">PASTAS</div><div class="lista"><div class="plaq">'+
+        '<span class="cam camA"></span><span class="cam camB"></span><span class="quina"></span></div>';
+  LINHAS.forEach(function(L,k){
+    h+='<div class="linha'+(L.ativa?' ativa':'')+'" data-lvl="'+L.lvl+'" data-k="'+k+'" style="--lvl:'+L.lvl+'">';
+    if(L.dot)h+='<button type="button" class="dotbtn" aria-label="Cor da pasta"><span class="dotpt">'+
+      '<span class="cordot"></span><span class="anel"></span></span></button>';
+    else h+='<span style="position:absolute;left:20px;font-size:14px;z-index:2">📥</span>';
+    h+='<span class="nome">'+L.n+'</span>'+(L.cont?'<span class="cont">'+L.cont+'</span>':'')+'</div>';
+  });
+  host.innerHTML=h+'</div>';
+  return host;
+}
+var pHoje=montar(document.getElementById('painelHoje'));
+var pNovo=montar(document.getElementById('painelNovo'));
+
+// ── estado ──
+var cor=0, modoPico=false, lento=1;
+function D(ms){return Math.round(ms*lento)}
+function plaqDe(p){return p.querySelector('.plaq')}
+function ativaDe(p){return p.querySelector('.linha.ativa')}
+function posicionar(p){
+  var pl=plaqDe(p),li=ativaDe(p),lista=p.querySelector('.lista');
+  var lr=lista.getBoundingClientRect(),ar=li.getBoundingClientRect();
+  pl.style.transform='translateY('+Math.round(ar.top-lr.top)+'px)';
+  pl.style.height=Math.round(ar.height)+'px';
+}
+function pintarDots(p,i){
+  p.querySelectorAll('.linha').forEach(function(li){
+    if(!li.querySelector('.dotpt'))return;
+    var L=LINHAS[+li.dataset.k];
+    li.style.setProperty('--fcor', L.fixa!=null?CORES[L.fixa]:CORES[i]);
+  });
+}
+function pintarPlaq(p,i){
+  var pl=plaqDe(p),L=luz(i);
+  pl.querySelector('.camA').style.background=degrade(i);
+  pl.style.setProperty('--quina',rgba(L.ca,.65));
+  pl.style.setProperty('--quinaS',rgba(L.ca,esc()?.5:.75));
+}
+function limpar(p){
+  var pl=plaqDe(p);
+  pl.querySelectorAll('.fx').forEach(function(e){e.remove()});
+  if(pl._anims)pl._anims.forEach(function(a){try{a.cancel()}catch(e){}});
+  pl._anims=[];clearTimeout(pl._t);
+}
+function dotX(p){
+  var pl=plaqDe(p),d=ativaDe(p).querySelector('.dotpt'),r=d.getBoundingClientRect();
+  return r.left-pl.getBoundingClientRect().left+r.width/2;
+}
+function soco(p){
+  var li=ativaDe(p),d=li.querySelector('.cordot'),a=li.querySelector('.anel');
+  d.classList.remove('soco');a.classList.remove('abre');void d.offsetWidth;
+  d.style.setProperty('--tSoco',D(260)+'ms');a.style.setProperty('--tAnel',D(340)+'ms');
+  d.classList.add('soco');a.classList.add('abre');
+}
+function fx(p,cls){var e=document.createElement('span');e.className='fx '+cls;plaqDe(p).appendChild(e);return e}
+function anim(p,el,quadros,ms,curva){
+  var a=el.animate(quadros,{duration:ms,easing:curva,fill:'both'});
+  plaqDe(p)._anims.push(a);
+  if(modoPico){a.pause();a.currentTime=ms*0.45}
+  return a;
+}
+
+// ── COMO É HOJE: varredura + pluma, exatamente como o index.html faz ──
+function efeitoHoje(i){
+  var p=pHoje,pl=plaqDe(p);limpar(p);
+  var W=pl.clientWidth,x=dotX(p);
+  var v=fx(p,'fx-varre');v.style.background=degrade(i);v.style.transformOrigin=x+'px 50%';
+  anim(p,v,[{transform:'scaleX(0)'},{transform:'scaleX(1)'}],D(300),'cubic-bezier(.22,1,.36,1)');
+  var pluma=fx(p,'fx-pluma-hoje');
+  pluma.style.setProperty('--pl',corpo(i));pluma.style.left=(x-24)+'px';
+  anim(p,pluma,[{transform:'translateX(0)'},{transform:'translateX('+(W-x+24)+'px)'}],D(300),'cubic-bezier(.22,1,.36,1)');
+  soco(p);
+  if(!modoPico)pl._t=setTimeout(function(){pintarPlaq(p,i);limpar(p)},D(320));
+}
+
+// ── PROPOSTA 1: a tinta + o reflexo diagonal ──
+function efeitoNovo(i){
+  var p=pNovo,pl=plaqDe(p);limpar(p);
+  var W=pl.clientWidth,x=dotX(p),L=luz(i);
+  // 1. a tinta (igual hoje — é ela que explica O QUE mudou)
+  var v=fx(p,'fx-varre');v.style.background=degrade(i);v.style.transformOrigin=x+'px 50%';
+  anim(p,v,[{transform:'scaleX(0)'},{transform:'scaleX(1)'}],D(320),'cubic-bezier(.22,1,.36,1)');
+  // 2. o reflexo — faixa estreita e inclinada TRAVADA na frente da tinta:
+  //    mesma curva, mesma duração, deslocada 14px à frente. Assim a luz é a
+  //    "borda molhada" da tinta e fica visível o trajeto inteiro, em vez de
+  //    correr na frente e sumir na metade (foi o que aconteceu na 1ª medição:
+  //    com curva mais rápida o pico caía aos 6% e depois não havia mais luz).
+  var b=fx(p,'fx-brilho');
+  b.style.setProperty('--g', esc()
+    ? 'linear-gradient(90deg,rgba(0,0,0,0) 0%,'+rgba(L.ca,.30)+' 26%,'+rgba(L.ca,.85)+' 40%,'
+      +'rgba(255,255,255,.97) 47%,'+rgba(L.ca,.55)+' 58%,rgba(0,0,0,0) 82%)'
+    : 'linear-gradient(90deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.45) 26%,'
+      +'rgba(255,255,255,1) 44%,rgba(255,255,255,.55) 52%,rgba(22,28,52,.17) 64%,'
+      +'rgba(22,28,52,.06) 76%,rgba(22,28,52,0) 100%)');
+  anim(p,b,[{transform:'translateX('+(x-29)+'px) skewX(-22deg)'},
+            {transform:'translateX('+(W-15)+'px) skewX(-22deg)'}],D(320),'cubic-bezier(.22,1,.36,1)');
+  // 3. a mesma luz pegando a aresta de cima — anda em lockstep com a faixa
+  var f=fx(p,'fx-fio');
+  f.style.setProperty('--gf','linear-gradient(90deg,rgba(255,255,255,0),'+rgba(L.ca,.55)+' 34%,'
+    +'rgba(255,255,255,1) 52%,rgba(255,255,255,0) 78%)');
+  anim(p,f,[{transform:'translateX('+(x-50)+'px)',opacity:.35},
+            {transform:'translateX('+(W-80)+'px)',opacity:1,offset:.6},
+            {transform:'translateX('+(W+6)+'px)',opacity:0}],D(320),'cubic-bezier(.22,1,.36,1)');
+  soco(p);
+  if(!modoPico)pl._t=setTimeout(function(){pintarPlaq(p,i);limpar(p)},D(340));
+}
+
+function trocar(){
+  cor=(cor+1)%8;
+  [pHoje,pNovo].forEach(function(p){pintarDots(p,cor)});
+  efeitoHoje(cor);efeitoNovo(cor);
+}
+document.addEventListener('click',function(e){
+  var li=e.target.closest('.linha');
+  if(!li||!li.classList.contains('ativa'))return;
+  trocar();
+});
+
+// ── controles ──
+function grupo(ids,fn){ids.forEach(function(id){document.getElementById(id).onclick=function(){
+  ids.forEach(function(o){document.getElementById(o).setAttribute('aria-pressed',String(o===id))});fn(id)}})}
+grupo(['bClaro','bEscuro'],function(id){
+  document.body.dataset.tema=id==='bEscuro'?'escuro':'claro';
+  [pHoje,pNovo].forEach(function(p){limpar(p);pintarPlaq(p,cor)});
+  if(modoPico){efeitoHoje(cor);efeitoNovo(cor)}
+});
+grupo(['bNormal','bLento','bPico'],function(id){
+  modoPico=id==='bPico';
+  lento=id==='bLento'?5:(modoPico?8:1);
+  if(modoPico){efeitoHoje(cor);efeitoNovo(cor)}
+  else[pHoje,pNovo].forEach(function(p){limpar(p);pintarPlaq(p,cor)});
+});
+(function(){
+  var bTam=[].slice.call(document.querySelectorAll('.tam button'));
+  function setEsc(v,botao){
+    document.documentElement.style.setProperty('--esc',parseFloat(v)||1);
+    bTam.forEach(function(b){b.setAttribute('aria-pressed',String(b===botao))});
+    try{localStorage.setItem('vox_props_esc',String(v))}catch(e){}
+    setTimeout(function(){[pHoje,pNovo].forEach(posicionar)},60);
+  }
+  bTam.forEach(function(b){b.onclick=function(){setEsc(b.dataset.esc,b)}});
+  try{var s=localStorage.getItem('vox_props_esc');
+    if(s&&s!=='1'){var alvo=bTam.filter(function(b){return b.dataset.esc===s})[0];if(alvo)setEsc(s,alvo)}}catch(e){}
+})();
+
+[pHoje,pNovo].forEach(function(p){plaqDe(p)._anims=[];pintarDots(p,cor);pintarPlaq(p,cor);posicionar(p)});
+window.addEventListener('resize',function(){[pHoje,pNovo].forEach(posicionar)});
+// gancho pro robô de medição
+window.__vox={
+  trocar:trocar,
+  pico:function(f){
+    modoPico=true;lento=8;efeitoHoje(cor);efeitoNovo(cor);
+    // no quadro congelado a camada de baixo tem que ser a cor ANTERIOR,
+    // senão a foto mostra a mesma cor dos dois lados da frente da tinta.
+    [pHoje,pNovo].forEach(function(p){plaqDe(p).querySelector('.camA').style.background=degrade((cor+7)%8)});
+    [pHoje,pNovo].forEach(function(p){plaqDe(p)._anims.forEach(function(a){
+      a.pause();a.currentTime=a.effect.getTiming().duration*f})});
+  },
+  plaqNovo:function(){return plaqDe(pNovo)},
+  plaqHoje:function(){return plaqDe(pHoje)}
+};
+})();
+</script>
+</body></html>

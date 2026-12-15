@@ -1,0 +1,121 @@
+commit 9733bf43359344d801a43b1b2a7f4ae05a0c92a6
+Author: RafaMahlmann <flordeplasma@gmail.com>
+Date:   Sat Sep 5 17:59:22 2026 -0300
+
+    Mural do Orbita: sinal de foto na ficha (v2026.09.05.3)
+    
+    Ficha do Mural mostra a miniatura de 34px da primeira foto anexada ao
+    card, com contador sobreposto quando ha mais de uma. Resolve o Blob de
+    forma assincrona depois do innerHTML (a ficha e reconstruida a cada
+    render); sem Blob pronto ainda, a ficha aparece sem miniatura, nunca com
+    icone quebrado.
+
+diff --git a/index.html b/index.html
+index c326bb3..86d7bb9 100644
+--- a/index.html
++++ b/index.html
+@@ -6679,11 +6679,11 @@ window.eldDetect=function(text){
+ </script>
+ 
+ 
+ <script>
+ // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
+-const VOX_VERSION='2026.09.05.2';
++const VOX_VERSION='2026.09.05.3';
+ // ── I18N (gettext-style: o texto PT é a própria chave) ──
+ // Idioma: escolha salva > idioma do navegador (pt→PT; resto do mundo→EN, padrão de lançamento)
+ let currentLang=localStorage.getItem('vox_lang')||((navigator.language||'').toLowerCase().startsWith('pt')?'pt':'en');
+ function t(s){
+   if(currentLang==='pt'||!s)return s;
+@@ -11620,10 +11620,17 @@ function _orbMuralFichas(cards,cols){
+     const txt=(c.querySelector('textarea')?.value||'').trim().replace(/\s+/g,' ');
+     const aberta=_orbMuralNotaId===c.id;
+     const flutuando=_flAbertas.some(j=>j.id===c.id);
+     const limite=aberta?700:120;
+     const previa=txt?escHtml(txt.slice(0,limite))+(txt.length>limite?'…':''):escHtml(t('(card vazio)'));
++    // Sinal A do Plano 18 (Etapa 3): miniatura de 34px da 1ª foto anexada,
++    // com contador por cima quando há mais de uma. O <img> entra depois,
++    // via _orbMuralPintarFotos — a ficha é reconstruída a cada render, e
++    // ler o Blob do IndexedDB é assíncrono (ver comentário lá).
++    let imgsCard=[];
++    try{imgsCard=JSON.parse(c.dataset.images||'[]')}catch(e){}
++    const mthumb=imgsCard.length?`<span class="mthumb" data-img-k="${escHtml(imgsCard[0].k)}">${imgsCard.length>1?'<b>'+imgsCard.length+'</b>':''}</span>`:'';
+     // Botão dentro de botão é HTML inválido: a ficha é uma div, o corpo é o
+     // botão, e as ações ficam do lado de fora dele — mesmo desenho que a
+     // .fc-lista-item do painel já usa.
+     const acoes=aberta?`<div class="orb-mural-acoes">
+       <button type="button" onclick="event.stopPropagation();_flAbrirCard('${escJs(c.id)}',this)">${ICO.expand}${escHtml(t('Abrir flutuante'))}</button>
+@@ -11644,17 +11651,36 @@ function _orbMuralFichas(cards,cols){
+     const estilos=[];
+     if(entraClasse)estilos.push(`animation-delay:${i*22}ms`);
+     if(luz)estilos.push(`--orb-mural-ca:${safeColor(luz.ca)}`);
+     const styleAttr=estilos.length?` style="${estilos.join(';')}"`:'';
+     return `<div class="orb-mural-it${aberta?' aberta':''}${flutuando?' flutuando':''}${i===orfa?' orfa':''}${entraClasse}" data-nid="${escHtml(c.id)}"${tcAttr}${styleAttr}>
+-      <button type="button" class="orb-mural-corpo" onclick="_orbMuralAlterna('${escJs(c.id)}')">
++      <button type="button" class="orb-mural-corpo${mthumb?' tem-foto':''}" onclick="_orbMuralAlterna('${escJs(c.id)}')">
++        ${mthumb}<span class="orb-mural-txt">
+         <span class="orb-mural-nm${sn?'':' vazia'}" title="${sn?escHtml(sn):escHtml(t('Clique para nomear este card'))}" onclick="event.stopPropagation();_orbMuralRenomear('${escJs(c.id)}')">${escHtml(sn||t('+ nome'))}</span>
+         <span class="orb-mural-pv">${previa}</span>
++        </span>
+       </button>${acoes}
+     </div>`;
+   }).join('');
+ }
++// Resolve o Blob de cada .mthumb ainda sem <img> — chamado depois de todo
++// innerHTML que usa _orbMuralFichas(). Assíncrono por natureza (IndexedDB);
++// se o Blob ainda não voltou quando a ficha some de novo render, o `<img>`
++// nunca chega a entrar — nunca aparece ícone quebrado.
++async function _orbMuralPintarFotos(root){
++  if(!root)return;
++  const els=[...root.querySelectorAll('.mthumb[data-img-k]')];
++  for(const el of els){
++    if(el.querySelector('img'))continue;
++    const k=el.dataset.imgK;
++    let url;
++    try{url=await imgUrl(k)}catch(e){continue}
++    if(!url||!document.body.contains(el))continue;
++    const img=document.createElement('img');img.src=url;img.alt='';
++    el.prepend(img);
++  }
++}
+ function _orbAbrirMural(id){
+   const wrap=document.getElementById('orbMural');
+   if(!wrap)return;
+   const pasta=_orbAcha(id);
+   const cards=_orbCardsDiretos(id);
+@@ -11670,10 +11696,11 @@ function _orbAbrirMural(id){
+       <span class="orb-mural-n">${cards.length} ${escHtml(t(cards.length===1?'nota aqui':'notas aqui'))}</span>
+       <button type="button" class="orb-mural-x" onclick="_orbFecharMural()" title="${escHtml(t('Fechar'))}" aria-label="${escHtml(t('Fechar'))}">${ICO.close}</button>
+     </div>
+     <div class="orb-mural-body" id="orbMuralBody">${_orbMuralFichas(cards,f.gaveta?2:f.cols)}</div>
+     ${nSub?`<div class="orb-mural-rodape">${nSub} ${escHtml(t(nSub===1?'subpasta continua na órbita, atrás deste cartão':'subpastas continuam na órbita, atrás deste cartão'))}</div>`:''}`;
++  _orbMuralPintarFotos(document.getElementById('orbMuralBody'));
+   wrap.classList.add('viva');
+   _orbMuralAberto=true;
+   _orbMuralPosicionar();
+   requestAnimationFrame(()=>{
+     wrap.classList.add('on');
+@@ -11766,10 +11793,11 @@ function _orbMuralAlterna(id){
+   const its=[...body.querySelectorAll('.orb-mural-it')];
+   const antes=new Map();its.forEach(e=>antes.set(e,e.getBoundingClientRect()));
+   _orbMuralNotaId=(_orbMuralNotaId===id)?null:id;
+   const cards=_orbCardsDiretos(_orbFoco);
+   body.innerHTML=_orbMuralFichas(cards,_orbMuralColsAtuais());
++  _orbMuralPintarFotos(body);
+   const depois=[...body.querySelectorAll('.orb-mural-it')];
+   if(_voxReduzMov())return;
+   depois.forEach(e=>{
+     // casa pelo id do card: a lista foi reconstruída, mas cada ficha
+     // corresponde a uma de antes — o FLIP compara as duas posições.
+@@ -11802,10 +11830,11 @@ function _orbMuralAtualizar(){
+   if(!_orbMuralAberto)return;
+   const body=document.getElementById('orbMuralBody');
+   if(!body)return;
+   const topo=body.scrollTop;
+   body.innerHTML=_orbMuralFichas(_orbCardsDiretos(_orbFoco),_orbMuralColsAtuais());
++  _orbMuralPintarFotos(body);
+   body.scrollTop=topo;
+ }
+ function _orbMuralRenomear(id){
+   renameSname(id);
+   _orbMuralAtualizar();

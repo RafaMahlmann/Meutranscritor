@@ -1,0 +1,2298 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vox · Calendário — abrir a hora e separar as duas intenções do arrasto</title>
+<style>
+/* ═══════════════════════════════════════════════════════════════
+   TOKENS — mesma base das propostas anteriores desta série, já com
+   os recortes de contraste medidos lá (o --text3/--text4 do app não
+   aguenta o tamanho de letra de um documento; aqui eles são mais
+   escuros, com o número medido do lado).
+   ═══════════════════════════════════════════════════════════════ */
+:root{
+  --bg:#f2f2f7;--bg2:#ffffff;--bg-card:#ffffff;--bg-input:rgba(118,118,128,0.12);
+  --border:rgba(0,0,0,0.07);--border2:rgba(0,0,0,0.12);
+  --shadow-card:0 1px 3px rgba(0,0,0,0.07),0 5px 18px rgba(0,0,0,0.07);
+  --text:#1d1d1f;--text2:#48484a;
+  --text3:#5c5c64;--text4:#6c6c76;   /* 6,63:1 e 5,11:1 sobre branco */
+  --accent:#10b981;--accent2:#059669;--accent-glow:rgba(16,185,129,0.18);
+  --danger:#ff3b30;--warning:#ff9500;
+  --radius-card:20px;
+  --font:'DM Sans',-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --curva:cubic-bezier(.22,1,.36,1);
+  --ok-bg:#d4f2e8;--ok-txt:#046b4d;      /* 5,45:1 */
+  --warn-bg:#ffecd1;--warn-txt:#8a5000;  /* 5,58:1 */
+  --dang-bg:#ffe6e4;--dang-txt:#a51b12;  /* 6,40:1 */
+  --na-bg:#e6e6e8;--na-txt:#5f5f66;      /* 5,13:1 */
+  --warn-glow:rgba(255,149,0,0.18);
+  --dang-glow:rgba(255,59,48,0.13);
+  --neutro-glow:rgba(118,118,128,0.14);
+  --pista:rgba(118,118,128,0.16);
+  /* Cores do calendário simulado */
+  --cal-alvo:#0b8f68;--cal-alvobg:rgba(16,185,129,0.16);
+  --grade:rgba(0,0,0,0.12);
+  --fita-bg:rgba(118,118,128,0.14);
+}
+[data-theme="dark"]{
+  --bg:#131315;--bg2:#202023;--bg-card:#212124;--bg-input:rgba(255,255,255,0.10);
+  --border:rgba(255,255,255,0.11);--border2:rgba(255,255,255,0.18);
+  --shadow-card:0 1px 3px rgba(0,0,0,0.55),0 6px 22px rgba(0,0,0,0.55);
+  --text:#f0f0f4;--text2:#cfcfd4;
+  --text3:#a2a2aa;--text4:#8a8a93;
+  --danger:#ff6b60;
+  --ok-bg:#183329;--ok-txt:#10b981;      /* 5,43:1 */
+  --warn-bg:#44372b;--warn-txt:#ffc078;  /* 7,15:1 */
+  --dang-bg:#412b2c;--dang-txt:#ff9d94;  /* 6,51:1 */
+  --na-bg:#323235;--na-txt:#a2a2aa;      /* 5,12:1 */
+  --warn-glow:rgba(255,176,84,0.16);
+  --dang-glow:rgba(255,107,96,0.15);
+  --neutro-glow:rgba(255,255,255,0.08);
+  --pista:rgba(255,255,255,0.10);
+  --cal-alvo:#34d399;--cal-alvobg:rgba(16,185,129,0.18);
+  --grade:rgba(255,255,255,0.18);
+  --fita-bg:rgba(255,255,255,0.12);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);
+  line-height:1.5;-webkit-font-smoothing:antialiased;
+  transition:background .3s var(--curva),color .3s var(--curva)}
+svg{display:block}
+.ic{width:1em;height:1em;display:inline-flex;vertical-align:-.15em;flex:none}
+.ic svg{width:100%;height:100%}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em;
+  background:var(--bg-input);padding:1px 5px;border-radius:5px;color:var(--text2)}
+
+/* ─────────── documento ─────────── */
+.doc{max-width:1140px;margin:0 auto;padding:26px 18px 140px}
+.topo{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap}
+h1{font-size:23px;margin:0;letter-spacing:-.3px}
+.sub{color:var(--text2);font-size:13.5px;margin:8px 0 0;max-width:76ch}
+.sub b{color:var(--text)}
+.topo-btns{margin-left:auto;display:flex;gap:14px 8px;flex-wrap:wrap}
+.mini{border:1px solid var(--border2);background:var(--bg2);color:var(--text2);
+  font-family:var(--font);font-size:12px;font-weight:700;padding:7px 12px;border-radius:20px;
+  cursor:pointer;display:inline-flex;align-items:center;gap:6px;position:relative;
+  transition:transform .12s var(--curva),color .14s linear,border-color .14s linear,background .14s linear}
+/* Alvo de toque de 44px esticado por um ::after invisível — o chip desenha 30px
+   porque é chip de documento, mas o dedo recebe alvo de aplicativo. */
+.mini::after,.bt-p::after,.bt-s::after{content:'';position:absolute;left:0;right:0;
+  top:50%;height:44px;transform:translateY(-50%)}
+.mini:hover{color:var(--text);border-color:var(--text4)}
+.mini:active{transform:scale(.96)}
+.mini:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mini.on{background:var(--ok-bg);border-color:var(--ok-txt);color:var(--ok-txt)}
+.mini.on-mau{background:var(--dang-bg);border-color:var(--dang-txt);color:var(--dang-txt)}
+.mini .ic{font-size:14px}
+h2{font-size:12px;letter-spacing:.9px;text-transform:uppercase;color:var(--text3);
+  margin:40px 0 12px;font-weight:800}
+.nota{font-size:12.8px;color:var(--text2);max-width:84ch}
+.nota b{color:var(--text)}
+.nota li{margin:7px 0}
+.fonte{font-size:9.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;
+  border-radius:20px;padding:2px 6px;background:var(--bg-input);color:var(--text3);
+  vertical-align:1px;white-space:nowrap}
+.fonte.f-cod{background:var(--ok-bg);color:var(--ok-txt)}
+.fonte.f-rafa{background:var(--warn-bg);color:var(--warn-txt)}
+
+.ent{opacity:0;transform:translateY(10px);animation:ent .42s var(--curva) forwards}
+@keyframes ent{to{opacity:1;transform:none}}
+
+/* ─────────── caixas genéricas ─────────── */
+.combo{background:var(--bg2);border:1px solid var(--border);border-radius:16px;
+  padding:6px 16px 14px;box-shadow:var(--shadow-card)}
+.combo ol,.combo ul{margin:0;padding-left:20px;font-size:13px;color:var(--text2)}
+.combo li{margin:10px 0}
+.combo li b{color:var(--text)}
+.extra{background:var(--bg2);border:1px dashed var(--border2);border-radius:16px;padding:15px 17px}
+.extra h3{margin:0 0 8px;font-size:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.extra h3 .ic{color:var(--ok-txt)}
+.extra .tag{font-size:10px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;
+  padding:2px 8px;border-radius:20px;background:var(--bg-input);color:var(--text3)}
+.rec-box{background:var(--bg2);border:1px solid color-mix(in srgb,var(--accent) 42%,transparent);
+  border-radius:18px;padding:16px 18px;box-shadow:var(--shadow-card),0 0 0 3px var(--accent-glow)}
+.rec-box h3{margin:0 0 8px;font-size:16px;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.achado{background:var(--bg2);border:1px solid color-mix(in srgb,var(--warning) 45%,transparent);
+  border-left:4px solid var(--warning);border-radius:14px;padding:14px 16px;margin-top:12px}
+.achado h3{margin:0 0 7px;font-size:14.5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.achado h3 .ic{color:var(--warn-txt)}
+.achado.vermelho{border-color:color-mix(in srgb,var(--danger) 50%,transparent);
+  border-left-color:var(--danger)}
+.achado.vermelho h3 .ic{color:var(--dang-txt)}
+.fala{background:var(--bg2);border:1px solid var(--border);border-left:4px solid var(--text4);
+  border-radius:14px;padding:12px 15px;font-size:13px;color:var(--text2);line-height:1.55}
+.fala b{color:var(--text)}
+.fala .quem{display:block;margin-top:7px;font-size:10.5px;font-weight:800;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--text4)}
+
+/* ─────────── pílulas ─────────── */
+.pilula{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:800;
+  letter-spacing:.03em;text-transform:uppercase;border-radius:20px;padding:3px 8px;line-height:1.4;
+  white-space:nowrap}
+.pilula .ic{font-size:12px}
+.p-ok{background:var(--ok-bg);color:var(--ok-txt)}
+.p-meio{background:var(--warn-bg);color:var(--warn-txt)}
+.p-nao{background:var(--dang-bg);color:var(--dang-txt)}
+.p-na{background:var(--na-bg);color:var(--na-txt)}
+
+/* ─────────── palco ─────────── */
+.palco-lbl{font-size:10.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--text3);margin:0 0 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.palco-lbl .medida{font-weight:600;letter-spacing:0;text-transform:none;color:var(--text4);
+  font-variant-numeric:tabular-nums}
+.palco{background:var(--bg);border:1px solid var(--border);border-radius:18px;padding:16px;
+  position:relative}
+.ctr{display:flex;gap:14px 8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.ctr .medida{margin-left:auto;font-size:11.5px;font-weight:700;color:var(--text3);
+  font-variant-numeric:tabular-nums}
+.ctr-tit{font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--text4);margin-right:2px}
+
+/* ══════════════ BANCADA A · a coluna do Diário ══════════════ */
+.bancA{display:grid;grid-template-columns:1fr;gap:12px}
+.colA{position:relative;height:400px;border-radius:12px;background:var(--bg-card);
+  border:1px solid var(--border);overflow:hidden}
+/* overflow-x:hidden não é detalhe: o X mora FORA do bloco (right:-9px) e, no
+   bloco da coluna mais à direita, ele criava 12px de rolagem horizontal —
+   medido. A calha da direita subiu para 16px para dar casa a ele. */
+.colA-rolo{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;
+  overscroll-behavior:contain}
+.colA-grade{position:relative;padding-left:44px}
+.hlin{position:absolute;left:0;right:0;border-top:1px solid var(--grade);pointer-events:none}
+.hlin::after{content:'';position:absolute;left:44px;right:0;top:50%;
+  border-top:1px solid var(--border);opacity:.6}
+.hrot{position:absolute;left:0;width:37px;text-align:right;font-size:9.5px;font-weight:700;
+  color:var(--text2);line-height:1;font-variant-numeric:tabular-nums;pointer-events:none}
+/* O botão de abrir a hora, na calha. Desenha 20×20 e recebe 40×40 de toque.
+   Presença em REPOUSO: 0,55 de opacidade sempre que a hora está cheia — não é
+   um botão que só existe no hover, porque no celular hover não existe. */
+.hexp{position:absolute;left:1px;width:20px;height:20px;border-radius:6px;
+  border:1px solid var(--border2);background:var(--bg2);color:var(--text3);
+  display:grid;place-items:center;cursor:pointer;padding:0;z-index:6;
+  opacity:.75;transition:transform .13s var(--curva),opacity .14s linear,color .14s linear,
+    border-color .14s linear,background .14s linear}
+.hexp::after{content:'';position:absolute;left:50%;top:50%;width:40px;height:40px;
+  transform:translate(-50%,-50%)}
+.hexp .ic{font-size:11px}
+.hexp:hover{opacity:1;color:var(--ok-txt);border-color:var(--ok-txt)}
+.hexp:active{transform:scale(.9)}
+.hexp:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hexp.aberta{background:var(--ok-bg);border-color:var(--ok-txt);color:var(--ok-txt);opacity:1}
+/* selo de quantidade, ao lado do rótulo da hora — a pista a mais de que o
+   ícone de expandir aqui significa "abrir esta hora", e não "abrir flutuante" */
+.hqtd{position:absolute;font-size:9px;font-weight:800;color:var(--ok-txt);
+  background:var(--ok-bg);border-radius:20px;padding:1px 5px;line-height:1.35;
+  pointer-events:none;z-index:5;font-variant-numeric:tabular-nums}
+.faixa-aberta{position:absolute;left:0;right:0;background:var(--accent-glow);
+  pointer-events:none;z-index:0;border-top:1px solid var(--cal-alvo);
+  border-bottom:1px solid var(--cal-alvo)}
+.evs{position:absolute;left:44px;right:16px;top:0;bottom:0}
+.ev{position:absolute;border-radius:6px;overflow:visible;
+  transition:top .34s var(--curva),height .34s var(--curva),left .34s var(--curva),
+    width .34s var(--curva),opacity .2s linear}
+.ev-corpo{position:absolute;inset:0;border-radius:6px;overflow:hidden;
+  background:var(--fita-bg);color:var(--text2);border-left:3px solid var(--ev-cor,transparent);
+  padding:1px 13px 1px 5px;display:flex;flex-direction:column;justify-content:flex-start;
+  box-shadow:0 1px 2px rgba(0,0,0,.10);cursor:pointer}
+[data-theme="dark"] .ev-corpo{box-shadow:0 1px 3px rgba(0,0,0,.45)}
+.ev.com-grip .ev-corpo{padding-left:15px}
+.ev-nome{font-size:11px;font-weight:680;line-height:1.32;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;flex-shrink:0}
+.ev-h{font-size:9.5px;font-weight:650;opacity:.8;line-height:1.25;white-space:nowrap;
+  overflow:hidden;flex-shrink:0;font-variant-numeric:tabular-nums}
+.ev.baixo .ev-h{display:none}
+.ev.baixo .ev-corpo{justify-content:center;padding-top:0;padding-bottom:0}
+.ev-audio{position:absolute;right:6px;top:0;width:3px;min-height:3px;border-radius:2px;
+  background:var(--text2);z-index:1;pointer-events:none;opacity:.9}
+.ev-alca{position:absolute;left:0;right:0;height:11px;z-index:3;cursor:ns-resize;color:var(--text2)}
+.ev-alca.n{top:-4px}.ev-alca.s{bottom:-4px}
+.ev-alca::after{content:'';position:absolute;left:50%;transform:translateX(-50%);
+  width:20px;height:2.5px;border-radius:2px;background:currentColor;opacity:0;
+  transition:opacity .14s var(--curva)}
+.ev-alca.n::after{top:5px}.ev-alca.s::after{bottom:5px}
+.ev.alto .ev-alca::after{opacity:.3}
+.ev.medio .ev-alca.s::after{opacity:.3}
+.ev:hover .ev-alca::after{opacity:.55}
+/* A ALÇA DE 6 PONTOS DO BLOCO — coluna vertical colada na etiqueta de cor.
+   Ela mora na ESQUERDA porque o topo e a base já são as alças de duração e o
+   canto direito já é a haste do áudio. Cada borda do bloco tem um trabalho. */
+/* 0,62 e não 0,42: MEDIDO em varredura de opacidade nos dois temas. A 0,42 a
+   alça dava 2,03:1 no claro e 2,57:1 no escuro — reprova o mínimo de 3:1 do
+   WCAG 1.4.11 para componente, e num controle cuja única função é dizer "isto
+   se pega". A 0,62 dá 3,06:1 e 3,80:1. A discrição continua vindo do tamanho
+   (6 pontos de 1,2px num vão de 12px), não da transparência. */
+.ev-grip{position:absolute;left:3px;top:0;bottom:0;width:12px;z-index:4;cursor:grab;
+  display:grid;place-items:center;color:var(--text2);opacity:.62;touch-action:none;
+  transition:opacity .14s linear}
+.ev-grip .ic{font-size:13px}
+.ev:hover .ev-grip{opacity:1}
+.ev-grip:active{cursor:grabbing}
+/* O X: FORA do bloco, no canto, exatamente como o botão de fechar da janela
+   flutuante já faz hoje (top:-10px;right:-10px). Só nasce quando o bloco tem
+   altura para conviver com ele — ver a régua de alturas mais abaixo. */
+.ev-x{position:absolute;top:-9px;right:-9px;width:20px;height:20px;border-radius:50%;
+  border:1px solid var(--border2);background:var(--bg-card);color:var(--text3);
+  display:grid;place-items:center;cursor:pointer;z-index:7;padding:0;
+  box-shadow:0 2px 6px rgba(0,0,0,.18);opacity:0;transform:scale(.9);
+  transition:opacity .14s linear,transform .14s var(--curva),color .14s linear,
+    border-color .14s linear}
+.ev-x::after{content:'';position:absolute;left:50%;top:50%;width:40px;height:40px;
+  transform:translate(-50%,-50%)}
+.ev-x .ic{font-size:11px}
+.ev-x:hover{color:var(--dang-txt);border-color:var(--dang-txt)}
+.ev-x:active{transform:scale(.9)}
+/* ACHADO VISUAL, e só apareceu no screenshot com 20 blocos: com o X permanente
+   em todos, os botões INVADEM o bloco vizinho — porque o X mora fora do bloco,
+   e o vizinho começa 2px depois. Vinte X's também viram ruído: a tela passa a
+   ser sobre apagar, não sobre ler. Por isso o padrão é "só no bloco em foco"
+   (mouse por cima, ou o último tocado). O botão do palco liga os dois modos
+   lado a lado para você comparar. */
+.ev.mostra-x:hover .ev-x,.ev.mostra-x.foco .ev-x{opacity:1;transform:none}
+body.xtodos .ev.mostra-x .ev-x{opacity:1;transform:none}
+.ev.foco .ev-corpo{box-shadow:0 0 0 1.5px var(--cal-alvo),0 1px 2px rgba(0,0,0,.1)}
+.ev.sumindo{opacity:0;transform:scale(.94)}
+/* gaveta (P2) */
+.gaveta{position:absolute;left:44px;right:16px;background:var(--bg-card);border-radius:8px;
+  border:1px solid var(--cal-alvo);z-index:8;overflow:hidden;box-shadow:var(--shadow-card);
+  display:flex;flex-direction:column}
+.gav-cab{display:flex;align-items:center;gap:7px;padding:6px 8px;font-size:10.5px;font-weight:800;
+  color:var(--ok-txt);background:var(--ok-bg);flex:none}
+.gav-cab .ic{font-size:13px}
+.gav-lista{overflow-y:auto;flex:1;padding:3px;overscroll-behavior:contain}
+.gav-it{display:flex;align-items:center;gap:6px;padding:5px 5px 5px 3px;border-radius:6px;
+  font-size:11px;color:var(--text2);border-left:3px solid var(--ev-cor,transparent);
+  background:var(--fita-bg);margin-bottom:3px;min-height:28px}
+/* MEDIDO, e é o defeito clássico: este <span> era inline, filho de um flex, com
+   um <svg> sem width/height dentro. Resultado: caixa de 0×0 — o ícone não
+   estava "sutil", estava AUSENTE, e nada no screenshot denunciava isso porque
+   não havia nada para ver. Tamanho explícito no span E no svg. */
+.gav-it .gv-g{width:13px;height:13px;color:var(--text2);opacity:.62;flex:none;cursor:grab;
+  display:flex;align-items:center}
+.gav-it .gv-g svg{width:13px;height:13px;display:block}
+.gav-it .gv-h{font-size:9.5px;font-weight:700;color:var(--text3);flex:none;
+  font-variant-numeric:tabular-nums;width:34px}
+.gav-it .gv-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-weight:660}
+.gav-it .gv-x{flex:none;width:22px;height:22px;border-radius:50%;border:1px solid transparent;
+  background:none;color:var(--text3);display:grid;place-items:center;cursor:pointer;padding:0}
+.gav-it .gv-x:hover{color:var(--dang-txt);border-color:var(--dang-txt)}
+.gav-it .gv-x .ic{font-size:11px}
+/* painel lateral (P3) */
+.painelH{position:absolute;top:0;bottom:0;right:0;width:46%;min-width:190px;
+  background:var(--bg-card);border-left:1px solid var(--cal-alvo);z-index:9;
+  display:flex;flex-direction:column;box-shadow:-8px 0 26px rgba(0,0,0,.18);
+  transform:translateX(100%);transition:transform .36s var(--curva)}
+[data-theme="dark"] .painelH{box-shadow:-8px 0 26px rgba(0,0,0,.55)}
+.painelH.aberto{transform:none}
+.painelH .gav-cab{border-radius:0}
+/* régua de alturas — a cena que responde "cabe?" */
+.regua{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px}
+.reg-c{background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:10px}
+.reg-c .rc-t{font-size:10.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;
+  color:var(--text3);margin-bottom:8px}
+.reg-palco{position:relative;height:132px;background:var(--bg);border-radius:8px;
+  border:1px solid var(--border);padding:14px 22px 14px 12px}
+.reg-c .obs{display:block;font-size:10.6px;color:var(--text4);margin-top:8px;line-height:1.4}
+/* na régua os controles são diagrama: aparecem sempre, sem depender de foco */
+.reg-c .ev.mostra-x .ev-x{opacity:1;transform:none}
+
+/* ══════════════ BANCADA B · janelas flutuantes ══════════════ */
+.palcoB{position:relative;height:400px;border-radius:14px;background:var(--bg-card);
+  border:1px solid var(--border);overflow:hidden;touch-action:none;user-select:none;
+  -webkit-user-select:none}
+.mc{position:absolute;left:10px;right:10px;top:10px;bottom:10px;display:flex;flex-direction:column}
+.mc-cab{display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:800;color:var(--text3);
+  letter-spacing:.05em;text-transform:uppercase;margin-bottom:6px;flex:none}
+.mc-cab .mc-nav{margin-left:auto;display:flex;gap:4px}
+.mc-nav button{width:24px;height:24px;border-radius:7px;border:1px solid var(--border2);
+  background:var(--bg2);color:var(--text3);display:grid;place-items:center;cursor:pointer;padding:0;
+  position:relative;transition:transform .12s var(--curva),color .14s linear}
+.mc-nav button::after{content:'';position:absolute;left:50%;top:50%;width:40px;height:40px;
+  transform:translate(-50%,-50%)}
+.mc-nav button:hover{color:var(--text)}
+.mc-nav button:active{transform:scale(.92)}
+.mc-nav button .ic{font-size:12px}
+.mc-nav button.on{background:var(--ok-bg);border-color:var(--ok-txt);color:var(--ok-txt)}
+.mc-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(7,1fr);
+  grid-auto-rows:1fr;gap:4px}
+.mc-cel{background:var(--bg2);border-radius:7px;padding:2px 3px;position:relative;min-width:0;
+  display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.mc-cel::before{content:'';position:absolute;inset:0;border-radius:7px;pointer-events:none;
+  border:2px solid var(--cal-alvo);background:var(--cal-alvobg);opacity:0;transform:scale(.985);
+  z-index:2;transition:opacity .14s var(--curva),transform .14s var(--curva)}
+.mc-cel.mira::before{opacity:1;transform:scale(1)}
+.mc-cel.recebe{outline:1px dashed color-mix(in srgb,var(--cal-alvo) 55%,transparent);
+  outline-offset:-2px}
+.mc-num{font-size:9px;font-weight:700;color:var(--text3);line-height:1.2;
+  font-variant-numeric:tabular-nums;flex:none}
+.mc-fita{font-size:9px;font-weight:660;line-height:1.3;padding:1px 3px 1px 2px;border-radius:4px;
+  background:var(--fita-bg);color:var(--text2);border-left:3px solid var(--ev-cor,transparent);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none;cursor:grab;
+  touch-action:none;position:relative;z-index:3}
+.mc-fita:active{cursor:grabbing}
+.mc-fita.aberta{opacity:.5;border-style:dashed;border-left-style:solid;
+  outline:1px dashed var(--text4);outline-offset:1px}
+.mc-fita.nova{animation:fitaNasce .38s var(--curva)}
+@keyframes fitaNasce{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
+.mc-fita.voando{position:fixed;left:0;top:0;z-index:999;pointer-events:none;
+  box-shadow:0 6px 24px rgba(0,0,0,.28);max-width:150px}
+/* visão Dia dentro do palco B */
+.mc-dia{flex:1;min-height:0;position:relative;overflow:hidden;background:var(--bg2);
+  border-radius:8px}
+.mc-dia-in{position:absolute;inset:0;padding-left:38px}
+.mc-hlin{position:absolute;left:0;right:0;border-top:1px solid var(--grade);pointer-events:none}
+.mc-hrot{position:absolute;left:2px;width:30px;text-align:right;font-size:9px;font-weight:700;
+  color:var(--text3);font-variant-numeric:tabular-nums;pointer-events:none}
+.mc-faixa{position:absolute;left:38px;right:2px;border-radius:6px;pointer-events:none}
+.mc-faixa::before{content:'';position:absolute;inset:0;border-radius:6px;
+  border:2px solid var(--cal-alvo);background:var(--cal-alvobg);opacity:0;transform:scale(.99);
+  transition:opacity .14s var(--curva),transform .14s var(--curva)}
+.mc-faixa.mira::before{opacity:1;transform:scale(1)}
+/* anel de armar (dwell) */
+.armar{position:absolute;width:34px;height:34px;pointer-events:none;z-index:20;
+  transform:translate(-50%,-50%);opacity:0;transition:opacity .12s linear}
+.armar.on{opacity:1}
+.armar svg{width:100%;height:100%;transform:rotate(-90deg)}
+.armar .trilho{stroke:var(--border2);stroke-width:3;fill:none}
+.armar .arco{stroke:var(--cal-alvo);stroke-width:3;fill:none;stroke-linecap:round;
+  stroke-dasharray:88;stroke-dashoffset:88}
+/* janela flutuante simulada */
+/* overflow VISÍVEL, e isso é uma decisão medida: com as duas alças coladas
+   (22px cada, 24px entre os centros), os alvos de toque de 40px se sobrepunham
+   em 16px — uma roleta. Agora a alça de marcar foi para a outra ponta do
+   cabeçalho e o X saiu para FORA da janela, que é exatamente o que o
+   .float-window-close do app já faz (top:-10px;right:-10px). */
+.fw{position:absolute;width:168px;border-radius:14px;background:var(--bg-card);
+  border:1px solid var(--border2);
+  box-shadow:0 10px 40px rgba(0,0,0,0.28),0 2px 8px rgba(0,0,0,0.12);
+  z-index:30;display:flex;flex-direction:column;overflow:visible;
+  transition:box-shadow .15s ease,opacity .15s ease}
+[data-theme="dark"] .fw{box-shadow:0 10px 40px rgba(0,0,0,0.6),0 0 0 1px rgba(255,255,255,.07)}
+.fw:hover{box-shadow:0 14px 44px rgba(0,0,0,0.32),0 3px 10px rgba(0,0,0,0.16)}
+.fw-cab{display:flex;align-items:center;gap:2px;padding:5px 6px 4px;flex:none;
+  border-bottom:1px solid var(--border)}
+.fw-pega{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;
+  color:var(--text3);cursor:grab;touch-action:none;flex:none;border:1px solid transparent;
+  background:none;padding:0;position:relative;
+  transition:transform .12s var(--curva),color .14s linear,background .14s linear,
+    border-color .14s linear}
+/* Alvo de toque assimétrico, e é de propósito: a EXPANSÃO HORIZONTAL é limitada
+   à metade do vão entre as duas alças (5px de cada lado, num vão de 10px), para
+   que os alvos encostem sem se roubar; a VERTICAL é livre, porque acima e abaixo
+   não há nada para roubar. Resultado medido: 32×40px de alvo por alça, sem um
+   pixel de sobreposição. Alvo de 40×40 nas duas se sobrepunha em 16px. */
+.fw-pega::after{content:'';position:absolute;left:-5px;right:-5px;top:50%;height:40px;
+  transform:translateY(-50%)}
+.fw-pega:hover{background:var(--bg-input);color:var(--text)}
+.fw-pega:active{cursor:grabbing;transform:scale(.94)}
+.fw-pega .ic{font-size:14px}
+.fw-pega.marcar{color:var(--ok-txt);margin-left:10px;
+  border-color:color-mix(in srgb,var(--accent) 34%,transparent);background:var(--ok-bg)}
+.fw-pega.marcar:hover{background:var(--ok-bg);border-color:var(--ok-txt)}
+.fw-tit{flex:1;min-width:0;font-size:10.5px;font-weight:750;color:var(--text2);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:4px}
+.fw-x{width:20px;height:20px;border-radius:50%;border:1px solid var(--border);
+  background:var(--bg-card);color:var(--text3);display:grid;place-items:center;cursor:pointer;
+  flex:none;padding:0;position:absolute;top:-9px;right:-9px;z-index:8;
+  box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.fw-x::after{content:'';position:absolute;left:50%;top:50%;width:40px;height:40px;
+  transform:translate(-50%,-50%)}
+.fw-x .ic{font-size:10px}
+.fw-x:hover{color:var(--dang-txt);border-color:var(--dang-txt)}
+.fw-corpo{padding:6px 8px 9px;font-size:10.5px;line-height:1.45;color:var(--text3);flex:1;
+  min-height:0;overflow:hidden}
+.fw-corpo b{color:var(--text2);font-weight:700;display:block;font-size:11px;margin-bottom:2px}
+/* recuada dos cantos: com a janela em overflow:visible, uma fita colada nas
+   bordas escaparia do arredondamento. */
+.fw-eti{position:absolute;left:1px;top:8px;bottom:8px;width:3px;border-radius:2px;
+  background:var(--ev-cor,transparent)}
+.fw.arrastando{opacity:.9;box-shadow:0 18px 48px rgba(0,0,0,0.34),0 4px 12px rgba(0,0,0,0.2);
+  z-index:60}
+.fw.modo-marcar{border-color:var(--cal-alvo);box-shadow:0 18px 48px rgba(0,0,0,0.34),
+  0 0 0 2px var(--cal-alvobg)}
+.fw.pousando{transition:transform .38s var(--curva),opacity .3s linear;pointer-events:none}
+.fw.assentou{animation:flPouso .2s cubic-bezier(.34,1.56,.64,1)}
+@keyframes flPouso{0%{transform:scale(1)}45%{transform:scale(1.03)}100%{transform:scale(1)}}
+/* a doca (P2) */
+.doca{position:absolute;left:10px;right:10px;bottom:10px;height:54px;border-radius:12px;
+  border:2px dashed var(--border2);background:var(--bg2);z-index:50;
+  display:flex;align-items:center;justify-content:center;gap:9px;
+  font-size:11.5px;font-weight:750;color:var(--text3);text-align:center;padding:0 10px;
+  opacity:0;transform:translateY(14px);pointer-events:none;
+  transition:opacity .2s linear,transform .3s var(--curva),border-color .16s linear,
+    background .16s linear,color .16s linear}
+.doca .ic{font-size:17px;flex:none}
+.doca.visivel{opacity:1;transform:none}
+.doca.mira{border-color:var(--cal-alvo);border-style:solid;background:var(--cal-alvobg);
+  color:var(--ok-txt)}
+.doca.sem{color:var(--text4)}
+/* barra de recibo / desfazer */
+.recibo{position:absolute;left:10px;right:10px;bottom:10px;z-index:70;border-radius:12px;
+  background:var(--bg2);border:1px solid var(--border2);box-shadow:var(--shadow-card);
+  padding:8px 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  font-size:11.5px;color:var(--text2);
+  opacity:0;transform:translateY(12px);pointer-events:none;
+  transition:opacity .2s linear,transform .34s var(--curva)}
+.recibo.visivel{opacity:1;transform:none;pointer-events:auto}
+.recibo b{color:var(--text)}
+.recibo .ic{font-size:15px;color:var(--ok-txt);flex:none}
+.recibo .bts{margin-left:auto;display:flex;gap:6px;flex:none}
+.bt-p{border:none;background:var(--accent);color:#06281d;font-family:var(--font);font-size:11px;
+  font-weight:800;padding:6px 11px;border-radius:20px;cursor:pointer;position:relative;
+  transition:transform .12s var(--curva),filter .14s linear}
+.bt-p:active{transform:scale(.965)}
+.bt-p:hover{filter:brightness(1.07)}
+.bt-s{border:1px solid var(--border2);background:var(--bg-card);color:var(--text2);
+  font-family:var(--font);font-size:11px;font-weight:700;padding:6px 11px;border-radius:20px;
+  cursor:pointer;position:relative;
+  transition:transform .12s var(--curva),color .14s linear,border-color .14s linear}
+.bt-s:hover{color:var(--text);border-color:var(--text4)}
+.bt-s:active{transform:scale(.965)}
+/* seletor de horário (P5) */
+.seletor{position:absolute;z-index:80;background:var(--bg-card);border:1px solid var(--border2);
+  border-radius:14px;box-shadow:var(--shadow-card);padding:10px;width:200px;
+  transform-origin:top left;opacity:0;transform:scale(.95);pointer-events:none;
+  transition:opacity .16s linear,transform .3s var(--curva)}
+.seletor.aberto{opacity:1;transform:none;pointer-events:auto}
+.seletor h6{margin:0 0 7px;font-size:10.5px;font-weight:800;letter-spacing:.05em;
+  text-transform:uppercase;color:var(--text3)}
+.sel-lin{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
+.sel-op{font-size:10.5px;font-weight:700;padding:4px 8px;border-radius:20px;
+  border:1px solid var(--border2);background:var(--bg2);color:var(--text2);cursor:pointer;
+  position:relative;transition:transform .12s var(--curva)}
+.sel-op::after{content:'';position:absolute;left:0;right:0;top:50%;height:40px;
+  transform:translateY(-50%)}
+.sel-op:active{transform:scale(.95)}
+.sel-op.on{background:var(--ok-bg);border-color:var(--ok-txt);color:var(--ok-txt)}
+/* diário do palco */
+.log{margin-top:10px;background:var(--bg-card);border:1px solid var(--border);border-radius:12px;
+  padding:9px 11px;font-size:11.5px;color:var(--text2);min-height:74px}
+.log-t{font-size:10px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;
+  color:var(--text4);margin-bottom:5px}
+.log-l{display:flex;align-items:flex-start;gap:6px;padding:2px 0;line-height:1.4}
+.log-l .ic{font-size:13px;flex:none;margin-top:2px}
+.log-l.mover .ic{color:var(--text4)}
+.log-l.marcar .ic{color:var(--ok-txt)}
+.log-l.erro .ic{color:var(--dang-txt)}
+.log-l b{color:var(--text)}
+
+/* ─────────── blocos de proposta ─────────── */
+.resumos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(258px,100%),1fr));gap:12px;
+  align-items:stretch}
+.rz{background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:13px 15px 14px;
+  box-shadow:var(--shadow-card);display:flex;flex-direction:column}
+.rz h3{margin:0 0 6px;font-size:14.5px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.rz .tag{font-size:10px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;
+  padding:2px 8px;border-radius:20px;background:var(--bg-input);color:var(--text3)}
+.rz p{margin:0 0 10px;font-size:12.7px;color:var(--text2);flex:1}
+.rz .rod{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.rz.rec{border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+.rz.rec .tag{background:var(--ok-bg);color:var(--ok-txt)}
+.prop{background:var(--bg2);border:1px solid var(--border);border-radius:22px;
+  padding:20px 20px 24px;margin-bottom:22px;box-shadow:var(--shadow-card)}
+.prop.rec{border-color:color-mix(in srgb,var(--accent) 42%,transparent);
+  box-shadow:var(--shadow-card),0 0 0 3px var(--accent-glow)}
+.prop-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:2px}
+.prop-num{font-size:11px;font-weight:800;letter-spacing:.1em;color:var(--ok-txt);
+  border:1px solid var(--ok-txt);border-radius:999px;padding:3px 9px;line-height:1}
+.prop h3{margin:0;font-size:17px;letter-spacing:-.2px}
+.selo-rec{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;
+  background:var(--ok-bg);color:var(--ok-txt);border-radius:999px;padding:4px 9px;line-height:1}
+.prop-ideia{font-size:13.2px;color:var(--text2);margin:10px 0 4px;max-width:86ch}
+.prop-ideia em{color:var(--text);font-style:normal;font-weight:700}
+.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:10px 18px;
+  margin:12px 0 14px}
+.duo-c{background:var(--bg);border:1px solid var(--border);border-radius:14px;padding:11px 13px}
+.duo-c h4{margin:0 0 6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--text3);display:flex;align-items:center;gap:6px}
+.duo-c h4 .ic{font-size:14px}
+.duo-c p{margin:0;font-size:12.4px;color:var(--text2);line-height:1.5}
+.duo-c p+p{margin-top:7px}
+.duo-c b{color:var(--text)}
+.rc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:10px 22px;
+  margin:14px 0 12px}
+.rc-col h4{margin:0 0 6px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--text3);display:flex;align-items:center;gap:6px}
+.rc-col.sim h4 .ic{color:var(--ok-txt)}
+.rc-col.nao h4 .ic{color:var(--warn-txt)}
+.rc-col ul{margin:0;padding-left:17px;font-size:12.4px;color:var(--text2)}
+.rc-col li{margin:5px 0}
+.rc-col li b{color:var(--text)}
+.tab-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--border);
+  border-radius:14px;background:var(--bg2)}
+table{border-collapse:collapse;width:100%;font-size:12.3px;min-width:720px}
+th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--border);vertical-align:middle}
+th{font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--text3);font-weight:800;
+  background:var(--bg-input)}
+tr:last-child td{border-bottom:none}
+td{color:var(--text2)}
+td b{color:var(--text)}
+td small{display:block;font-size:10.6px;color:var(--text4);margin-top:3px;line-height:1.4}
+
+/* ─────────── responsivo ─────────── */
+@media (max-width:680px){
+  .doc{padding:20px 11px 110px}
+  .prop{padding:15px 12px 18px;border-radius:18px}
+  .palco{padding:11px 9px;border-radius:14px}
+  .combo{padding:4px 13px 12px}
+  h1{font-size:20px}
+  h2{margin:32px 0 10px}
+}
+@media (max-width:430px){
+  .colA{height:320px}
+  .palcoB{height:330px}
+  .fw{width:140px}
+  .painelH{width:60%}
+  .reg-palco{height:118px}
+}
+body.p360 .colA{height:320px}
+body.p360 .palcoB{height:330px}
+body.p360 .fw{width:140px}
+body.p360 .palco{padding:12px 9px}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:1ms!important;animation-iteration-count:1!important;
+    transition-duration:1ms!important}
+}
+</style>
+</head>
+<body>
+<div class="doc">
+  <div class="topo">
+    <div>
+      <h1>Duas coisas que o calendário ainda não sabe: abrir uma hora cheia, e adivinhar o que você
+        quis dizer com um arrasto</h1>
+      <p class="sub">São dois pedidos diferentes com a <b>mesma raiz</b>: o calendário trata posição
+        como intenção. Na visão Dia, vinte notas de voz na mesma hora viram blocos de <b>menos de
+        dez pixels de altura</b> — o desenho continua correto e mesmo assim ilegível, porque a régua
+        não tem outro nível. E uma janela flutuante que passa por cima da grade é interpretada como
+        "quero marcar aqui" só por ter caído ali. Abaixo: <b>duas bancadas
+        interativas</b> (arraste de verdade, com dedo ou mouse), <b>cinco propostas</b> que respondem
+        às duas frentes, e o que eu medi em cada uma.</p>
+    </div>
+    <div class="topo-btns">
+      <button class="mini" id="btTema" onclick="trocaTema()"></button>
+      <button class="mini" id="bt360" onclick="troca360()"></button>
+    </div>
+  </div>
+
+  <!-- ═══════════ O QUE JÁ É VERDADE ═══════════ -->
+  <h2>Antes de propor: o que já é verdade hoje</h2>
+  <div class="combo ent" style="animation-delay:.02s">
+    <ul>
+      <li><b>A visão Dia nunca esconde uma nota atrás da outra</b> <span class="fonte f-cod">código</span>
+        — o <code>_calColunasDoDia()</code> põe lado a lado tudo que se cruza no horário e divide a
+        largura entre eles. Isso é o comportamento <i>certo</i>, e ele resolve a largura. <b>O que
+        ele não pode resolver é a altura</b>: uma nota de voz de 4 minutos mede 4px a 60px por hora,
+        e nenhum algoritmo de colunas conserta isso.</li>
+      <li><b>O ícone que você descreveu já existe, exatamente assim</b> <span class="fonte f-cod">código</span>
+        — <code>ICO.expand</code>, as duas pontas em diagonal. Hoje ele significa duas coisas: "abrir
+        flutuante" (nos cards) e "ver como documento". Um terceiro sentido cabe, <b>mas não sozinho</b>
+        — volto nisso.</li>
+      <li><b>A janela flutuante já sobrevive a navegar no calendário</b> <span class="fonte f-cod">código</span>
+        — a camada delas (<code>#floatLayer</code>) é presa no palco uma vez, quando o calendário
+        abre, e trocar Mês↔Dia ou andar no tempo não a destrói. <b>Este medo já está coberto.</b>
+        Tem um botão na segunda bancada para você conferir com a mão.</li>
+      <li><b>Não existe X de excluir na visão Dia</b> <span class="fonte f-cod">código</span> — e o
+        canto superior direito do bloco <b>não está vago</b>: ali moram a haste do áudio
+        (<code>right:6px</code>, 3px de largura) e a alça de redimensionar de cima
+        (<code>top:-4px</code>, 11px de altura atravessando o bloco inteiro).</li>
+      <li><b>O Diário é o único lugar do app onde se arrasta pelo corpo inteiro</b>
+        <span class="fonte f-cod">código</span> — em todo o resto, quem move é a alça de 6 pontos
+        (<code>ICO.grip</code>). O bloco do calendário tem manipulador próprio
+        (<code>_calDiaPointerDown</code>) e é arrastável em qualquer ponto.</li>
+    </ul>
+  </div>
+
+  <!-- ═══════════ O ACHADO ═══════════ -->
+  <div class="achado vermelho ent" style="animation-delay:.05s">
+    <h3><span class="ic" data-ico="alerta"></span>O achado: o pior do bug não é agendar sem querer —
+      é a janela sumir junto <span class="fonte f-cod">código</span></h3>
+    <p class="nota" style="margin:0 0 8px">A causa que eu confirmei linha a linha:
+      <code>_flStartWindowDrag()</code> chama <code>_flAlvoDropEmPonto(x,y)</code> a cada movimento
+      <b>e de novo ao soltar</b>. Com o calendário aberto, isso vira um teste puramente geométrico:
+      "este ponto caiu dentro do grid?". <b>Não existe nenhuma noção de intenção</b> — o único filtro
+      é um limiar de 4px que só decide "isto é um arrasto e não um clique".</p>
+    <p class="nota" style="margin:0"><b>E tem uma linha a mais que muda o tamanho do estrago:</b>
+      logo depois de aplicar o alvo, o código chama <code>_flFecharJanela(id)</code>. Ou seja: você
+      empurrou a janela para o lado, ela foi agendada sem você pedir <b>e desapareceu da tela</b>.
+      Não sobra nem o objeto para você entender o que aconteceu. Repare que esta metade do problema
+      tem conserto <b>independente</b> de qual proposta vencer — e provavelmente devia ser consertada
+      antes de todas elas.</p>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       BANCADA A
+       ═══════════════════════════════════════════════════════════ -->
+  <h2>Frente A · Bancada 1 — o problema, com número</h2>
+  <p class="nota" style="margin:0 0 10px">Mude a quantidade de notas às 16h e olhe a largura medida de
+    cada bloco. Depois experimente cada um dos cinco jeitos de "abrir a hora" — <b>é o mesmo palco</b>,
+    os blocos não são recriados, eles se movem.</p>
+
+  <p class="palco-lbl">Coluna do Diário, quinta-feira <span class="medida" id="medColA"></span></p>
+  <div class="palco ent" style="animation-delay:.08s">
+    <div class="ctr">
+      <span class="ctr-tit">notas às 16h</span>
+      <button class="mini" data-qtd="3" onclick="setQtd(3)">3</button>
+      <button class="mini" data-qtd="8" onclick="setQtd(8)">8</button>
+      <button class="mini" data-qtd="20" onclick="setQtd(20)">20</button>
+      <span class="medida" id="medLargura"></span>
+    </div>
+    <div class="ctr" style="margin-bottom:10px">
+      <span class="ctr-tit">abrir a hora</span>
+      <button class="mini" data-modo="hoje" onclick="setModoA('hoje')">hoje (nada)</button>
+      <button class="mini" data-modo="acordeao" onclick="setModoA('acordeao')">1 · acordeão</button>
+      <button class="mini" data-modo="gaveta" onclick="setModoA('gaveta')">2 · gaveta</button>
+      <button class="mini" data-modo="painel" onclick="setModoA('painel')">3 · painel</button>
+      <button class="mini" data-modo="zoom" onclick="setModoA('zoom')">4 · zoom no intervalo</button>
+      <button class="mini" data-modo="auto" onclick="setModoA('auto')">5 · régua elástica</button>
+    </div>
+    <div class="ctr" style="margin-bottom:10px">
+      <span class="ctr-tit">o X de excluir</span>
+      <button class="mini" id="btX" onclick="toggleXTodos()"></button>
+      <span class="medida" id="medX"></span>
+    </div>
+    <div class="bancA">
+      <div class="colA" id="colA">
+        <div class="colA-rolo" id="colARolo">
+          <div class="colA-grade" id="colAGrade"></div>
+        </div>
+        <div class="painelH" id="painelH">
+          <div class="gav-cab"><span class="ic" data-ico="relogio"></span><span id="painelHTit">16h</span></div>
+          <div class="gav-lista" id="painelHLista"></div>
+        </div>
+      </div>
+    </div>
+    <p class="nota" style="margin:10px 0 0;font-size:11.8px;color:var(--text4)" id="explicaA"></p>
+  </div>
+
+  <!-- ═══════════ RÉGUA DE ALTURAS ═══════════ -->
+  <h2>Frente A · Onde cabe o X, a alça de 6 pontos e as duas alças de duração</h2>
+  <p class="nota" style="margin:0 0 4px">Esta é a pergunta que decide o desenho, e ela tem resposta
+    numérica: <b>a 60px por hora, uma nota de 10 minutos mede 10px de altura</b>. Um X redondo do
+    tamanho que o app já usa (o de fechar janela flutuante) tem 20px. <b>O botão é o dobro do
+    bloco.</b> Não é questão de gosto — não cabe.</p>
+  <p class="nota" style="margin:0 0 10px">A proposta abaixo é <b>dar um trabalho a cada borda</b>:
+    topo e base são as alças de duração (já são hoje), a <b>esquerda</b> passa a ser a alça de 6
+    pontos (mover no tempo), o corpo abre a nota, e o X mora <b>fora</b> do bloco, no canto — que é
+    exatamente o que a janela flutuante já faz hoje com o botão de fechar
+    (<code>top:-10px;right:-10px</code>). E cada peça só nasce quando há altura para ela.</p>
+  <div class="palco ent" style="animation-delay:.04s">
+    <div class="ctr">
+      <span class="ctr-tit">mostrar</span>
+      <button class="mini on" id="btPecas" onclick="togglePecas()"></button>
+      <span class="medida" id="medRegua"></span>
+    </div>
+    <div class="regua" id="reguaAlturas"></div>
+    <p class="nota" style="margin:11px 0 0;font-size:11.8px;color:var(--text4)"><b>Leitura:</b> as
+      peças aparecem por degrau de altura, não todas de uma vez. Isto não é economia de enfeite: um
+      controle que se sobrepõe ao próprio conteúdo é pior do que controle nenhum. E é o argumento
+      mais forte a favor de existir um nível abaixo do Diário — <b>expandir a hora não serve só para
+      ler melhor, é o que cria espaço físico para os controles existirem</b>.</p>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       BANCADA B
+       ═══════════════════════════════════════════════════════════ -->
+  <h2>Frente B · Bancada 2 — as seis regras de arrasto, no mesmo palco</h2>
+  <p class="nota" style="margin:0 0 10px">Três janelas flutuantes empilhadas, como você descreveu.
+    <b>Arraste-as pela alça de 6 pontos</b> (dedo ou mouse) e tente só afastá-las. Troque a regra e
+    repita o mesmo gesto — o palco é o mesmo, muda só a regra de quando o calendário aceita. O diário
+    embaixo registra o que aconteceu em cada tentativa.</p>
+
+  <p class="palco-lbl">Palco de arrasto <span class="medida" id="medPalcoB"></span></p>
+  <div class="palco ent" style="animation-delay:.06s">
+    <div class="ctr">
+      <span class="ctr-tit">regra</span>
+      <button class="mini on-mau" data-regra="hoje" onclick="setRegra('hoje')">hoje (com o defeito)</button>
+      <button class="mini" data-regra="dwell" onclick="setRegra('dwell')">1 · alvo que arma</button>
+      <button class="mini" data-regra="doca" onclick="setRegra('doca')">2 · doca</button>
+      <button class="mini" data-regra="pegas" onclick="setRegra('pegas')">3 · duas pegas</button>
+      <button class="mini" data-regra="confirma" onclick="setRegra('confirma')">4 · desfazer</button>
+      <button class="mini" data-regra="nunca" onclick="setRegra('nunca')">5 · nunca solta</button>
+    </div>
+    <div class="ctr" style="margin-bottom:10px">
+      <button class="mini" onclick="reempilhar()"><span class="ic" data-ico="camadas"></span>reempilhar as três</button>
+      <button class="mini" onclick="trocaVisao()"><span class="ic" data-ico="calendario"></span><span id="btVisao">ver o Mês</span></button>
+      <button class="mini" onclick="andaTempo(-1)"><span class="ic" data-ico="setaEsq"></span></button>
+      <button class="mini" onclick="andaTempo(1)"><span class="ic" data-ico="setaDir"></span></button>
+      <span class="medida" id="medRegra"></span>
+    </div>
+    <div class="palcoB" id="palcoB"></div>
+    <div class="log" id="logB">
+      <div class="log-t">o que aconteceu</div>
+      <div id="logLista"></div>
+    </div>
+    <p class="nota" style="margin:10px 0 0;font-size:11.8px;color:var(--text4)" id="explicaB"></p>
+  </div>
+
+  <div class="achado ent" style="animation-delay:.03s;margin-top:14px">
+    <h3><span class="ic" data-ico="regua"></span>Confira você mesmo o medo que não existe</h3>
+    <p class="nota" style="margin:0">Arraste uma janela para um canto e depois aperte
+      <b>"ver o Mês"</b> e as setas de andar no tempo. A janela fica onde está — o calendário troca
+      por baixo dela. <b>Isso não é uma proposta, é o comportamento de hoje</b>: a camada das
+      flutuantes é filha do palco, não da grade, e nenhuma troca de visão a destrói. O que fecha as
+      flutuantes é fechar o calendário inteiro, de propósito.</p>
+  </div>
+  <!-- ═══════════ AS CINCO EM UMA FRASE ═══════════ -->
+  <h2>As cinco em uma frase</h2>
+  <p class="nota" style="margin:0 0 10px">Cada proposta responde às <b>duas</b> frentes, porque as
+    duas são a mesma pergunta: <i>como o calendário sabe o que você quis?</i> Mas elas são
+    <b>destacáveis</b> — dá para pegar a Frente A de uma e a Frente B de outra, e eu digo no fim
+    qual combinação eu escolheria.</p>
+  <div class="resumos">
+    <div class="rz rec ent" style="animation-delay:.02s"><h3><span class="tag">Proposta 1</span> A hora que se abre</h3>
+      <p>A hora cheia cresce no lugar, como um acordeão, e o resto do dia continua na tela. No
+        arrasto, o alvo só <b>arma depois de meio segundo parado</b> — passar por cima nunca marca.</p>
+      <div class="rod"><span class="pilula p-ok"><span class="ic" data-ico="check"></span>gesto igual</span>
+        <span class="pilula p-meio">exige parar</span></div></div>
+    <div class="rz ent" style="animation-delay:.05s"><h3><span class="tag">Proposta 2</span> Gaveta e doca</h3>
+      <p>A hora cheia vira uma <b>lista rolável</b> dentro da própria coluna. E soltar só marca
+        dentro de uma <b>doca</b> que aparece embaixo durante o arrasto.</p>
+      <div class="rod"><span class="pilula p-ok"><span class="ic" data-ico="check"></span>zero engano</span>
+        <span class="pilula p-meio">gesto em dois tempos</span></div></div>
+    <div class="rz rec ent" style="animation-delay:.08s"><h3><span class="tag">Proposta 3</span> Duas pegas</h3>
+      <p>A janela ganha <b>duas alças</b>: a de 6 pontos move e nunca marca; a do calendário, ao
+        lado, marca. A intenção é declarada na hora de <i>pegar</i>. A hora cheia abre num painel ao
+        lado, com o dia ainda visível.</p>
+      <div class="rod"><span class="pilula p-ok"><span class="ic" data-ico="check"></span>sem ambiguidade</span>
+        <span class="pilula p-ok">funciona no toque</span></div></div>
+    <div class="rz ent" style="animation-delay:.11s"><h3><span class="tag">Proposta 4</span> Errar sai barato</h3>
+      <p>O arrasto continua exatamente como é hoje — mas a janela <b>não some</b>, o recibo fica na
+        tela e <b>desfazer é um toque</b>. A hora cheia dá zoom: a coluna inteira vira aquele
+        intervalo.</p>
+      <div class="rod"><span class="pilula p-ok"><span class="ic" data-ico="check"></span>a mais barata</span>
+        <span class="pilula p-nao"><span class="ic" data-ico="x"></span>o engano continua</span></div></div>
+    <div class="rz ent" style="animation-delay:.14s"><h3><span class="tag">Proposta 5</span> Soltar nunca marca</h3>
+      <p>Arrastar volta a ser só arrastar, para sempre. Marcar passa a ser um <b>botão de relógio</b>
+        na janela. A régua se estica sozinha onde há aglomeração, sem clique nenhum.</p>
+      <div class="rod"><span class="pilula p-ok"><span class="ic" data-ico="check"></span>impossível errar</span>
+        <span class="pilula p-nao"><span class="ic" data-ico="x"></span>mata o gesto que você gosta</span></div></div>
+  </div>
+
+  <!-- ═══════════ TABELA ═══════════ -->
+  <h2>As duas frentes, lado a lado</h2>
+  <div class="tab-wrap ent" style="animation-delay:.03s">
+    <table id="tabComp"></table>
+  </div>
+
+  <!-- ═══════════════════════ PROPOSTA 1 ═══════════════════════ -->
+  <h2>Proposta 1</h2>
+  <div class="prop rec">
+    <div class="prop-head">
+      <span class="prop-num">01</span>
+      <h3>A hora que se abre · e o alvo que arma sozinho</h3>
+      <span class="selo-rec">Frente A recomendada</span>
+    </div>
+    <p class="prop-ideia">A tese: <em>nada é modo, nada é botão novo</em>. A hora cheia se abre no
+      próprio lugar e o resto do dia continua visível ao redor; e o calendário só aceita uma janela
+      quando ela <em>fica</em>, não quando ela <em>passa</em>.</p>
+    <div class="duo">
+      <div class="duo-c">
+        <h4><span class="ic" data-ico="expandir"></span>Frente A — o acordeão</h4>
+        <p>Quando uma hora tem 3 notas ou mais, nasce na calha, ao lado do "16h", o
+          <code>ICO.expand</code> — com um <b>selo de quantidade</b> colado nele. Esse selo é a pista
+          a mais que o ícone precisa para não ser confundido com "abrir flutuante": aqui ele nunca
+          aparece sozinho, aparece sempre acompanhado de um número.</p>
+        <p>Clicar faz <b>aquela faixa de hora crescer</b> de 60px para 300px, empurrando as horas de
+          baixo. As outras horas ficam do tamanho que estavam. Os blocos <b>são os mesmos nós</b> —
+          mudam de posição e altura com transição, não são recriados. Fecha no mesmo botão, que vira
+          <code>ICO.collapse</code>.</p>
+        <p>Com a faixa a 300px, 1 minuto vale 5px: a nota de 4 minutos sai de <b>4px</b> para
+          <b>20px</b> de altura, e a de 16 minutos vai a <b>80px</b>. <b>A largura não muda</b> — e
+          medindo se vê que ela nunca foi o problema: 118px já dão para ler duas palavras, enquanto
+          9px de altura não dão para ler nada. O acordeão ataca o eixo certo.</p>
+      </div>
+      <div class="duo-c">
+        <h4><span class="ic" data-ico="mira"></span>Frente B — o alvo que arma</h4>
+        <p>Durante o arrasto de uma janela, o calendário <b>não acende de imediato</b>. Um anel
+          começa a se fechar em volta do ponto do dedo quando ele fica <b>parado sobre a mesma
+          célula</b>. Ao completar (420ms), a célula acende e a janela ganha contorno verde: agora
+          soltar marca.</p>
+        <p>Mover mais de 10px <b>desarma</b>, e o anel desaparece. Soltar sem alvo aceso é só
+          reposicionar — que é exatamente o que aconteceu com você.</p>
+        <p>É o mesmo princípio das pastas que abrem sozinhas quando você paira com um arquivo em
+          cima, no macOS e no iOS. A pessoa não aprende regra nenhuma: ela vê o anel fechando e
+          entende sozinha.</p>
+      </div>
+    </div>
+    <div class="ctr">
+      <button class="mini" onclick="irPara('bancA','acordeao')"><span class="ic" data-ico="expandir"></span>ver o acordeão na bancada 1</button>
+      <button class="mini" onclick="irPara('bancB','dwell')"><span class="ic" data-ico="mira"></span>experimentar o alvo que arma</button>
+    </div>
+    <div class="rc">
+      <div class="rc-col sim"><h4><span class="ic" data-ico="check"></span>A favor</h4>
+        <ul>
+          <li><b>Nenhum controle novo na janela flutuante.</b> O cabeçalho continua como está.</li>
+          <li><b>O dia inteiro continua na tela</b> enquanto a hora está aberta — você não perde o
+            contexto de que às 15h teve uma nota e às 17h teve outra.</li>
+          <li><b>Ensina sozinho.</b> O anel fechando é uma barra de progresso: dá para ver a marcação
+            chegando e fugir dela antes de soltar.</li>
+          <li>É o único jeito de abrir a hora que <b>mantém a proporção do tempo</b>: uma nota de 40
+            min continua parecendo o dobro de uma de 20.</li>
+        </ul></div>
+      <div class="rc-col nao"><h4><span class="ic" data-ico="alerta"></span>Contra</h4>
+        <ul>
+          <li><b>Quem posiciona com cuidado arma sem querer.</b> Parar para mirar é justamente o que
+            uma pessoa faz ao encaixar janelas lado a lado. Esta é a fraqueza real da regra.</li>
+          <li><b>Meio segundo é uma escolha frágil.</b> Curto demais engana; longo demais irrita
+            quem quer marcar. Vai precisar de ajuste no uso real.</li>
+          <li>Com a faixa aberta, o dia fica com <b>rolagem mais longa</b> — abrir três horas de uma
+            vez deixa a coluna com quase 1.100px.</li>
+          <li><b>Falha no celular, e isto eu medi.</b> Em 360px a coluna útil cai para 256px; com 20
+            notas em 6 colunas cada bloco fica com <b>40,7px de largura</b> e a legenda vira "P…". O
+            acordeão conserta a altura e <b>não pode</b> consertar a largura, porque o número de
+            colunas depende do horário das notas, não do zoom.</li>
+          <li>Não resolve nada para quem usa <b>teclado</b>: precisa de um caminho por menu de
+            qualquer forma.</li>
+        </ul></div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════ PROPOSTA 2 ═══════════════════════ -->
+  <h2>Proposta 2</h2>
+  <div class="prop">
+    <div class="prop-head">
+      <span class="prop-num">02</span>
+      <h3>A gaveta da hora · e a doca de marcar</h3>
+    </div>
+    <p class="prop-ideia">A tese: <em>quando a informação não cabe no espaço, troque a metáfora</em>.
+      Vinte notas não são um desenho, são uma lista. E a intenção de agendar merece um alvo que
+      <em>diz o próprio nome</em>.</p>
+    <div class="duo">
+      <div class="duo-c">
+        <h4><span class="ic" data-ico="lista"></span>Frente A — a gaveta</h4>
+        <p>Passando de 3 notas, a hora deixa de ser fatiada: vira <b>um bloco só</b>, com o rótulo
+          "16h · 20 notas" e o <code>ICO.expand</code> no canto. Clicar abre, sobre a coluna, uma
+          <b>gaveta rolável</b> com uma linha por nota: hora exata, nome, alça de 6 pontos à esquerda
+          e X à direita — linha de 28px, onde tudo isso cabe com folga.</p>
+        <p>É o padrão "+N mais" do Google Calendar e do calendário do iPhone. É o caminho mais curto
+          entre "não estou vendo nada" e "achei a nota que eu queria".</p>
+      </div>
+      <div class="duo-c">
+        <h4><span class="ic" data-ico="doca"></span>Frente B — a doca</h4>
+        <p>Assim que uma janela começa a ser arrastada, surge na base do palco uma faixa: <b>"solte
+          aqui para marcar"</b>. Enquanto a janela passeia sobre a grade, a doca vai dizendo o que
+          está sob ela ("quinta, 16:00"), <b>sem marcar nada</b>. Para agendar, você desce até a
+          doca e solta lá.</p>
+        <p>Soltar em qualquer outro lugar — inclusive em cima da grade — é <b>só reposicionar</b>,
+          sempre. Zero ambiguidade, zero tempo de espera.</p>
+      </div>
+    </div>
+    <div class="ctr">
+      <button class="mini" onclick="irPara('bancA','gaveta')"><span class="ic" data-ico="lista"></span>ver a gaveta na bancada 1</button>
+      <button class="mini" onclick="irPara('bancB','doca')"><span class="ic" data-ico="doca"></span>experimentar a doca</button>
+    </div>
+    <div class="rc">
+      <div class="rc-col sim"><h4><span class="ic" data-ico="check"></span>A favor</h4>
+        <ul>
+          <li><b>Legibilidade máxima.</b> 20 linhas de 28px são 20 nomes lidos; 20 blocos de 4 a 16px
+            de altura são 20 borrões.</li>
+          <li><b>O X e a alça cabem sem discussão</b> — a linha da gaveta tem largura inteira e altura
+            de sobra.</li>
+          <li><b>A doca é impossível de acionar sem querer</b>, e diz literalmente o que faz. É o
+            padrão "arraste até aqui" que todo mundo já viu em app de celular.</li>
+          <li>A doca <b>não depende de tempo</b>: rápido ou devagar, o resultado é o mesmo.</li>
+        </ul></div>
+      <div class="rc-col nao"><h4><span class="ic" data-ico="alerta"></span>Contra</h4>
+        <ul>
+          <li><b>A gaveta joga fora a proporção do tempo.</b> Na lista, uma nota de 2 minutos e uma de
+            2 horas têm a mesma altura — some justamente o trunfo da visão Dia.</li>
+          <li><b>A doca é um gesto de dois tempos</b>: mirar a hora, depois descer. Para quem só quer
+            jogar a nota na fichinha, é mais trabalho do que hoje.</li>
+          <li>A doca <b>ocupa a base do palco</b> justo quando você pode querer soltar a janela ali.</li>
+          <li>A gaveta cobre a coluna: <b>o resto do dia some</b> enquanto ela está aberta.</li>
+        </ul></div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════ PROPOSTA 3 ═══════════════════════ -->
+  <h2>Proposta 3</h2>
+  <div class="prop rec">
+    <div class="prop-head">
+      <span class="prop-num">03</span>
+      <h3>Duas pegas · a intenção se declara ao pegar, não ao soltar</h3>
+      <span class="selo-rec">Frente B recomendada</span>
+    </div>
+    <p class="prop-ideia">A tese, e é a única que resolve o problema pela raiz: <em>o app hoje tenta
+      adivinhar a intenção no fim do gesto, quando já é tarde. Pergunte no começo.</em> A janela
+      ganha duas alças lado a lado: a de 6 pontos, que <em>só move</em>, e uma com o calendário, que
+      <em>marca</em>.</p>
+    <div class="duo">
+      <div class="duo-c">
+        <h4><span class="ic" data-ico="grip"></span>Frente B — as duas alças</h4>
+        <p>Arrastar pela alça de 6 pontos: o calendário <b>nem acende</b>. A janela desliza livre por
+          cima da grade e soltar em qualquer lugar é só posição. Isso vale sempre — não tem exceção,
+          não tem tempo, não tem "quase".</p>
+        <p>Arrastar pela alça do calendário: a grade inteira acende de leve ("estou pronta para
+          receber"), a célula sob o dedo acende forte, e a janela ganha contorno verde. Soltar marca.
+          Soltar fora da grade não marca nada e a janela volta para onde estava.</p>
+        <p>A segunda alça <b>só existe com o calendário aberto</b>. No Fluxograma e na Órbita, a
+          janela continua com uma alça só — nada muda onde não faz sentido.</p>
+      </div>
+      <div class="duo-c">
+        <h4><span class="ic" data-ico="painel"></span>Frente A — o painel da hora</h4>
+        <p>O <code>ICO.expand</code> na calha abre um <b>painel encostado no lado direito da
+          coluna</b>, com as notas daquela hora. O dia continua visível na metade esquerda — dá para
+          ver, ao mesmo tempo, o aglomerado das 16h aberto e o fato de que às 14h não teve nada.</p>
+        <p>Dentro do painel cada nota é um cartão de 34px: nome, hora, alça de 6 pontos e X. E dá
+          para arrastar uma nota <b>de dentro do painel para a coluna</b>, mudando o horário dela.</p>
+      </div>
+    </div>
+    <div class="ctr">
+      <button class="mini" onclick="irPara('bancB','pegas')"><span class="ic" data-ico="grip"></span>experimentar as duas pegas</button>
+      <button class="mini" onclick="irPara('bancA','painel')"><span class="ic" data-ico="painel"></span>ver o painel na bancada 1</button>
+    </div>
+    <div class="rc">
+      <div class="rc-col sim"><h4><span class="ic" data-ico="check"></span>A favor</h4>
+        <ul>
+          <li><b>É determinística.</b> Nenhum tempo de espera, nenhuma zona cinzenta, nenhuma
+            heurística de área. O mesmo gesto dá sempre o mesmo resultado.</li>
+          <li><b>Segue o padrão que o app já tem.</b> A alça de 6 pontos já é o único jeito de
+            arrastar qualquer coisa no Vox — e a janela flutuante já é arrastada por ela.</li>
+          <li><b>O custo do engano é assimétrico e fica do lado certo.</b> Errar a alça faz "não
+            marcou" (é só refazer), nunca "marcou e sumiu".</li>
+          <li><b>Funciona igual no dedo e no mouse</b> — nada de tecla modificadora, que no celular
+            não existe.</li>
+          <li>O painel lateral é a única forma de abrir a hora que <b>não esconde o resto do dia</b>.</li>
+        </ul></div>
+      <div class="rc-col nao"><h4><span class="ic" data-ico="alerta"></span>Contra</h4>
+        <ul>
+          <li><b>Mais um controle no cabeçalho da janela</b>, que já é apertado — a janela mede 168px
+            de largura na bancada e o cabeçalho fica com duas alças, o título e o X.</li>
+          <li><b>Precisa ser descoberto.</b> Dois ícones parecidos em tamanho, lado a lado, pedem
+            pelo menos um balãozinho de ajuda na primeira vez.</li>
+          <li>Em coluna estreita, o painel lateral <b>espreme a coluna do dia</b> — abaixo de uns
+            420px ele precisa virar tela cheia, e aí perde a própria vantagem.</li>
+          <li>É a proposta com <b>mais código novo</b> das cinco: alça nova, estado de arrasto com
+            dois modos, e a regra de "só com o calendário aberto".</li>
+        </ul></div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════ PROPOSTA 4 ═══════════════════════ -->
+  <h2>Proposta 4</h2>
+  <div class="prop">
+    <div class="prop-head">
+      <span class="prop-num">04</span>
+      <h3>Errar sai barato · o arrasto não muda, o estrago sim</h3>
+      <span class="selo-rec" style="background:var(--warn-bg);color:var(--warn-txt)">faça isto de qualquer jeito</span>
+    </div>
+    <p class="prop-ideia">A tese: <em>não dá para eliminar o engano, então torne o engano
+      inofensivo</em>. O gesto continua idêntico ao de hoje — mas a janela <em>não desaparece</em>,
+      o recibo fica na tela e desfazer é um toque.</p>
+    <div class="duo">
+      <div class="duo-c">
+        <h4><span class="ic" data-ico="desfazer"></span>Frente B — o recibo</h4>
+        <p>Três mudanças pequenas sobre o código de hoje: <b>(1)</b> tirar o
+          <code>_flFecharJanela(id)</code> de dentro do agendamento — a janela encolhe e viaja até a
+          ficha, e você <i>vê</i> para onde ela foi; <b>(2)</b> o toast vira uma barra com
+          <b>Desfazer</b>, que fica seis segundos; <b>(3)</b> o alvo só arma quando a janela cobre
+          mais de 60% da célula, e não quando um pixel dela encosta.</p>
+        <p>É a única proposta que não pede nenhum gesto novo de você. E é a mais barata: mexe em
+          três lugares de uma função que já existe.</p>
+      </div>
+      <div class="duo-c">
+        <h4><span class="ic" data-ico="zoom"></span>Frente A — o zoom no intervalo</h4>
+        <p>O <code>ICO.expand</code> troca a coluna inteira pelo intervalo: de "quinta, 0h–24h" para
+          <b>"quinta, 16h00–17h00"</b>, com régua de 5 em 5 minutos e uma barra em cima com o botão
+          de voltar. As 20 notas ocupam a coluna toda, cada uma com dezenas de pixels de altura.</p>
+        <p>É o mesmo gesto de dar zoom num mapa. E é o que dá <b>mais espaço vertical</b> dos cinco
+          jeitos: a 360px por hora, 1 minuto vale 6px e a nota de 4 minutos passa de 4px para
+          <b>24px</b> de altura.</p>
+      </div>
+    </div>
+    <div class="ctr">
+      <button class="mini" onclick="irPara('bancB','confirma')"><span class="ic" data-ico="desfazer"></span>experimentar o desfazer</button>
+      <button class="mini" onclick="irPara('bancA','zoom')"><span class="ic" data-ico="zoom"></span>ver o zoom na bancada 1</button>
+    </div>
+    <div class="rc">
+      <div class="rc-col sim"><h4><span class="ic" data-ico="check"></span>A favor</h4>
+        <ul>
+          <li><b>Custo quase zero</b> e nenhum aprendizado — dá para publicar amanhã.</li>
+          <li><b>Conserta o pior sintoma</b>: a janela sumir. Metade do susto que você levou era
+            isso.</li>
+          <li><b>Compõe com todas as outras.</b> As peças (não fechar, recibo com desfazer) fazem bem
+            a qualquer uma das outras quatro propostas.</li>
+          <li>O zoom no intervalo é o que dá <b>mais espaço por pixel</b> — e o único onde a régua de
+            minutos vira útil de verdade.</li>
+        </ul></div>
+      <div class="rc-col nao"><h4><span class="ic" data-ico="alerta"></span>Contra</h4>
+        <ul>
+          <li><b>Não resolve o pedido.</b> Você continua marcando notas sem querer — só passa a ter
+            como desmanchar. Desfazer seis vezes seguidas é uma experiência ruim.</li>
+          <li><b>Desfazer tem prazo.</b> Se você não notar em seis segundos, o estrago fica; e uma
+            barra que aparece a cada arrasto vira ruído que se ignora.</li>
+          <li>O zoom <b>tira o dia da tela</b>: você vê a hora ampliada e perde a noção do resto.</li>
+          <li>A regra dos 60% ainda é <b>adivinhação</b>, só que com um número maior.</li>
+        </ul></div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════ PROPOSTA 5 ═══════════════════════ -->
+  <h2>Proposta 5</h2>
+  <div class="prop">
+    <div class="prop-head">
+      <span class="prop-num">05</span>
+      <h3>Soltar nunca marca · marcar vira uma ação, não um acidente</h3>
+    </div>
+    <p class="prop-ideia">A tese oposta a todas as outras: <em>arrastar-e-soltar sobre um calendário
+      é ambíguo por natureza, então não use arrastar-e-soltar para isso</em>. É a opção que eu
+      incluo por honestidade — para o resto ficar comparável — e não por acreditar nela.</p>
+    <div class="duo">
+      <div class="duo-c">
+        <h4><span class="ic" data-ico="relogio"></span>Frente B — o botão de relógio</h4>
+        <p>A janela flutuante ganha um botão de relógio no cabeçalho. Clicar abre, <b>a partir do
+          próprio botão</b>, um seletor pequeno de dia e hora. Arrastar a janela nunca, jamais, em
+          hipótese alguma, marca coisa alguma.</p>
+        <p>Ganha-se previsibilidade absoluta e um caminho que funciona com teclado. Perde-se o gesto
+          direto — que você disse com todas as letras que gosta e quer manter.</p>
+      </div>
+      <div class="duo-c">
+        <h4><span class="ic" data-ico="regua"></span>Frente A — a régua elástica</h4>
+        <p>Sem clique nenhum: a régua <b>já nasce diferente</b>. A hora que tem 3 notas mede 60px, a
+          que tem 20 mede 300px. A altura da faixa passa a ser função da lotação, e o
+          <code>ICO.expand</code> vira só um atalho para ampliar ainda mais.</p>
+        <p>É a única em que você <b>não precisa descobrir nada</b> — a informação já está resolvida
+          quando a tela abre.</p>
+      </div>
+    </div>
+    <div class="ctr">
+      <button class="mini" onclick="irPara('bancB','nunca')"><span class="ic" data-ico="relogio"></span>experimentar "soltar nunca marca"</button>
+      <button class="mini" onclick="irPara('bancA','auto')"><span class="ic" data-ico="regua"></span>ver a régua elástica</button>
+    </div>
+    <div class="rc">
+      <div class="rc-col sim"><h4><span class="ic" data-ico="check"></span>A favor</h4>
+        <ul>
+          <li><b>Impossível errar.</b> Fim absoluto do problema que você relatou.</li>
+          <li><b>Acessível de verdade</b> — é o único caminho que funciona com teclado e leitor de
+            tela sem inventar nada.</li>
+          <li>A régua elástica <b>não precisa ser descoberta</b>: nenhum clique, nenhum ícone novo,
+            nenhuma explicação.</li>
+          <li>Menos código de arrasto para manter, não mais.</li>
+        </ul></div>
+      <div class="rc-col nao"><h4><span class="ic" data-ico="alerta"></span>Contra</h4>
+        <ul>
+          <li><b>Mata o gesto que você quer manter</b> — e ele é bom, é o que faz o calendário do Vox
+            parecer vivo em vez de um formulário.</li>
+          <li><b>Troca um gesto por três toques</b> (abrir seletor, escolher dia, escolher hora) na
+            ação que provavelmente é a mais frequente do modo Calendário.</li>
+          <li>A régua elástica <b>mente sobre o tempo</b>: duas horas com alturas diferentes na mesma
+            coluna quebram a leitura de "quanto tempo isso durou", que é o motivo de existir da
+            visão Dia.</li>
+          <li>Não tem meio-termo: ou o calendário aceita arrasto, ou não aceita. Difícil voltar
+            atrás depois.</li>
+        </ul></div>
+    </div>
+  </div>
+
+  <!-- ═══════════ PUXAR PRA FORA ═══════════ -->
+  <h2>O gesto que ainda não existe: tirar uma nota da fichinha</h2>
+  <p class="nota" style="margin:0 0 10px">Este é <b>recurso novo de verdade</b> — confirmei que não
+    existe nada parecido nos dois manipuladores de arrasto do calendário. O desenho é o mesmo nas
+    cinco propostas, porque não há conflito de intenção aqui: <b>arrastar uma ficha para fora da
+    grade só pode significar uma coisa</b>.</p>
+  <div class="duo" style="margin-top:0">
+    <div class="duo-c">
+      <h4><span class="ic" data-ico="grip"></span>O gesto</h4>
+      <p><b>Um achado de palco que mudou o desenho:</b> na visão Mês a grade ocupa o palco inteiro
+        — <i>não existe</i> "fora da grade" para onde puxar a ficha. A saída é a <b>mesma faixa da
+        doca</b>, o mesmo pedaço de tela, só que com o rótulo invertido: quando o que está na mão é
+        uma ficha, ela diz <b>"solte aqui para abrir como janela"</b>. Uma faixa, duas direções — e
+        as duas nunca acontecem ao mesmo tempo, porque ou você está segurando uma janela, ou uma
+        ficha.</p>
+      <p>A janela nasce <b>do ponto onde a ficha estava</b>, não do centro da tela. Na bancada 2 isso
+        já funciona: arraste a fichinha <b>"Reunião com o Paulo"</b> (dia 18) para a faixa que
+        aparecer embaixo.</p>
+    </div>
+    <div class="duo-c">
+      <h4><span class="ic" data-ico="relogio"></span>E a data, sai junto?</h4>
+      <p><b>Minha recomendação: não sai.</b> Puxar para fora é "abrir para trabalhar", não
+        "desmarcar". A ficha continua no lugar, com contorno pontilhado e o texto mais apagado —
+        o estado <i>"esta nota está aberta ali em cima"</i> — e o fio da Órbita liga uma coisa à
+        outra enquanto as duas estão na tela.</p>
+      <p>O outro caminho (puxar para fora <b>desmarca</b>) é mais "direto", mas destrói dado com um
+        gesto que a pessoa fez para <i>olhar</i>. E desmarcar já tem lugar próprio: o menu de
+        contexto com "Tirar a hora" / "Tirar deste dia", que já existe. <b>Esta é uma decisão
+        sua</b> — as duas são implementáveis; eu só não gastaria a chance de errar aqui.</p>
+    </div>
+  </div>
+
+  <!-- ═══════════ RECOMENDAÇÃO ═══════════ -->
+  <h2>Minha recomendação — e a decisão é sua</h2>
+  <div class="rec-box">
+    <h3><span class="ic" data-ico="check" style="color:var(--ok-txt)"></span>
+      Frente B: Proposta 3. Frente A: Proposta 1. E as peças da 4 entram em qualquer cenário.</h3>
+    <ol class="nota" style="margin:0;padding-left:19px">
+      <li><b>Antes de tudo, as peças da Proposta 4</b>, que custam quase nada e valem para qualquer
+        caminho: a janela <b>parar de sumir</b> ao ser agendada, e o toast virar um recibo com
+        <b>Desfazer</b>. Isso sozinho já apaga metade do susto do seu relato, e nenhuma das outras
+        quatro propostas fica pior por causa disso.</li>
+      <li><b>Frente B: a Proposta 3 (duas pegas).</b> O motivo é um princípio, não gosto: <i>a
+        intenção deve ser declarada na origem do gesto, não inferida no fim dele</i>. Todas as outras
+        continuam adivinhando — por tempo (1), por lugar (2) ou por área (4). E o custo do erro fica
+        do lado certo: pegar a alça errada dá "não marcou", que se refaz em um segundo; hoje dá
+        "marcou e sumiu", que assusta.</li>
+      <li><b>Se você achar duas alças demais</b>, o segundo lugar é a <b>doca (Proposta 2)</b>, não o
+        alvo que arma. A doca também é determinística e não pede alça nova — o preço é o gesto em
+        dois tempos. O alvo que arma (Proposta 1) é elegante, mas tem um caso ruim previsível:
+        <b>parar para mirar é exatamente o que se faz ao encaixar janelas</b>, e é isso que aciona
+        a marcação.</li>
+      <li><b>Frente A: acordeão no computador, gaveta no celular — e isso não é indecisão minha, é
+        o que a régua disse.</b> O acordeão (Proposta 1) é o melhor jeito de abrir a hora: não tira o
+        dia da tela e não mente sobre a proporção do tempo. Mas ele conserta a <b>altura</b> e não
+        pode consertar a <b>largura</b> — quantas colunas existem depende do horário das notas, não
+        do zoom. Medido em 360px: cada bloco fica com <b>40,7px</b> e a legenda vira "P…". Na mesma
+        tela, a gaveta (Proposta 2) dá uma linha de <b>248×32px</b> com o nome inteiro. Então:
+        <b>abrir a hora vira acordeão quando a coluna tem largura, e vira gaveta quando não tem</b> —
+        exatamente o mesmo princípio que o app já usa quando a fita não cabe na célula e vira ponto.
+        O painel lateral (3) é ótimo no computador e é a mesma gaveta em tela cheia no celular.</li>
+      <li><b>Sobre o X:</b> ele existe, fica <b>fora</b> do bloco (como o botão de fechar da janela
+        flutuante já faz), e obedece a <b>duas</b> condições, não uma. A primeira é altura: só a
+        partir de <b>36px</b> — o que na prática quer dizer "depois de abrir a hora" para nota curta.
+        A segunda eu só descobri olhando o screenshot com 20 blocos: ele aparece <b>só no bloco em
+        foco</b> (mouse por cima, ou o último tocado), nunca em todos. Com o X permanente em todos,
+        os botões <b>invadem o bloco vizinho</b> e a tela passa a ser sobre apagar em vez de ler.
+        Tem um botão na bancada 1 que liga os dois jeitos lado a lado, com a contagem de colisões.</li>
+      <li><b>Sobre o ícone:</b> reaproveitar o <code>ICO.expand</code> está certo, mas <b>não
+        sozinho</b>. Na calha ele anda sempre com o selo de quantidade ("20") colado. Sem esse
+        número, ele é o terceiro significado do mesmo desenho e você teria razão em achar
+        ambíguo — <i>com</i> o número, o contexto responde antes da pergunta.</li>
+      <li><b>Sobre a alça de 6 pontos no Diário:</b> sim, e ela vai na <b>lateral esquerda</b> do
+        bloco, não no topo. O topo e a base já são as alças de duração, e o canto direito já é a
+        haste do áudio. Cada borda com um trabalho, e o corpo livre para abrir a nota — que é o que
+        se faz mais vezes por dia.</li>
+    </ol>
+    <p class="nota" style="margin:12px 0 0"><b>Se você quiser fazer uma coisa só</b>, faça a janela
+      parar de sumir. É meia dúzia de linhas, não muda gesto nenhum, e transforma um susto em um
+      aborrecimento.</p>
+  </div>
+
+  <!-- ═══════════ RODAPÉ TÉCNICO ═══════════ -->
+  <h2>Rodapé técnico — o que eu medi e o que verifiquei no código</h2>
+  <div class="extra">
+    <h3><span class="ic" data-ico="regua"></span>Medições desta página <span class="tag">números, não achismo</span></h3>
+    <ul class="nota" style="margin:6px 0 0;padding-left:19px" id="medidas"></ul>
+  </div>
+
+  <div class="extra" style="margin-top:12px">
+    <h3><span class="ic" data-ico="texto"></span>Notas para quem for implementar</h3>
+    <ul class="nota" style="margin:6px 0 0;padding-left:19px">
+      <li>Todo texto visível nasceria dentro de <code>t()</code>, com tradução no
+        <code>I18N_EN</code> — inclusive "16h · {n} notas" e "Marquei pra {d}, às {h}", que precisam
+        de placeholder e não de concatenação.</li>
+      <li>Nome de nota no DOM continua passando por <code>escHtml()</code>; cor de etiqueta, por
+        <code>safeColor()</code>. A gaveta e o painel da hora são listas de <b>dado de usuário</b> —
+        é exatamente onde isso costuma escapar.</li>
+      <li>Nada de CDN e nenhuma biblioteca: tudo aqui é <code>pointerdown/move/up</code>,
+        <code>elementFromPoint</code> e transição de CSS. A CSP fica como está.</li>
+      <li>Na bancada 2 a janela arrastada recebe <code>pointer-events:none</code> durante o arrasto,
+        senão o <code>elementFromPoint</code> enxerga a própria janela em vez da célula debaixo —
+        é a mesma armadilha que a fita voadora do calendário já resolve hoje com
+        <code>pointer-events:none</code>.</li>
+      <li>O acordeão e o zoom animam <code>top</code>/<code>height</code>, e não só
+        <code>transform</code>. Está medido no item de quadros acima, com o porquê.</li>
+      <li><b>A lição mais transferível deste mockup:</b> guardar a referência do nó <b>não basta</b>
+        para "reaproveitar o elemento". Se o contêiner dele for reconstruído por
+        <code>innerHTML</code>, o nó é destacado e reinserido — e nó reinserido <b>perde a
+        transição</b>. Na primeira versão os blocos saltavam. A régua e os blocos precisam morar em
+        dois contêineres irmãos: um se reconstrói, o outro nunca é tocado. <b>Isto vale para o
+        <code>_calPintarDia</code> do app</b>, que hoje repinta a coluna inteira.</li>
+    </ul>
+  </div>
+</div>
+<script>
+/* ═══════════════ ÍCONES — SVG de traço, viewBox 24. Nenhum emoji.
+   expand, collapse, grip, close, clock, undo, layers, search e plus são
+   CÓPIA LITERAL do ICO do index.html. Os outros seguem o mesmo desenho. */
+const ICO={
+  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+  x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+  alerta:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+  /* ICO.expand do index.html, literal */
+  expandir:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>',
+  /* ICO.collapse do index.html, literal */
+  colapsar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="10" y1="14" x2="3" y2="21"/><line x1="21" y1="3" x2="14" y2="10"/></svg>',
+  /* ICO.grip do index.html, literal */
+  grip:'<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="9" cy="5" r="1.2"/><circle cx="15" cy="5" r="1.2"/><circle cx="9" cy="12" r="1.2"/><circle cx="15" cy="12" r="1.2"/><circle cx="9" cy="19" r="1.2"/><circle cx="15" cy="19" r="1.2"/></svg>',
+  relogio:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>',
+  calendario:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+  /* ICO.undo do index.html, literal */
+  desfazer:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 13 5 9l4-4"/><path d="M5 9h7a4 4 0 1 1 0 8h-1"/></svg>',
+  /* ICO.layers do index.html, literal */
+  camadas:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>',
+  mira:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.4"/><line x1="12" y1="1.5" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22.5"/><line x1="1.5" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22.5" y2="12"/></svg>',
+  doca:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><polyline points="7.5 9.5 12 14 16.5 9.5"/><path d="M3 16v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/></svg>',
+  lista:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/><circle cx="4.5" cy="6" r="1.3"/><circle cx="4.5" cy="12" r="1.3"/><circle cx="4.5" cy="18" r="1.3"/></svg>',
+  painel:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="14" y1="4" x2="14" y2="20"/></svg>',
+  zoom:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16" y2="16"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>',
+  regua:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12 12 2.5 21.5 12 12 21.5z"/><line x1="8" y1="8" x2="10" y2="10"/><line x1="11" y1="11" x2="13" y2="13"/><line x1="14" y1="14" x2="16" y2="16"/></svg>',
+  texto:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg>',
+  setaEsq:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>',
+  setaDir:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>',
+  mover:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>',
+  monitor:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>',
+  celular:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="11" y1="18" x2="13" y2="18"/></svg>',
+  sol:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>',
+  lua:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>'
+};
+function ic(nome,cls){return '<span class="ic '+(cls||'')+'">'+(ICO[nome]||'')+'</span>'}
+function pintaIcones(raiz){
+  (raiz||document).querySelectorAll('.ic[data-ico]').forEach(function(n){
+    if(!n.firstChild)n.innerHTML=ICO[n.dataset.ico]||'';
+  });
+}
+
+/* ═══════════════ TEMA E LARGURA ═══════════════ */
+function trocaTema(){
+  const escuro=document.documentElement.dataset.theme==='dark';
+  document.documentElement.dataset.theme=escuro?'light':'dark';
+  rotulaBotoes();medeTudo();
+}
+function troca360(){document.body.classList.toggle('p360');rotulaBotoes();pintaA();montaPalcoB();medeTudo()}
+function rotulaBotoes(){
+  const escuro=document.documentElement.dataset.theme==='dark';
+  document.getElementById('btTema').innerHTML=ic(escuro?'sol':'lua')+(escuro?'tema claro':'tema escuro');
+  const p=document.body.classList.contains('p360');
+  document.getElementById('bt360').innerHTML=ic(p?'monitor':'celular')+(p?'largura normal':'simular 360px');
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   BANCADA A — a coluna do Diário
+   ═══════════════════════════════════════════════════════════════ */
+const CORES=['#ff9500','#0a84ff','#af52de','#34c759','#ff375f','#5ac8fa'];
+const NOMES16=['Prompt do roteiro','Corrigir o parágrafo 3','Ideia pro título','Resumo da reunião',
+  'Traduzir o trecho','Lembrete: ligar pro Léo','Rascunho do e-mail','Pergunta pro Claude',
+  'Lista de compras','Nome do personagem','Revisar a introdução','Ideia de vídeo',
+  'Anotação da aula','Recado da Ana','Reescrever o final','Checar o orçamento',
+  'Frase de abertura','Dúvida de imposto','Ajuste no contrato','Última ideia do dia'];
+const FIXAS=[
+  {id:'f1',h:12,m:20,dur:35,n:'Ideia do roteiro',c:0},
+  {id:'f2',h:13,m:10,dur:25,n:'Recado pro Paulo',c:1},
+  {id:'f3',h:14,m:40,dur:50,n:'Aula de inglês',c:2},
+  {id:'f4',h:17,m:15,dur:40,n:'Diário da noite',c:3}
+];
+const H0=12,H1=20;               // a coluna vai das 12h às 20h
+const HBASE=60;                  // 60px por hora — o valor real do app
+let qtdA=8, modoA='hoje', abertaA=false, apagadas={}, piorQuadro=0;
+
+function gera16(quantas,ignoraApagadas){
+  const out=[];
+  for(let i=0;i<quantas;i++){
+    const id='n'+i;
+    if(!ignoraApagadas&&apagadas[id])continue;
+    /* Durações de 4 a 16 minutos e todas dentro de uma janela de 44 minutos:
+       é o formato real de nota de voz, não um dia de reuniões. É por isso que
+       o problema tem DOIS eixos — largura (as que se cruzam dividem a coluna)
+       e altura (uma nota de 4 minutos mede 4px a 60px por hora). */
+    out.push({id:id,m:Math.round(i*(44/Math.max(1,quantas))),dur:4+(i%5)*3,h:16,
+      n:NOMES16[i%NOMES16.length],c:i%CORES.length});
+  }
+  return out;
+}
+function notas16(){return gera16(qtdA,false)}
+/* O mesmo empacotamento, sem tocar no DOM — para medir os três cenários de
+   uma vez sem piscar a tela. */
+function simula(n,largTotal){
+  const postas=colunas(gera16(n,true));
+  let cols=1,minDur=1e9;
+  postas.forEach(function(it){cols=Math.max(cols,it._n);minDur=Math.min(minDur,it.dur)});
+  return{cols:cols,w:largTotal/cols-2,h:minDur};
+}
+function todasNotas(){return FIXAS.concat(notas16())}
+
+/* altura de cada faixa de hora, no modo atual */
+function alturaHora(h){
+  if(modoA==='zoom')return 360;
+  if(h!==16)return HBASE;
+  if(modoA==='acordeao')return abertaA?300:HBASE;
+  if(modoA==='auto')return Math.min(320,Math.max(HBASE,qtdA*15));
+  return HBASE;
+}
+function faixaDe(){return modoA==='zoom'?[16,17]:[H0,H1]}
+function yDe(h,m){
+  const f=faixaDe();let y=0;
+  for(let k=f[0];k<h;k++)y+=alturaHora(k);
+  return y+(m/60)*alturaHora(h);
+}
+function alturaTotal(){const f=faixaDe();let y=0;for(let k=f[0];k<f[1];k++)y+=alturaHora(k);return y}
+
+/* Empacotamento em colunas — a mesma ideia do _calColunasDoDia do app:
+   quem se cruza no tempo divide a largura, ninguém fica escondido. */
+function colunas(lista){
+  const its=lista.slice().sort(function(a,b){return (a.h*60+a.m)-(b.h*60+b.m)});
+  let grupo=[],fimGrupo=-1;const saida=[];
+  function fecha(){
+    if(!grupo.length)return;
+    const cols=[];
+    grupo.forEach(function(it){
+      let c=0;
+      while(cols[c]!==undefined&&cols[c]>(it.h*60+it.m))c++;
+      cols[c]=it.h*60+it.m+it.dur;it._col=c;
+    });
+    const n=cols.length;
+    grupo.forEach(function(it){it._n=n});
+    saida.push.apply(saida,grupo);grupo=[];
+  }
+  its.forEach(function(it){
+    const ini=it.h*60+it.m;
+    if(grupo.length&&ini>=fimGrupo){fecha();fimGrupo=-1}
+    grupo.push(it);fimGrupo=Math.max(fimGrupo,ini+it.dur);
+  });
+  fecha();
+  return saida;
+}
+
+const nosEv={};   // id → nó. NUNCA recriado: é a regra do elemento que persiste.
+function noDe(it){
+  if(nosEv[it.id])return nosEv[it.id];
+  const el=document.createElement('div');
+  el.className='ev';el.dataset.id=it.id;
+  el.innerHTML='<div class="ev-corpo"><div class="ev-nome"></div><div class="ev-h"></div></div>'+
+    '<div class="ev-audio"></div><div class="ev-alca n"></div><div class="ev-alca s"></div>'+
+    '<div class="ev-grip" title="mover no tempo">'+ic('grip')+'</div>'+
+    '<button class="ev-x" title="excluir esta nota">'+ic('x')+'</button>';
+  el.querySelector('.ev-x').addEventListener('click',function(e){
+    e.stopPropagation();apagaNota(it.id);
+  });
+  /* toque simples põe o bloco em foco — é assim que o X aparece no celular,
+     onde não existe passar o mouse */
+  el.querySelector('.ev-corpo').addEventListener('click',function(){
+    document.querySelectorAll('.ev.foco').forEach(function(n){n.classList.remove('foco')});
+    el.classList.add('foco');
+  });
+  nosEv[it.id]=el;
+  return el;
+}
+function apagaNota(id){
+  const el=nosEv[id];if(!el)return;
+  el.classList.add('sumindo');
+  setTimeout(function(){apagadas[id]=true;pintaA()},220);
+}
+function hhmm(h,m){return (h<10?'0':'')+h+':'+(m<10?'0':'')+m}
+
+function pintaA(){
+  const grade=document.getElementById('colAGrade');
+  /* A REGRA DO ELEMENTO QUE PERSISTE, e eu errei nela na primeira versão:
+     guardar a referência do nó NÃO basta. Eu reconstruía o innerHTML da grade
+     inteira, o que destacava os blocos do DOM e os recolocava — e um nó
+     reinserido perde a transição, então os blocos SALTAVAM em vez de deslizar
+     (medido: 10 quadros seguidos com o mesmo `top`, zero animação).
+     A régua e os blocos passam a morar em dois contêineres irmãos: a régua se
+     reconstrói à vontade, os blocos nunca saem do lugar deles. */
+  if(!document.getElementById('colADeco')){
+    grade.innerHTML='<div id="colADeco"></div><div class="evs" id="colAEvs"></div>';
+  }
+  const deco0=document.getElementById('colADeco');
+  const f=faixaDe();
+  /* Régua: decoração pura, reconstruída à vontade. Os BLOCOS é que persistem. */
+  let deco='';
+  for(let h=f[0];h<f[1];h++){
+    const y=yDe(h,0),alt=alturaHora(h);
+    deco+='<div class="hlin" style="top:'+y+'px;height:'+alt+'px"></div>';
+    deco+='<div class="hrot" style="top:'+(y+2)+'px">'+h+'h</div>';
+    /* Uma faixa alta ganha sozinha a régua de 5 em 5 minutos — é o que
+       transforma "cresceu" em "dá pra mirar um horário". */
+    if(alt>=200){
+      for(let mm=5;mm<60;mm+=5){
+        const yy=y+(mm/60)*alt;
+        deco+='<div class="hlin" style="top:'+yy+'px;height:0;opacity:.45"></div>';
+        if(mm%10===0)deco+='<div class="hrot" style="top:'+(yy+1)+'px;font-size:8.5px;opacity:.75">:'+
+          (mm<10?'0':'')+mm+'</div>';
+      }
+      deco+='<div class="faixa-aberta" style="top:'+y+'px;height:'+alt+'px"></div>';
+    }
+  }
+  const lista=todasNotas();
+  const porHora={};
+  lista.forEach(function(it){porHora[it.h]=(porHora[it.h]||0)+1});
+  /* O botão de abrir a hora + o selo de quantidade */
+  Object.keys(porHora).forEach(function(hs){
+    const h=+hs;if(porHora[h]<3||h<f[0]||h>=f[1])return;
+    const y=yDe(h,0);
+    const aberto=(modoA==='acordeao'&&abertaA&&h===16)||(modoA==='zoom')||
+                 (modoA==='gaveta'&&abertaA&&h===16)||(modoA==='painel'&&abertaA&&h===16);
+    deco+='<button class="hexp'+(aberto?' aberta':'')+'" style="top:'+(y+15)+'px" '+
+      'data-h="'+h+'" title="abrir a hora das '+h+'h">'+ic(aberto?'colapsar':'expandir')+'</button>';
+    deco+='<div class="hqtd" style="top:'+(y+38)+'px;left:1px">'+porHora[h]+'</div>';
+  });
+  deco0.innerHTML=deco;
+  grade.style.height=alturaTotal()+'px';
+  deco0.querySelectorAll('.hexp').forEach(function(b){
+    b.addEventListener('click',function(){abreHora(+b.dataset.h)});
+  });
+  pintaIcones(deco0);
+
+  const alvoEvs=document.getElementById('colAEvs');
+  /* Quem entra na coluna: no zoom, só as das 16h; na gaveta fechada, o mesmo. */
+  let visiveis=lista.filter(function(it){return it.h>=f[0]&&it.h<f[1]});
+  const escondeDezesseis=(modoA==='gaveta');
+  if(escondeDezesseis)visiveis=visiveis.filter(function(it){return it.h!==16});
+  const postas=colunas(visiveis);
+  postas.forEach(function(it){
+    const el=noDe(it);
+    if(el.parentNode!==alvoEvs)alvoEvs.appendChild(el);
+    el.classList.remove('sumindo');
+    const y=yDe(it.h,it.m);
+    const alt=Math.max(9,(it.dur/60)*alturaHora(it.h));
+    const larg=100/it._n;
+    el.style.top=y+'px';el.style.height=alt+'px';
+    el.style.left=(it._col*larg)+'%';el.style.width='calc('+larg+'% - 2px)';
+    el.style.setProperty('--ev-cor',CORES[it.c]);
+    el.querySelector('.ev-nome').textContent=it.n;
+    el.querySelector('.ev-h').textContent=hhmm(it.h,it.m);
+    el.querySelector('.ev-audio').style.height=Math.max(3,alt*0.8)+'px';
+    /* Cada peça nasce no degrau de altura em que ela cabe — a régua de
+       alturas logo abaixo mostra os números destes cortes. */
+    const largPx=alvoEvs.getBoundingClientRect().width*larg/100;
+    el.classList.toggle('baixo',alt<24);
+    el.classList.toggle('medio',alt>=24&&alt<44);
+    el.classList.toggle('alto',alt>=44);
+    el.classList.toggle('com-grip',alt>=22&&largPx>=54);
+    el.querySelector('.ev-grip').style.display=(alt>=22&&largPx>=54)?'':'none';
+    el.classList.toggle('mostra-x',alt>=36&&largPx>=54);
+  });
+  /* nós de notas fora da faixa saem do palco, mas continuam existindo */
+  Object.keys(nosEv).forEach(function(id){
+    const el=nosEv[id];
+    if(el.parentNode&&!postas.some(function(p){return p.id===id}))el.parentNode.removeChild(el);
+  });
+  gaveta(escondeDezesseis);
+  painelLateral();
+  medeColA();
+}
+/* Abrir a hora TRAZ a hora para a vista. Sem isto, no celular a gaveta abria
+   fora da área visível e parecia meia gaveta — medido em 360px, onde a coluna
+   inteira tem 320px de altura e a faixa das 16h começa no pixel 240. */
+function trazParaVista(){
+  const rolo=document.getElementById('colARolo');
+  if(!rolo||!abertaA)return;
+  const y=Math.max(0,yDe(16,0)-8);
+  if(rolo.scrollTo)rolo.scrollTo({top:y,behavior:'smooth'});else rolo.scrollTop=y;
+}
+
+/* ── a pilha + a gaveta (Proposta 2) ── */
+let noPilha=null,noGaveta=null;
+function gaveta(ativo){
+  const evs=document.getElementById('colAEvs');
+  if(!ativo){
+    if(noPilha&&noPilha.parentNode)noPilha.parentNode.removeChild(noPilha);
+    if(noGaveta&&noGaveta.parentNode)noGaveta.parentNode.removeChild(noGaveta);
+    return;
+  }
+  const its=notas16();
+  if(!noPilha){
+    noPilha=document.createElement('div');
+    noPilha.className='ev alto';
+    noPilha.innerHTML='<div class="ev-corpo" style="border-left-color:var(--text4)">'+
+      '<div class="ev-nome"></div><div class="ev-h">toque para abrir</div></div>'+
+      '<button class="ev-x" style="opacity:1;transform:none" title="abrir a hora">'+ic('expandir')+'</button>';
+    noPilha.querySelector('.ev-x').classList.add('mostra-x');
+    noPilha.addEventListener('click',function(){abreHora(16)});
+    pintaIcones(noPilha);
+  }
+  noPilha.querySelector('.ev-nome').textContent='16h · '+its.length+' notas';
+  noPilha.style.top=yDe(16,0)+'px';noPilha.style.height=(alturaHora(16)-2)+'px';
+  noPilha.style.left='0';noPilha.style.width='calc(100% - 2px)';
+  noPilha.classList.add('mostra-x');
+  if(noPilha.parentNode!==evs)evs.appendChild(noPilha);
+  if(!noGaveta){
+    noGaveta=document.createElement('div');
+    noGaveta.className='gaveta';
+    noGaveta.innerHTML='<div class="gav-cab">'+ic('relogio')+'<span id="gavTit"></span>'+
+      '<button class="ev-x" style="position:static;opacity:1;transform:none;margin-left:auto" '+
+      'title="fechar">'+ic('colapsar')+'</button></div><div class="gav-lista"></div>';
+    noGaveta.querySelector('.gav-cab .ev-x').addEventListener('click',function(){abreHora(16)});
+    pintaIcones(noGaveta);
+  }
+  const rolo=document.getElementById('colARolo');
+  noGaveta.style.display=abertaA?'flex':'none';
+  if(abertaA){
+    noGaveta.style.top=(yDe(16,0)-2)+'px';
+    noGaveta.style.height=Math.min(230,rolo.getBoundingClientRect().height-24)+'px';
+    noGaveta.querySelector('#gavTit').textContent='16h · '+its.length+' notas';
+    const lst=noGaveta.querySelector('.gav-lista');
+    lst.innerHTML=its.map(function(it){
+      return '<div class="gav-it" style="--ev-cor:'+CORES[it.c]+'">'+
+        '<span class="gv-g">'+ICO.grip+'</span>'+
+        '<span class="gv-h">'+hhmm(it.h,it.m)+'</span>'+
+        '<span class="gv-n">'+it.n+'</span>'+
+        '<button class="gv-x" data-id="'+it.id+'" title="excluir">'+ICO.x+'</button></div>';
+    }).join('');
+    lst.querySelectorAll('.gv-x').forEach(function(b){
+      b.addEventListener('click',function(){apagadas[b.dataset.id]=true;pintaA()});
+    });
+  }
+  if(noGaveta.parentNode!==document.getElementById('colAGrade'))
+    document.getElementById('colAGrade').appendChild(noGaveta);
+}
+
+/* ── o painel lateral (Proposta 3) ── */
+function painelLateral(){
+  const p=document.getElementById('painelH');
+  const on=(modoA==='painel'&&abertaA);
+  p.classList.toggle('aberto',on);
+  if(!on)return;
+  const its=notas16();
+  p.querySelector('#painelHTit').textContent='16h · '+its.length+' notas';
+  p.querySelector('#painelHLista').innerHTML=its.map(function(it){
+    return '<div class="gav-it" style="--ev-cor:'+CORES[it.c]+'">'+
+      '<span class="gv-g">'+ICO.grip+'</span>'+
+      '<span class="gv-h">'+hhmm(it.h,it.m)+'</span>'+
+      '<span class="gv-n">'+it.n+'</span>'+
+      '<button class="gv-x" data-id="'+it.id+'" title="excluir">'+ICO.x+'</button></div>';
+  }).join('');
+  p.querySelectorAll('.gv-x').forEach(function(b){
+    b.addEventListener('click',function(){apagadas[b.dataset.id]=true;pintaA()});
+  });
+}
+
+/* ── medir os quadros da abertura ──
+   ARMADILHA que eu caí primeiro: "quadro mais lento = 17ms" não quer dizer
+   nada, porque a 60Hz o intervalo NORMAL já é 16,7ms. O que interessa é o
+   desvio: um quadro perdido é um intervalo perto do dobro do normal.
+   Mede-se a mediana e conta-se quantos passaram de 1,6× dela. */
+let quadrosPerdidos=0,quadroBase=0;
+function mediQuadros(){
+  const ds=[];let ult=performance.now(),fim=ult+560;
+  function passo(t){
+    const d=t-ult;ult=t;
+    if(d<400)ds.push(d);
+    if(t<fim)requestAnimationFrame(passo);
+    else{
+      if(ds.length>4){
+        const ord=ds.slice().sort(function(a,b){return a-b});
+        const base=ord[Math.floor(ord.length/2)];
+        const pior=ord[ord.length-1];
+        const perdidos=ds.filter(function(v){return v>base*1.6}).length;
+        piorQuadro=Math.max(piorQuadro,pior);
+        quadroBase=base;quadrosPerdidos=Math.max(quadrosPerdidos,perdidos);
+      }
+      medeTudo();
+    }
+  }
+  requestAnimationFrame(passo);
+}
+function abreHora(h){
+  if(modoA==='hoje'||modoA==='auto'){
+    setModoA('acordeao');abertaA=true;pintaA();trazParaVista();mediQuadros();return;
+  }
+  if(modoA==='zoom'){setModoA('hoje');return}
+  abertaA=!abertaA;pintaA();trazParaVista();mediQuadros();
+}
+const EXPLICA_A={
+  hoje:'Como é hoje. Aumente para 20 notas e olhe a medida do pior bloco: o desenho continua correto (ninguém está escondido) e ainda assim ilegível — e o aperto grave é a ALTURA, não a largura. É este número que justifica existir um nível abaixo do Diário.',
+  acordeao:'Proposta 1. Já abri a hora para você — use o ícone de expandir na calha das 16h para fechar e abrir de novo. A faixa cresce de 60px para 300px e ganha sozinha a régua de 5 em 5 minutos; as outras horas ficam onde estavam. Os blocos são os MESMOS nós: eles deslizam, não piscam.',
+  gaveta:'Proposta 2. As 20 notas viraram um bloco só, "16h · N notas", e a gaveta abriu por cima: uma linha de 28px por nota, com alça de 6 pontos e X, onde tudo cabe. O preço: na lista, uma nota de 2 minutos e uma de 2 horas têm a mesma altura.',
+  painel:'Proposta 3. O painel encosta no lado direito e o dia continua visível à esquerda. Repare que em 360px ele come mais da metade da coluna — é a fraqueza dele, e por isso ali ele viraria tela cheia.',
+  zoom:'Proposta 4. A coluna inteira vira 16h00–17h00: 1 minuto vale 6px e a nota de 4 minutos passa de 4px para 24px de altura. É o que dá mais espaço vertical de todos — e o único em que o resto do dia sai da tela.',
+  auto:'Proposta 5. Ninguém clicou em nada: a faixa das 16h já nasce mais alta porque tem muita coisa nela. O preço é sério — duas horas com alturas diferentes na mesma régua quebram a leitura de "quanto tempo durou".'
+};
+function setModoA(m){
+  modoA=m;
+  /* Trocar de proposta já abre a hora: um botão que parece não fazer nada é
+     pior do que um botão a mais. O ícone da calha continua abrindo e fechando. */
+  abertaA=(m!=='hoje');
+  document.querySelectorAll('[data-modo]').forEach(function(b){
+    b.classList.toggle('on',b.dataset.modo===m);
+  });
+  document.getElementById('explicaA').textContent=EXPLICA_A[m]||'';
+  pintaA();rotulaBtX();trazParaVista();mediQuadros();
+}
+let xTodos=false;
+function toggleXTodos(){
+  xTodos=!xTodos;
+  document.body.classList.toggle('xtodos',xTodos);
+  rotulaBtX();medeTudo();
+}
+function rotulaBtX(){
+  const b=document.getElementById('btX');
+  if(!b)return;
+  b.innerHTML=ic(xTodos?'alerta':'check')+(xTodos?'em todos os blocos (veja a bagunça)':'só no bloco em foco');
+  b.classList.toggle('on',!xTodos);
+  b.classList.toggle('on-mau',xTodos);
+  /* colisão medida entre o X de um bloco e o bloco vizinho */
+  const els=[...document.querySelectorAll('.ev.mostra-x')];
+  let colisoes=0;
+  els.forEach(function(a){
+    const rx=a.querySelector('.ev-x').getBoundingClientRect();
+    if(!rx.width)return;
+    els.forEach(function(b2){
+      if(b2===a)return;
+      const rb=b2.getBoundingClientRect();
+      if(rx.right>rb.left&&rx.left<rb.right&&rx.bottom>rb.top&&rx.top<rb.bottom)colisoes++;
+    });
+  });
+  const m=document.getElementById('medX');
+  if(m)m.textContent=xTodos
+    ? colisoes+' X invadindo o bloco vizinho'
+    : 'X de 20×20px, alvo de 40×40px';
+}
+function setQtd(n){
+  qtdA=n;apagadas={};
+  document.querySelectorAll('[data-qtd]').forEach(function(b){
+    b.classList.toggle('on',+b.dataset.qtd===n);
+  });
+  pintaA();
+}
+/* Mede os blocos das 16h de verdade, nos DOIS eixos. O número que interessa
+   é o do pior bloco, não o do primeiro. */
+let ultMedidaA={w:0,h:0,n:0,larg:0};
+function medeColA(){
+  const evs=document.getElementById('colAEvs');
+  if(!evs)return;
+  const largTotal=evs.getBoundingClientRect().width;
+  const its=notas16();
+  let minW=1e9,minH=1e9,n=0;
+  its.forEach(function(it){
+    const el=nosEv[it.id];
+    if(!el||!el.parentNode)return;
+    const r=el.getBoundingClientRect();
+    if(!r.width)return;
+    n++;minW=Math.min(minW,r.width);minH=Math.min(minH,r.height);
+  });
+  document.getElementById('medColA').textContent='coluna útil: '+Math.round(largTotal)+'px';
+  if(n){
+    ultMedidaA={w:minW,h:minH,n:n,larg:largTotal};
+    document.getElementById('medLargura').textContent='pior bloco das 16h: '+
+      minW.toFixed(1).replace('.',',')+' de largura × '+minH.toFixed(1).replace('.',',')+'px de altura';
+  }else{
+    document.getElementById('medLargura').textContent=
+      modoA==='gaveta'?'as '+its.length+' notas viraram 1 bloco':'—';
+  }
+}
+
+/* ═══════════════ RÉGUA DE ALTURAS ═══════════════ */
+let mostraPecas=true;
+const DEGRAUS=[
+  {t:'10 min',alt:10,obs:'A nota curta como ela é hoje, a 60px por hora. Nem o horário cabe.'},
+  {t:'22 min',alt:22,obs:'Primeiro degrau: a alça de 6 pontos aparece na lateral esquerda.'},
+  {t:'36 min',alt:36,obs:'Segundo degrau: agora o X cabe — e ele mora FORA do bloco, no canto.'},
+  {t:'10 min, hora aberta',alt:50,obs:'A mesma nota de 10 minutos com a faixa a 300px. Tudo cabe.'}
+];
+function montaRegua(){
+  const el=document.getElementById('reguaAlturas');
+  el.innerHTML=DEGRAUS.map(function(d,i){
+    const alt=d.alt;
+    const grip=mostraPecas&&alt>=22;
+    const x=mostraPecas&&alt>=36;
+    return '<div class="reg-c"><div class="rc-t">'+d.t+' · '+alt+'px</div>'+
+      '<div class="reg-palco"><div class="ev '+(alt<24?'baixo':(alt<44?'medio':'alto'))+
+      (grip?' com-grip':'')+(x?' mostra-x':'')+'" style="--ev-cor:'+CORES[i%CORES.length]+
+      ';position:absolute;left:12px;right:22px;top:'+(66-alt/2)+'px;height:'+alt+'px">'+
+      '<div class="ev-corpo"><div class="ev-nome">Prompt do roteiro</div>'+
+      '<div class="ev-h">16:'+(i*10<10?'0':'')+(i*10)+'</div></div>'+
+      '<div class="ev-audio" style="height:'+Math.max(3,alt*0.8)+'px"></div>'+
+      '<div class="ev-alca n"></div><div class="ev-alca s"></div>'+
+      (grip?'<div class="ev-grip">'+ICO.grip+'</div>':'')+
+      (x?'<button class="ev-x">'+ICO.x+'</button>':'')+
+      '</div></div><span class="obs">'+d.obs+'</span></div>';
+  }).join('');
+  document.getElementById('btPecas').innerHTML=ic(mostraPecas?'check':'x')+
+    (mostraPecas?'com as peças novas':'só como é hoje');
+  document.getElementById('btPecas').classList.toggle('on',mostraPecas);
+  document.getElementById('medRegua').textContent=
+    'alça aparece a partir de 22px · X a partir de 36px · X mede 20×20px';
+}
+function togglePecas(){mostraPecas=!mostraPecas;montaRegua()}
+
+/* ═══════════════════════════════════════════════════════════════
+   BANCADA B — janelas flutuantes
+   ═══════════════════════════════════════════════════════════════ */
+let regraB='hoje', visaoB='mes', semanaB=0, janelas=[], seq=0, fitasExtras=[], ultimaAcao=null;
+const JAN=[
+  {t:'Prompt do roteiro',c:0,txt:'“Escreva a abertura do episódio 4, com o tom da…”'},
+  {t:'Recado pro Paulo',c:1,txt:'“Paulo, confirma se a reunião de quinta continua…”'},
+  {t:'Ideia pro título',c:2,txt:'“Três opções: O ano que não acabou / Depois do…”'}
+];
+const EXPLICA_B={
+  hoje:'Como é hoje. Pegue uma janela pela alça de 6 pontos e passe por cima do calendário: qualquer célula sob o dedo já acende, e soltar marca a nota E FECHA a janela. Foi isso que aconteceu com você.',
+  dwell:'Proposta 1. Passe rápido por cima: nada acontece. PARE meio segundo sobre uma célula e o anel se fecha — agora ela está armada e soltar marca. Mexa 10px e desarma. Repare no caso ruim: parar para mirar é justamente o que se faz ao encaixar janelas.',
+  doca:'Proposta 2. Comece a arrastar e a doca aparece embaixo. Enquanto você passeia sobre a grade ela vai dizendo o que está sob a janela, sem marcar nada. Para marcar, desça até a doca e solte lá.',
+  pegas:'Proposta 3. Agora a janela tem DUAS alças. A de 6 pontos move e o calendário nem acende. A do calendário, do lado, acende a grade inteira e marca ao soltar. A intenção é declarada ao pegar.',
+  confirma:'Proposta 4. O gesto é o mesmo de hoje, mas a janela não some: ela encolhe e viaja até a ficha, e o recibo com Desfazer fica seis segundos na tela. E o alvo só arma quando o CENTRO da janela está na célula, não quando um pixel dela encosta.',
+  nunca:'Proposta 5. Arraste à vontade: o calendário nunca aceita. Para marcar, use o botão de relógio no cabeçalho da janela — ele abre o seletor a partir do próprio botão, não do centro da tela.'
+};
+function setRegra(r){
+  regraB=r;
+  document.querySelectorAll('[data-regra]').forEach(function(b){
+    b.classList.toggle('on',b.dataset.regra===r&&r!=='hoje');
+    b.classList.toggle('on-mau',b.dataset.regra===r&&r==='hoje');
+  });
+  document.getElementById('explicaB').textContent=EXPLICA_B[r]||'';
+  document.getElementById('medRegra').textContent=
+    r==='pegas'?'2 alças de 22px, vão de 12px, alvo de 32×40px cada':
+    r==='dwell'?'arma em 420ms · desarma a 10px':
+    r==='doca'?'doca de 54px de altura':
+    r==='confirma'?'desfazer por 6s':
+    r==='nunca'?'soltar nunca marca':'sem filtro nenhum';
+  atualizaPegas();   /* sem isto, trocar de regra não mostrava a segunda alça */
+  montaPalcoB();
+}
+const DIAS_SEM=['s','t','q','q','s','s','d'];
+function montaPalcoB(){
+  const p=document.getElementById('palcoB');
+  let mc=document.getElementById('mcB');
+  if(!mc){
+    mc=document.createElement('div');mc.className='mc';mc.id='mcB';
+    p.appendChild(mc);
+    /* Os enfeites de estado moram FORA do .mc, como irmãos: é assim que a
+       camada das flutuantes sobrevive à troca de visão no app de verdade. */
+    p.insertAdjacentHTML('beforeend',
+      '<div class="doca" id="docaB">'+ic('doca')+'<span id="docaTxt">solte aqui para marcar</span></div>'+
+      '<div class="recibo" id="reciboB">'+ic('check')+'<span id="reciboTxt"></span>'+
+      '<span class="bts"><button class="bt-s" onclick="desfazer()">Desfazer</button></span></div>'+
+      '<div class="armar" id="armarB"><svg viewBox="0 0 34 34">'+
+      '<circle class="trilho" cx="17" cy="17" r="14"/>'+
+      '<circle class="arco" cx="17" cy="17" r="14"/></svg></div>'+
+      '<div class="seletor" id="seletorB"><h6>marcar esta nota</h6>'+
+      '<div class="sel-lin" id="selDias"></div><h6>hora</h6>'+
+      '<div class="sel-lin" id="selHoras"></div>'+
+      '<button class="bt-p" onclick="confirmaSeletor()">Marcar</button> '+
+      '<button class="bt-s" onclick="fechaSeletor()">Cancelar</button></div>');
+    pintaIcones(p);
+  }
+  const nav='<div class="mc-nav">'+
+    '<button onclick="andaTempo(-1)" title="anterior">'+ICO.setaEsq+'</button>'+
+    '<button onclick="andaTempo(1)" title="próximo">'+ICO.setaDir+'</button></div>';
+  if(visaoB==='mes'){
+    let cel='';
+    for(let i=0;i<28;i++){
+      const d=1+i+semanaB*28;
+      cel+='<div class="mc-cel" data-dia="'+d+'" data-hora=""><div class="mc-num">'+d+'</div></div>';
+    }
+    mc.innerHTML='<div class="mc-cab">'+ic('calendario')+'<span>setembro · mês</span>'+nav+'</div>'+
+      '<div class="mc-grid" id="mcGrid">'+cel+'</div>';
+  }else{
+    let lin='';
+    for(let h=13;h<19;h++){
+      const y=(h-13)*(100/6);
+      lin+='<div class="mc-hlin" style="top:'+y+'%"></div>'+
+        '<div class="mc-hrot" style="top:calc('+y+'% + 2px)">'+h+'h</div>'+
+        '<div class="mc-faixa mc-cel" data-dia="11" data-hora="'+h+':00" '+
+        'style="top:calc('+y+'% + 1px);height:calc('+(100/6)+'% - 2px)"></div>';
+    }
+    mc.innerHTML='<div class="mc-cab">'+ic('relogio')+'<span>quinta, 11 · dia</span>'+nav+'</div>'+
+      '<div class="mc-dia"><div class="mc-dia-in" id="mcGrid">'+lin+'</div></div>';
+  }
+  pintaIcones(mc);
+  /* a ficha que já está marcada, para o gesto de puxar pra fora */
+  /* dia 18 e não 11: no 11 a ficha nascia exatamente embaixo da pilha de
+     janelas e ninguém achava ela para testar o gesto de puxar pra fora. */
+  const alvo=mc.querySelector(visaoB==='mes'?'.mc-cel[data-dia="18"]':'.mc-faixa[data-hora="15:00"]');
+  if(alvo)criaFita(alvo,'Reunião com o Paulo',4,'r1');
+  fitasExtras.forEach(function(f){
+    const c=mc.querySelector('.mc-cel[data-dia="'+f.dia+'"]'+(f.hora?'[data-hora="'+f.hora+'"]':''));
+    if(c)criaFita(c,f.t,f.c,f.id);
+  });
+  document.getElementById('btVisao').textContent=visaoB==='mes'?'ver o Dia':'ver o Mês';
+  medePalcoB();
+}
+function criaFita(cel,txt,cor,id){
+  const f=document.createElement('div');
+  f.className='mc-fita';f.dataset.fid=id;f.textContent=txt;
+  f.style.setProperty('--ev-cor',CORES[cor%CORES.length]);
+  if(visaoB==='dia'){f.style.position='absolute';f.style.left='3px';f.style.top='2px';f.style.right='3px'}
+  const aberta=janelas.some(function(j){return j.deFita===id});
+  if(aberta)f.classList.add('aberta');
+  f.addEventListener('pointerdown',function(e){fitaDown(e,f,txt,cor,id)});
+  cel.appendChild(f);
+  return f;
+}
+function andaTempo(d){semanaB=(semanaB+d+4)%4;montaPalcoB();logar('mover','Andei no tempo — <b>as janelas continuam onde estavam</b>.')}
+function trocaVisao(){visaoB=visaoB==='mes'?'dia':'mes';montaPalcoB();
+  logar('mover','Troquei de visão — <b>as janelas continuam onde estavam</b>.')}
+
+/* ── as janelas ── */
+function criaJanela(x,y,dados,deFita){
+  const p=document.getElementById('palcoB');
+  const el=document.createElement('div');
+  const id='w'+(++seq);
+  el.className='fw';el.id=id;el.style.left=x+'px';el.style.top=y+'px';
+  el.style.setProperty('--ev-cor',CORES[dados.c%CORES.length]);
+  /* Ordem do cabeçalho: alça de mover à ESQUERDA, título, alça de marcar na
+     ponta OPOSTA. A distância entre as duas é o que impede o toque errado. */
+  el.innerHTML='<div class="fw-eti"></div><div class="fw-cab">'+
+    '<button class="fw-pega mover" title="mover esta janela">'+ICO.grip+'</button>'+
+    '<button class="fw-pega marcar" title="arraste por aqui para marcar no calendário" '+
+      'style="display:none">'+ICO.calendario+'</button>'+
+    '<button class="fw-pega marcar btrelogio" title="marcar esta nota" '+
+      'style="display:none">'+ICO.relogio+'</button>'+
+    '<span class="fw-tit"></span>'+
+    '</div><button class="fw-x" title="fechar">'+ICO.x+'</button>'+
+    '<div class="fw-corpo"><b></b><span></span></div>';
+  el.querySelector('.fw-tit').textContent=dados.t;
+  el.querySelector('.fw-corpo b').textContent=dados.t;
+  el.querySelector('.fw-corpo span').textContent=dados.txt;
+  el.querySelector('.fw-x').addEventListener('click',function(){el.remove();
+    janelas=janelas.filter(function(j){return j.el!==el})});
+  el.querySelector('.fw-pega.mover').addEventListener('pointerdown',function(e){fwDown(e,el,'mover')});
+  el.querySelector('.fw-pega.marcar:not(.btrelogio)').addEventListener('pointerdown',function(e){fwDown(e,el,'marcar')});
+  el.querySelector('.btrelogio').addEventListener('click',function(e){abreSeletor(el)});
+  p.appendChild(el);
+  const j={el:el,id:id,dados:dados,deFita:deFita||null};
+  janelas.push(j);
+  atualizaPegas();
+  return j;
+}
+function atualizaPegas(){
+  janelas.forEach(function(j){
+    const m=j.el.querySelector('.fw-pega.marcar:not(.btrelogio)');
+    const r=j.el.querySelector('.btrelogio');
+    m.style.display=regraB==='pegas'?'':'none';
+    r.style.display=regraB==='nunca'?'':'none';
+  });
+}
+function reempilhar(){
+  janelas.forEach(function(j){j.el.remove()});
+  janelas=[];fitasExtras=[];ultimaAcao=null;
+  const p=document.getElementById('palcoB').getBoundingClientRect();
+  const base=Math.max(12,p.width/2-100);
+  JAN.forEach(function(d,i){criaJanela(base+i*16,58+i*16,d)});
+  document.getElementById('logLista').innerHTML='';
+  logar('mover','Três janelas empilhadas, como no seu relato. Tente só afastar uma da outra.');
+  montaPalcoB();
+}
+
+/* ── arrasto da janela ── */
+let dragAtual=null;
+function fwDown(e,el,modo){
+  e.preventDefault();e.stopPropagation();
+  const p=document.getElementById('palcoB').getBoundingClientRect();
+  const r=el.getBoundingClientRect();
+  dragAtual={el:el,modo:modo,ox:e.clientX,oy:e.clientY,
+    x0:parseFloat(el.style.left)||0,y0:parseFloat(el.style.top)||0,
+    dx:e.clientX-r.left,dy:e.clientY-r.top,
+    ativo:false,alvo:null,armado:null,tParado:0,ultX:e.clientX,ultY:e.clientY,
+    lembrado:null,p:p,w:r.width,h:r.height};
+  document.addEventListener('pointermove',fwMove);
+  document.addEventListener('pointerup',fwUp);
+  document.addEventListener('pointercancel',fwUp);
+}
+function celEmPonto(x,y){
+  const els=document.elementsFromPoint(x,y);
+  for(let i=0;i<els.length;i++){
+    const c=els[i].closest?els[i].closest('.mc-cel'):null;
+    if(c)return c;
+  }
+  return null;
+}
+function rotuloCel(c){
+  if(!c)return null;
+  return c.dataset.hora?('quinta, '+c.dataset.hora):('dia '+c.dataset.dia+' de setembro');
+}
+function limpaMira(){
+  document.querySelectorAll('.mc-cel.mira').forEach(function(c){c.classList.remove('mira')});
+}
+function acendeGrade(on){
+  document.querySelectorAll('.mc-cel').forEach(function(c){c.classList.toggle('recebe',!!on)});
+}
+function fwMove(e){
+  const d=dragAtual;if(!d)return;
+  if(!d.ativo){
+    if(Math.hypot(e.clientX-d.ox,e.clientY-d.oy)<4)return;
+    d.ativo=true;
+    d.el.classList.add('arrastando');
+    d.el.style.pointerEvents='none';
+    if(d.modo==='marcar'){d.el.classList.add('modo-marcar');acendeGrade(true)}
+    if(regraB==='doca')document.getElementById('docaB').classList.add('visivel');
+    esconderecibo();
+  }
+  let nx=d.x0+(e.clientX-d.ox),ny=d.y0+(e.clientY-d.oy);
+  nx=Math.max(2,Math.min(nx,d.p.width-d.w-2));
+  ny=Math.max(2,Math.min(ny,d.p.height-d.h-2));
+  d.el.style.left=nx+'px';d.el.style.top=ny+'px';
+
+  const cel=celEmPonto(e.clientX,e.clientY);
+  const arm=document.getElementById('armarB');
+  const doca=document.getElementById('docaB');
+
+  if(regraB==='nunca'||(regraB==='pegas'&&d.modo!=='marcar')){
+    limpaMira();d.alvo=null;return;
+  }
+  if(regraB==='hoje'||regraB==='pegas'){
+    limpaMira();
+    if(cel){cel.classList.add('mira');d.alvo=cel}else d.alvo=null;
+    return;
+  }
+  if(regraB==='confirma'){
+    /* o alvo só arma se o CENTRO da janela estiver na célula — aproximação
+       barata da regra "cobrir mais de 60%" */
+    limpaMira();
+    const cx=d.p.left+nx+d.w/2,cy=d.p.top+ny+d.h/2;
+    const c2=celEmPonto(cx,cy);
+    if(c2){c2.classList.add('mira');d.alvo=c2}else d.alvo=null;
+    return;
+  }
+  if(regraB==='doca'){
+    limpaMira();
+    const dr=doca.getBoundingClientRect();
+    const naDoca=e.clientX>=dr.left&&e.clientX<=dr.right&&e.clientY>=dr.top&&e.clientY<=dr.bottom;
+    /* DEFEITO MEDIDO: a doca fica POR CIMA da grade e tem pointer-events:none,
+       então o elementsFromPoint continuava achando a célula debaixo dela e a
+       mira era trocada no último instante — soltar na doca marcava o dia
+       errado, o que é pior do que o problema original. Enquanto o dedo está
+       na doca, a mira fica CONGELADA no último dia visitado. */
+    if(cel&&!naDoca){d.lembrado=cel;doca.classList.remove('sem')}
+    doca.classList.toggle('mira',naDoca&&!!d.lembrado);
+    document.getElementById('docaTxt').textContent=d.lembrado
+      ? (naDoca?'soltar agora marca em '+rotuloCel(d.lembrado):'solte aqui para marcar em '+rotuloCel(d.lembrado))
+      : 'passe sobre um dia primeiro';
+    doca.classList.toggle('sem',!d.lembrado);
+    d.alvo=(naDoca&&d.lembrado)?d.lembrado:null;
+    return;
+  }
+  if(regraB==='dwell'){
+    const mexeu=Math.hypot(e.clientX-d.ultX,e.clientY-d.ultY)>10;
+    if(mexeu||!cel||cel!==d.celDwell){
+      d.ultX=e.clientX;d.ultY=e.clientY;d.tParado=performance.now();d.celDwell=cel;
+      d.armado=null;limpaMira();
+      arm.classList.remove('on');
+      arm.querySelector('.arco').style.strokeDashoffset=88;
+    }
+    if(cel){
+      arm.style.left=(e.clientX-d.p.left)+'px';arm.style.top=(e.clientY-d.p.top)+'px';
+      arm.classList.add('on');
+      const prog=Math.min(1,(performance.now()-d.tParado)/420);
+      arm.querySelector('.arco').style.strokeDashoffset=(88*(1-prog));
+      if(prog>=1&&!d.armado){d.armado=cel;cel.classList.add('mira')}
+    }else{arm.classList.remove('on')}
+    d.alvo=d.armado;
+  }
+}
+function fwUp(e){
+  document.removeEventListener('pointermove',fwMove);
+  document.removeEventListener('pointerup',fwUp);
+  document.removeEventListener('pointercancel',fwUp);
+  const d=dragAtual;dragAtual=null;if(!d)return;
+  const arm=document.getElementById('armarB');
+  arm.classList.remove('on');
+  document.getElementById('docaB').classList.remove('visivel','mira','sem');
+  acendeGrade(false);
+  d.el.classList.remove('arrastando','modo-marcar');
+  d.el.style.pointerEvents='';
+  if(!d.ativo){limpaMira();return}
+  if(d.alvo){
+    limpaMira();
+    agenda(d.el,d.alvo);
+  }else{
+    limpaMira();
+    d.el.classList.add('assentou');
+    setTimeout(function(){d.el.classList.remove('assentou')},220);
+    logar('mover','Só reposicionei a janela. <b>Nada foi marcado.</b>');
+  }
+}
+/* ── marcar de verdade ── */
+function agenda(el,cel){
+  const j=janelas.find(function(k){return k.el===el});
+  if(!j)return;
+  const rot=rotuloCel(cel);
+  const dados=j.dados;
+  const antes={x:parseFloat(el.style.left)||0,y:parseFloat(el.style.top)||0};
+  const fecharSeco=(regraB==='hoje');
+  ultimaAcao={dados:dados,antes:antes,cel:{dia:cel.dataset.dia,hora:cel.dataset.hora},
+    fid:'x'+(++seq),deFita:j.deFita};
+  fitasExtras.push({dia:cel.dataset.dia,hora:cel.dataset.hora,t:dados.t,c:dados.c,id:ultimaAcao.fid});
+  janelas=janelas.filter(function(k){return k!==j});
+  if(fecharSeco){
+    /* exatamente o que o código faz hoje: _flFecharJanela() e pronto. */
+    el.remove();
+    montaPalcoB();
+    logar('erro','A janela foi marcada em <b>'+rot+'</b> e <b>sumiu da tela</b> — e eu só queria afastar ela.');
+  }else{
+    const p=document.getElementById('palcoB').getBoundingClientRect();
+    const r=el.getBoundingClientRect(),rc=cel.getBoundingClientRect();
+    const tx=(rc.left+rc.width/2)-(r.left+r.width/2);
+    const ty=(rc.top+rc.height/2)-(r.top+r.height/2);
+    el.classList.add('pousando');
+    el.style.transform='translate('+tx+'px,'+ty+'px) scale(.18)';
+    el.style.opacity='0';
+    setTimeout(function(){el.remove();montaPalcoB()},380);
+    logar('marcar','Marquei em <b>'+rot+'</b>. A janela <b>viajou até a ficha</b> em vez de sumir.');
+    if(regraB==='confirma')mostrarecibo('Marquei em '+rot+'.');
+  }
+}
+function mostrarecibo(txt){
+  const r=document.getElementById('reciboB');
+  document.getElementById('reciboTxt').innerHTML=txt;
+  r.classList.add('visivel');
+  clearTimeout(window._rec);window._rec=setTimeout(esconderecibo,6000);
+}
+function esconderecibo(){document.getElementById('reciboB').classList.remove('visivel')}
+function desfazer(){
+  if(!ultimaAcao)return;
+  fitasExtras=fitasExtras.filter(function(f){return f.id!==ultimaAcao.fid});
+  criaJanela(ultimaAcao.antes.x,ultimaAcao.antes.y,ultimaAcao.dados,ultimaAcao.deFita);
+  esconderecibo();montaPalcoB();
+  logar('mover','Desfiz. A janela voltou <b>exatamente para onde estava</b>.');
+  ultimaAcao=null;
+}
+/* ── seletor (Proposta 5) ── */
+let janSeletor=null,selDia=11,selHora='16:00';
+function abreSeletor(el){
+  janSeletor=el;
+  const s=document.getElementById('seletorB');
+  const p=document.getElementById('palcoB').getBoundingClientRect();
+  const r=el.getBoundingClientRect();
+  /* nasce DO BOTÃO, não do centro da tela */
+  s.style.left=Math.min(p.width-210,r.left-p.left+8)+'px';
+  s.style.top=Math.min(p.height-190,r.top-p.top+30)+'px';
+  document.getElementById('selDias').innerHTML=[9,10,11,12,13].map(function(d){
+    return '<button class="sel-op'+(d===selDia?' on':'')+'" onclick="selDiaSet('+d+')">'+d+'</button>';
+  }).join('');
+  document.getElementById('selHoras').innerHTML=['14:00','15:00','16:00','17:00'].map(function(h){
+    return '<button class="sel-op'+(h===selHora?' on':'')+'" onclick="selHoraSet(\''+h+'\')">'+h+'</button>';
+  }).join('');
+  s.classList.add('aberto');
+}
+function selDiaSet(d){selDia=d;abreSeletor(janSeletor)}
+function selHoraSet(h){selHora=h;abreSeletor(janSeletor)}
+function fechaSeletor(){document.getElementById('seletorB').classList.remove('aberto')}
+function confirmaSeletor(){
+  if(!janSeletor)return;
+  const cel=document.querySelector('.mc-cel[data-dia="'+selDia+'"]');
+  fechaSeletor();
+  if(cel)agenda(janSeletor,cel);
+  else{
+    const j=janelas.find(function(k){return k.el===janSeletor});
+    if(j){fitasExtras.push({dia:selDia,hora:'',t:j.dados.t,c:j.dados.c,id:'x'+(++seq)});
+      j.el.remove();janelas=janelas.filter(function(k){return k!==j});montaPalcoB()}
+    logar('marcar','Marquei pelo seletor: dia '+selDia+', '+selHora+'. <b>Nenhum arrasto envolvido.</b>');
+  }
+}
+/* ── puxar a ficha pra fora ── */
+let fitaDrag=null;
+function fitaDown(e,f,txt,cor,id){
+  e.preventDefault();e.stopPropagation();
+  const r=f.getBoundingClientRect();
+  const g=document.createElement('div');
+  g.className='mc-fita voando';g.textContent=txt;
+  g.style.setProperty('--ev-cor',CORES[cor%CORES.length]);
+  g.style.left=r.left+'px';g.style.top=r.top+'px';g.style.width=r.width+'px';
+  document.body.appendChild(g);
+  fitaDrag={f:f,g:g,txt:txt,cor:cor,id:id,ox:e.clientX,oy:e.clientY,
+    dx:e.clientX-r.left,dy:e.clientY-r.top,ativo:false};
+  document.addEventListener('pointermove',fitaMove);
+  document.addEventListener('pointerup',fitaUp);
+}
+function fitaMove(e){
+  const d=fitaDrag;if(!d)return;
+  const doca=document.getElementById('docaB');
+  if(!d.ativo){
+    if(Math.hypot(e.clientX-d.ox,e.clientY-d.oy)<4)return;
+    d.ativo=true;d.f.style.opacity='.25';
+    /* ACHADO DE PALCO: na visão Mês a grade ocupa o palco inteiro — não existe
+       "fora da grade" para onde puxar a ficha. A saída é a MESMA faixa da doca,
+       o mesmo nó do DOM, só que com o rótulo invertido: quando o que está na
+       mão é uma ficha, ela diz "abrir como janela". Uma faixa, duas direções. */
+    doca.classList.add('visivel');
+    document.getElementById('docaTxt').textContent='solte aqui para abrir como janela';
+  }
+  d.g.style.left=(e.clientX-d.dx)+'px';d.g.style.top=(e.clientY-d.dy)+'px';
+  const dr=doca.getBoundingClientRect();
+  const naDoca=e.clientX>=dr.left&&e.clientX<=dr.right&&e.clientY>=dr.top&&e.clientY<=dr.bottom;
+  doca.classList.toggle('mira',naDoca);
+  limpaMira();
+  if(!naDoca){
+    const cel=celEmPonto(e.clientX,e.clientY);
+    if(cel)cel.classList.add('mira');
+  }
+}
+function fitaUp(e){
+  document.removeEventListener('pointermove',fitaMove);
+  document.removeEventListener('pointerup',fitaUp);
+  const d=fitaDrag;fitaDrag=null;if(!d)return;
+  const doca=document.getElementById('docaB');
+  const dr=doca.getBoundingClientRect();
+  const naDoca=d.ativo&&e.clientX>=dr.left&&e.clientX<=dr.right&&e.clientY>=dr.top&&e.clientY<=dr.bottom;
+  doca.classList.remove('visivel','mira','sem');
+  d.g.remove();d.f.style.opacity='';
+  limpaMira();
+  if(!d.ativo)return;
+  const cel=naDoca?null:celEmPonto(e.clientX,e.clientY);
+  const p=document.getElementById('palcoB').getBoundingClientRect();
+  const dentro=naDoca||(e.clientX>=p.left&&e.clientX<=p.right&&e.clientY>=p.top&&e.clientY<=p.bottom);
+  if(cel){
+    logar('marcar','Movi a ficha para <b>'+rotuloCel(cel)+'</b> — dentro da grade continua sendo remarcar.');
+    return;
+  }
+  if(dentro){
+    criaJanela(Math.max(2,e.clientX-p.left-30),Math.max(2,e.clientY-p.top-14),
+      {t:d.txt,c:d.cor,txt:'“…”'},d.id);
+    montaPalcoB();
+    logar('mover','Puxei a ficha para fora: virou janela flutuante <b>e a data continua marcada</b> (veja a ficha pontilhada).');
+  }
+}
+/* ── diário do palco ── */
+function logar(tipo,html){
+  const l=document.getElementById('logLista');
+  const d=document.createElement('div');
+  d.className='log-l '+tipo;
+  d.innerHTML=ic(tipo==='marcar'?'calendario':(tipo==='erro'?'alerta':'mover'))+'<span>'+html+'</span>';
+  l.insertBefore(d,l.firstChild);
+  while(l.children.length>4)l.removeChild(l.lastChild);
+  pintaIcones(l);
+}
+function medePalcoB(){
+  const p=document.getElementById('palcoB').getBoundingClientRect();
+  const c=document.querySelector('.mc-cel');
+  const r=c?c.getBoundingClientRect():null;
+  document.getElementById('medPalcoB').textContent='palco '+Math.round(p.width)+'×'+Math.round(p.height)+
+    'px'+(r?' · célula '+Math.round(r.width)+'×'+Math.round(r.height)+'px':'');
+}
+
+/* ═══════════════ TABELA COMPARATIVA ═══════════════ */
+const V={ok:['p-ok','check','sim'],meio:['p-meio','','em parte'],nao:['p-nao','x','não']};
+const LINHAS=[
+  {r:'Abre a hora sem tirar o dia da tela',s:'Frente A',v:['ok','nao','ok','nao','ok']},
+  {r:'Mantém a proporção do tempo',s:'uma nota de 40min parece o dobro de uma de 20',v:['ok','nao','nao','ok','nao']},
+  {r:'Dá espaço para o X e a alça',s:'Frente A',v:['ok','ok','ok','ok','meio']},
+  {r:'A hora aberta ainda se lê em 360px',s:'medido: bloco de 40,7px de largura contra linha de 248px',v:['nao','ok','meio','nao','nao']},
+  {r:'Impossível marcar sem querer',s:'Frente B — o seu pedido',v:['meio','ok','ok','nao','ok']},
+  {r:'Sem tempo de espera no gesto',s:'rápido ou devagar, mesmo resultado',v:['nao','ok','ok','ok','ok']},
+  {r:'Mantém o gesto de jogar a nota na ficha',s:'você disse que gosta e quer manter',v:['ok','ok','ok','ok','nao']},
+  {r:'Não pede controle novo na janela',v:['ok','ok','nao','ok','nao']},
+  {r:'Funciona igual no dedo e no mouse',v:['ok','ok','ok','ok','ok']},
+  {r:'Custo de implementar',s:'menos é melhor',v:['meio','meio','nao','ok','meio']}
+];
+function montaTab(){
+  let h='<tr><th>O que importa</th><th>1 · acordeão + alvo que arma</th><th>2 · gaveta + doca</th>'+
+    '<th>3 · painel + duas pegas</th><th>4 · zoom + desfazer</th><th>5 · elástica + nunca solta</th></tr>';
+  LINHAS.forEach(function(l){
+    h+='<tr><td><b>'+l.r+'</b>'+(l.s?'<small>'+l.s+'</small>':'')+'</td>';
+    l.v.forEach(function(v){
+      const d=V[v];
+      h+='<td><span class="pilula '+d[0]+'">'+(d[1]?ic(d[1]):'')+d[2]+'</span></td>';
+    });
+    h+='</tr>';
+  });
+  document.getElementById('tabComp').innerHTML=h;
+}
+
+/* ═══════════════ NAVEGAÇÃO ENTRE PROPOSTA E BANCADA ═══════════════ */
+function irPara(qual,valor){
+  if(qual==='bancA'){setModoA(valor);document.getElementById('colA').scrollIntoView({behavior:'smooth',block:'center'})}
+  else{setRegra(valor);document.getElementById('palcoB').scrollIntoView({behavior:'smooth',block:'center'})}
+}
+
+/* ═══════════════ MEDIÇÃO DE CONTRASTE ═══════════════ */
+function parseRGB(s){
+  const m=(s||'').match(/rgba?\(([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,/\s]+([\d.]+))?\)/);
+  if(!m)return null;
+  return{r:+m[1],g:+m[2],b:+m[3],a:m[4]===undefined?1:+m[4]};
+}
+function fundoOpaco(el){
+  let n=el;
+  while(n&&n!==document.documentElement){
+    const c=parseRGB(getComputedStyle(n).backgroundColor);
+    if(c&&c.a===1)return c;
+    n=n.parentElement;
+  }
+  return{r:255,g:255,b:255,a:1};
+}
+function comp(fg,bg){
+  return{r:fg.r*fg.a+bg.r*(1-fg.a),g:fg.g*fg.a+bg.g*(1-fg.a),b:fg.b*fg.a+bg.b*(1-fg.a),a:1};
+}
+function lum(c){
+  const f=[c.r,c.g,c.b].map(function(v){v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4)});
+  return 0.2126*f[0]+0.7152*f[1]+0.0722*f[2];
+}
+function razao(a,b){const l1=lum(a),l2=lum(b);return (Math.max(l1,l2)+0.05)/(Math.min(l1,l2)+0.05)}
+function corVar(nome){
+  const v=getComputedStyle(document.documentElement).getPropertyValue(nome).trim();
+  const d=document.createElement('div');d.style.color=v;document.body.appendChild(d);
+  const c=parseRGB(getComputedStyle(d).color);d.remove();return c;
+}
+function medeAlvo(){
+  const cel=document.querySelector('.mc-cel');
+  if(!cel)return '—';
+  const base=fundoOpaco(cel);
+  const fundoCel=comp(parseRGB(getComputedStyle(cel).backgroundColor)||{r:0,g:0,b:0,a:0},base);
+  const borda=comp(corVar('--cal-alvo'),fundoCel);
+  return razao(borda,fundoCel).toFixed(2).replace('.',',')+':1';
+}
+function medeGrade(){
+  const cel=document.querySelector('.mc-cel');
+  if(!cel)return '—';
+  const base=fundoOpaco(cel);
+  const linha=comp(corVar('--grade'),base);
+  return razao(linha,base).toFixed(2).replace('.',',')+':1';
+}
+function medeGrip(){
+  const g=document.querySelector('.ev-grip');
+  if(!g)return '—';
+  const cs=getComputedStyle(g);
+  const base=fundoOpaco(g.parentElement);
+  const fundo=comp(parseRGB(getComputedStyle(g.parentElement.querySelector('.ev-corpo')).backgroundColor)||{r:0,g:0,b:0,a:0},base);
+  const cor=parseRGB(cs.color)||{r:0,g:0,b:0,a:1};
+  cor.a=parseFloat(cs.opacity)||1;
+  return razao(comp(cor,fundo),fundo).toFixed(2).replace('.',',')+':1';
+}
+
+/* ═══════════════ O QUADRO DE MEDIDAS ═══════════════ */
+function medeTudo(){
+  medeColA();medePalcoB();
+  const tema=document.documentElement.dataset.theme==='dark'?'escuro':'claro';
+  const bt=document.querySelector('.ctr .mini');
+  let alvoBt='—';
+  if(bt){const r=bt.getBoundingClientRect();
+    const cs=getComputedStyle(bt,'::after');
+    alvoBt=Math.round(r.width)+'×'+Math.round(r.height)+'px desenhados, '+
+      Math.round(r.width)+'×'+(parseFloat(cs.height)||r.height)+'px de alvo';}
+  const hexp=document.querySelector('.hexp');
+  let alvoExp='—';
+  if(hexp){const r=hexp.getBoundingClientRect();
+    const cs=getComputedStyle(hexp,'::after');
+    alvoExp=Math.round(r.width)+'×'+Math.round(r.height)+'px desenhados, '+
+      Math.round(parseFloat(cs.width)||0)+'×'+Math.round(parseFloat(cs.height)||0)+'px de alvo';}
+  const evsEl=document.getElementById('colAEvs');
+  const largU=evsEl?evsEl.getBoundingClientRect().width:0;
+  const s3=simula(3,largU),s8=simula(8,largU),s20=simula(20,largU);
+  const doc=document.documentElement;
+  const overflow=doc.scrollWidth>doc.clientWidth
+    ? '<b style="color:var(--dang-txt)">ESTOURA em '+(doc.scrollWidth-doc.clientWidth)+'px</b>'
+    : '<b>nenhum</b>';
+  const linhas=[
+    '<li><b>Corrigi uma suposição minha durante o trabalho, e ela muda o argumento.</b> Eu ia mostrar "20 fatias finíssimas", mas nota de voz não é reunião: ela dura <i>minutos</i>. Medido nesta largura, com a coluna útil de <b>'+
+      Math.round(largU)+'px</b>, o pior bloco das 16h fica com <b>'+s3.w.toFixed(0)+'×'+s3.h+
+      'px</b> com 3 notas, <b>'+s8.w.toFixed(0)+'×'+s8.h+'px</b> com 8 e <b>'+s20.w.toFixed(0)+'×'+s20.h+
+      'px</b> com 20 (largura × altura, '+s20.cols+' colunas). <b>O aperto grave não é a largura, é a ALTURA</b>: '+
+      s20.h+'px é menos que uma linha de texto. A largura ainda dá para ler duas palavras; a altura não dá para nada.</li>',
+    '<li><b>E é a altura que decide onde cabe o X.</b> O X redondo que o app já usa (o de fechar janela flutuante) mede <b>20×20px</b> — <b>quatro vezes</b> o bloco de 4 minutos. A alça de redimensionar de cima tem 11px e já ocupa esse canto, e a haste do áudio ocupa os 6px da direita. Por isso as peças aparecem por degrau de altura: alça de 6 pontos a partir de <b>22px</b>, X a partir de <b>36px</b>. Com a faixa da hora a 300px, a nota de 4 minutos passa a medir <b>20px</b> e a de 16 minutos, <b>80px</b> — aí tudo cabe. <b>Abrir a hora não é só ver melhor: é o que cria espaço para os controles existirem.</b></li>',
+    '<li><b>Contraste do realce de alvo</b>, tema <b>'+tema+'</b>: a borda que diz "vai cair aqui" dá <b>'+medeAlvo()+
+      '</b> contra a célula. O mínimo do WCAG 1.4.11 para um componente é 3:1 — e este é o sinal mais importante das duas bancadas, porque é ele que separa "só movi" de "marquei".</li>',
+    '<li><b>Contraste da linha de grade:</b> <b>'+medeGrade()+'</b> contra a célula. Aqui o alvo é o oposto — tem que ser fraco. Linha de grade forte vira gaiola; é a mesma escolha que o <code>--border2</code> do calendário do app já faz (1,31:1, o mesmo do Google Calendar).</li>',
+    '<li><b>Contraste da alça de 6 pontos em repouso:</b> <b>'+medeGrip()+'</b> sobre o corpo do bloco, tema <b>'+tema+'</b>. <b>Eu comecei errado aqui</b>: a 42% de opacidade ela dava <b>2,03:1</b> no claro e <b>2,57:1</b> no escuro — reprova o mínimo de 3:1 e, pior, num controle cuja única função é anunciar "isto se pega". Varri a opacidade nos dois temas e parei em <b>62%</b>, o primeiro degrau que passa nos dois (3,06:1 e 3,80:1). A discrição continua vindo do tamanho — 6 pontos de 1,2px num vão de 12px — e não da transparência. E ela é visível <b>em repouso</b>, não só no <code>:hover</code>.</li>',
+    '<li><b>Alvo de toque.</b> Os chips de controle medem <b>'+alvoBt+'</b>; o botão de abrir a hora, que desenha só 20×20px na calha, recebe <b>'+alvoExp+
+      '</b> por um <code>::after</code> invisível. As duas alças da janela flutuante desenham 22×22px e recebem 40×40px pelo mesmo truque — sem isso, duas alças coladas viram uma roleta.</li>',
+    '<li><b>Quadros na abertura da hora, com '+qtdA+' notas:</b> intervalo normal <b>'+
+      (quadroBase?quadroBase.toFixed(1).replace('.',','):'—')+'ms</b>, pior intervalo <b>'+
+      (piorQuadro?piorQuadro.toFixed(1).replace('.',','):'—')+'ms</b>, <b>'+quadrosPerdidos+
+      ' quadro(s) perdido(s)</b>. <b>Eu quase reportei isso errado:</b> a primeira medição dizia "quadro mais lento: 17ms" e eu ia chamar de limite — só que a 60Hz o intervalo <i>normal</i> já é 16,7ms. Medindo o desvio em vez do valor absoluto, o que sobra é <b>um único quadro perdido, o primeiro</b>, e ele é o custo de reconstruir a régua (uns 30 nós + ícones), não da transição de altura. As aberturas seguintes não perdem quadro nenhum. Aqui eu <b>quebro de propósito</b> a regra de "anime só transform e opacity": um bloco de calendário <i>tem</i> que mudar de altura, porque altura é a informação — e os blocos são <code>position:absolute</code>, então mudar um não reflui os irmãos.</li>',
+    '<li><b>Estouro horizontal nesta largura: '+overflow+'.</b> A janela flutuante encolhe de 168px para 140px em 360px, e as duas alças continuam com 32×40px de alvo cada, sem sobreposição.</li>',
+    '<li><b>O achado que mais mexe na recomendação, e ele veio de abrir em 360px de verdade.</b> Numa tela de celular a coluna útil do Diário cai para <b>256px</b>. Com 20 notas em 6 colunas, cada bloco fica com <b>40,7px de largura</b> — e aí a legenda vira "P…", "L…", "C…". <b>O acordeão conserta a altura e não pode consertar a largura</b>, porque quantas colunas existem é uma função do tempo, não do zoom. Ou seja: <b>o acordeão resolve no computador e falha no celular</b>. A gaveta, na mesma tela, dá uma linha de <b>248×32px</b> com o nome inteiro, a alça e o X. Isto não é empate: é cada um ganhando numa largura diferente.</li>',
+    '<li><b>Um defeito que eu só achei porque medi, e que vale como aviso.</b> A alça de 6 pontos das linhas da gaveta estava sendo desenhada com <b>0×0px</b> — um <code>&lt;span&gt;</code> em linha, dentro de um <code>flex</code>, com um <code>&lt;svg&gt;</code> sem largura nem altura. Ela não estava discreta: estava <b>ausente</b>, e nenhum screenshot denunciava isso, porque não havia nada para ver. Só o <code>getBoundingClientRect()</code> contou. É a mesma armadilha que derruba SVG em qualquer lugar do app — <b>ícone sem tamanho explícito não pinta nada</b>.</li>',
+    '<li><b>Nada aqui depende de passar o mouse.</b> As duas bancadas funcionam só com toque: a alça, o botão de abrir a hora, o X e a doca têm presença em repouso. O único efeito exclusivo de mouse é a alça de duração ficar mais forte no <code>:hover</code> — e ela já é visível a 30% sem ele.</li>',
+    '<li><b>Curva de saída em tudo</b> (<code>cubic-bezier(.22,1,.36,1)</code>), nunca <code>ease-in</code>. Clique afunda 4% em 120ms; a hora abre em 340ms; a janela viaja até a ficha em 380ms. O anel de armar leva <b>420ms</b> — curto o bastante para não irritar quem quer marcar, longo o bastante para não disparar num gesto de passagem.</li>'
+  ];
+  document.getElementById('medidas').innerHTML=linhas.join('');
+}
+
+/* ═══════════════ INÍCIO ═══════════════ */
+montaTab();
+setQtd(8);
+setModoA('hoje');
+rotulaBtX();
+montaRegua();
+pintaIcones();
+rotulaBotoes();
+setRegra('hoje');
+reempilhar();
+requestAnimationFrame(function(){requestAnimationFrame(medeTudo)});
+window.addEventListener('resize',function(){
+  clearTimeout(window._mt);
+  window._mt=setTimeout(function(){pintaA();montaPalcoB();medeTudo()},160);
+});
+</script>
+</body>
+</html>

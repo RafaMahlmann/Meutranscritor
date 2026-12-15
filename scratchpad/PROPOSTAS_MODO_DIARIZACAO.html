@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vox — 5 propostas: modo de sessão + diarização</title>
+<style>
+/* ─────────────────────────────────────────────────────────────
+   TOKENS — copiados do index.html do Vox (skin "teal", o padrão).
+   Duas exceções, marcadas com FIX, que são PROPOSTA e estão
+   justificadas por medição no rodapé desta página.
+   (Comentário de CSS não aninha: um segundo abre-comentário aqui
+   dentro encerraria o bloco no primeiro fecha e engoliria o :root
+   inteiro. Foi exatamente o bug que apareceu no primeiro teste
+   desta página — todo var() virava inválido e a folha morria.)
+   ───────────────────────────────────────────────────────────── */
+:root{
+  --bg:#f2f2f7;--bg2:#ffffff;--bg-card:#ffffff;--bg-input:rgba(118,118,128,0.12);
+  --bg-header:rgba(242,242,247,0.88);
+  --border:rgba(0,0,0,0.07);--border2:rgba(0,0,0,0.12);
+  --text:#1d1d1f;--text2:#48484a;--text3:#8e8e93;--text4:#aeaeb2;
+  --accent:#0e8a8f;--accent2:#0b6e72;--accent-glow:rgba(14,138,143,0.20);
+  --diar:#7c3aed;            /* FIX: era #8b5cf6 (4,23:1 no claro). Este dá 5,70:1 */
+  --diar-glow:rgba(124,58,237,0.16);
+  --diar-track:rgba(124,58,237,0.10);
+  --danger:#ff3b30;
+  /* O divisor precisa de tom próprio: --border2 sobre o card dá 1,32:1 — foi
+     exatamente a medida que condenou a borda tracejada do chip de hoje. Este
+     dá 1,61:1. Ainda é fio; quem carrega a separação é o espaço de 25px. */
+  --divisor:rgba(0,0,0,0.22);
+  --font:'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  --curva:cubic-bezier(0.22,1,0.36,1);
+  --sombra-ibar:0 18px 50px rgba(0,0,0,0.16);
+  --seg-elev:0 1px 3px rgba(0,0,0,0.14),0 1px 1px rgba(0,0,0,0.05);
+}
+[data-theme="dark"]{
+  --bg:#131315;--bg2:#202023;--bg-card:#212124;--bg-input:rgba(255,255,255,0.10);
+  --bg-header:rgba(19,19,21,0.88);
+  --border:rgba(255,255,255,0.11);--border2:rgba(255,255,255,0.18);
+  --text:#f5f5f7;--text2:#cfcfd4;--text3:#9d9da4;--text4:#8a8a93;
+  --diar:#a78bfa;            /* FIX: #8b5cf6 dá 3,79:1 sobre #212124. Este dá 5,90:1 */
+  --diar-glow:rgba(167,139,250,0.20);
+  --diar-track:rgba(167,139,250,0.13);
+  --sombra-ibar:0 18px 50px rgba(0,0,0,0.55);
+  --divisor:rgba(255,255,255,0.30);
+  /* No escuro sombra sozinha não cria camada: o indicador do trilho ganha
+     borda clara por dentro além da sombra. */
+  --seg-elev:0 1px 3px rgba(0,0,0,0.6),0 0 0 1px rgba(255,255,255,0.09) inset;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:var(--font);
+     padding:26px 22px 90px;line-height:1.55;
+     transition:background .3s var(--curva),color .3s var(--curva)}
+h1{font-size:21px;font-weight:800;letter-spacing:-.3px}
+h2{font-size:15px;font-weight:800;letter-spacing:-.2px}
+.sub{color:var(--text2);font-size:13px;max-width:78ch;margin-top:6px}
+.wrap{max-width:1180px;margin:0 auto}
+
+/* barra de controles do documento */
+.docbar{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;gap:10px;align-items:center;
+  background:var(--bg-header);backdrop-filter:blur(20px) saturate(180%);
+  -webkit-backdrop-filter:blur(20px) saturate(180%);
+  border:1px solid var(--border);border-radius:16px;padding:10px 12px;margin:16px 0 26px}
+.docbtn{font-family:var(--font);font-weight:700;font-size:12px;line-height:1;color:var(--text2);background:var(--bg-card);
+  border:1px solid var(--border2);border-radius:999px;padding:9px 14px;cursor:pointer;
+  transition:transform .12s var(--curva),border-color .18s,color .18s}
+.docbtn:hover{border-color:var(--text3);color:var(--text)}
+.docbtn:active{transform:scale(.97)}
+.docbtn.on{background:var(--accent-glow);border-color:var(--accent);color:var(--accent)}
+.docbar .sep{width:1px;height:22px;background:var(--border2);margin:0 4px}
+.docbar b{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--text3)}
+
+/* cartão de proposta */
+.prop{background:var(--bg2);border:1px solid var(--border);border-radius:22px;
+  padding:20px 20px 24px;margin-bottom:22px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.prop-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:2px}
+.prop-num{font-size:11px;font-weight:800;letter-spacing:.1em;color:var(--diar);
+  border:1px solid var(--diar);border-radius:999px;padding:3px 9px;line-height:1}
+.prop-ideia{font-size:13px;color:var(--text2);margin:8px 0 6px;max-width:82ch}
+.prop-ideia em{color:var(--text);font-style:normal;font-weight:700}
+.prop-custo{font-size:11.5px;color:var(--text3);margin:0 0 18px;font-variant-numeric:tabular-nums}
+.selo-rec{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;
+  background:var(--accent-glow);color:var(--accent);border-radius:999px;padding:4px 9px;line-height:1}
+.prop#p3{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow)}
+/* Empilhado de propósito: no app real a .ibar tem 1060px de largura num monitor
+   de 1280px (medido), e a .smode-bar pode usar calc(100% - 180px) = 856px.
+   Uma coluna estreita aqui daria uma falsa sensação de aperto. */
+.palcos{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}
+.palco{min-width:0}
+.palco.desk .ibar-inner{max-width:1060px}
+.palco-lbl{font-size:10.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--text3);margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.palco-lbl .medida{font-weight:600;letter-spacing:0;text-transform:none;color:var(--text4);
+  font-variant-numeric:tabular-nums}
+
+/* ── palco desktop: réplica da .ibar-inner ── */
+.ibar-inner{position:relative;min-height:64px;padding:10px 12px;display:flex;align-items:center;
+  justify-content:space-between;gap:14px;background:var(--bg-header);
+  backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);
+  border:1px solid var(--border);border-radius:22px;box-shadow:var(--sombra-ibar)}
+.ibar-inner.col{flex-direction:column;align-items:stretch;gap:8px}
+.ibox{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.ibox-txt{width:150px;height:34px;border-radius:18px;background:var(--bg-input)}
+.circ{width:36px;height:36px;border-radius:50%;background:var(--bg-card);border:1px solid var(--border2);
+  display:grid;place-items:center;color:var(--text3)}
+.circ svg{width:15px;height:15px}
+.circ.rec{background:var(--danger);border-color:transparent;color:#fff;width:40px;height:40px}
+
+/* ── palco celular ── */
+.fone{width:360px;max-width:100%;border:1px solid var(--border2);border-radius:26px;
+  background:var(--bg);padding:14px 10px 12px;box-shadow:var(--sombra-ibar)}
+.fone .ibar-inner{flex-direction:column;align-items:stretch;gap:0;padding:5px 10px;
+  border-radius:18px;min-height:64px}
+.sheetzone{max-height:0;opacity:0;overflow:hidden;pointer-events:none;margin-bottom:0;
+  transition:max-height .26s var(--curva),opacity .18s ease-out,margin-bottom .26s var(--curva)}
+.fone.aberto .sheetzone{max-height:230px;opacity:1;pointer-events:auto;margin-bottom:8px}
+.ibar-row{display:flex;align-items:center;gap:6px;width:100%}
+.sheet-handle{width:72px;height:44px;display:grid;place-items:center;background:none;border:0;
+  cursor:pointer;flex-shrink:0}
+.sheet-handle i{display:block;width:64px;height:6px;border-radius:999px;background:var(--border2);
+  transition:background .18s}
+.sheet-handle:active i{background:var(--text3)}
+.smode-chip{display:inline-flex;align-items:center;gap:6px;font-family:var(--font);
+  font-weight:700;font-size:12px;line-height:1;
+  color:var(--accent);background:var(--accent-glow);border:1px solid var(--accent);
+  border-radius:999px;padding:8px 10px 8px 12px;cursor:pointer;min-width:0;max-width:190px;
+  transition:transform .12s var(--curva),opacity .18s}
+.smode-chip:active{transform:scale(.97)}
+.smode-chip .chev{font-size:11px;line-height:1;transition:transform .25s var(--curva)}
+.fone.aberto .smode-chip .chev{transform:rotate(180deg)}
+.smode-chip .pt{width:7px;height:7px;border-radius:50%;background:var(--diar);flex-shrink:0;
+  opacity:0;transform:scale(.4);transition:opacity .22s,transform .3s var(--curva)}
+.smode-chip[data-diar="1"] .pt{opacity:1;transform:scale(1)}
+.chip-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ═══════════ NÚCLEO: O SEGMENTED CONTROL DE VERDADE ═══════════ */
+.rail{position:relative;display:inline-grid;gap:0;padding:3px;border-radius:12px;
+  background:var(--bg-input);--cols:4;--rows:1;flex-shrink:0;
+  grid-template-columns:repeat(var(--cols),minmax(0,1fr))}
+/* No desktop o trilho é do tamanho do conteúdo, com as 4 colunas IGUAIS
+   (medido: 97px cada, nenhum rótulo truncado). Sem width:max-content o
+   grid de 1fr encolhia até o rótulo virar 1px — foi o que apareceu no teste. */
+.palco.desk .rail{width:max-content}
+.col-fixa{flex-shrink:0;min-width:0}
+/* No celular o trilho ocupa a largura toda da gaveta (2 colunas × 2 linhas).
+   Altura de cada alvo sobe pra 44px — o próprio Vox define --card-tap-min:44px,
+   e hoje os botões de modo têm 27px e o "?" tem 24px (medido). */
+.fone .rail{display:grid;width:100%}
+.fone .seg{padding-top:15px;padding-bottom:15px}
+.fone .diarblk{padding-top:11px;padding-bottom:11px;flex:1;justify-content:flex-start}
+.fone .ajuda{width:32px;height:32px}
+.fone .ajuda::after{inset:-6px}
+.rail .ind{position:absolute;left:3px;top:3px;
+  width:calc((100% - 6px)/var(--cols));height:calc((100% - 6px)/var(--rows));
+  border-radius:9px;background:var(--bg-card);box-shadow:var(--seg-elev);
+  transition:transform .34s var(--curva);will-change:transform;pointer-events:none}
+.rail.seg-press .ind{transform:var(--ind-t) scale(.965)}
+.seg{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;
+  gap:5px;font-family:var(--font);font-weight:700;font-size:11.5px;line-height:1;
+  color:var(--text2);background:none;border:0;
+  padding:9px 12px;cursor:pointer;border-radius:9px;white-space:nowrap;min-width:0;
+  transition:color .22s var(--curva),transform .11s var(--curva);
+  -webkit-tap-highlight-color:transparent}
+.seg svg{width:14px;height:14px;flex-shrink:0;opacity:.85}
+.seg .rot{overflow:hidden;text-overflow:ellipsis}
+.seg:hover{color:var(--text)}
+.seg.on{color:var(--text)}
+.seg:active{transform:scale(.965)}
+/* divisor hairline entre segmentos, some junto do indicador (padrão iOS) */
+.seg::before{content:'';position:absolute;left:0;top:22%;bottom:22%;width:1px;
+  background:var(--border2);opacity:1;transition:opacity .2s}
+.seg:first-child::before,.seg.on::before,.seg.on+.seg::before{opacity:0}
+/* 2 colunas: quem abre linha (1º e 3º) nunca tem fio à esquerda. */
+.rail[data-cols="2"] .seg:nth-child(odd)::before{opacity:0}
+
+/* marcador de vozes (usado na proposta 4) */
+.vozes{display:inline-flex;align-items:center;gap:1px;margin-left:1px}
+.vozes i{width:5px;height:5px;border-radius:50%;background:currentColor;display:block;
+  opacity:.45;transform:scale(.8);transition:opacity .22s var(--curva),transform .28s var(--curva)}
+.seg.on .vozes i{opacity:.95;transform:scale(1)}
+.seg.on .vozes i:nth-child(2){transition-delay:.06s}
+.seg[data-multi="1"].on .vozes i{color:var(--diar)}
+.seg[data-multi="1"] .vozes{color:var(--diar)}
+
+/* ═══════════ BLOCO DA DIARIZAÇÃO ═══════════ */
+.diarblk{display:inline-flex;align-items:center;gap:9px;cursor:pointer;background:none;
+  border:0;font-family:var(--font);color:var(--text2);padding:6px 4px;border-radius:12px;
+  -webkit-tap-highlight-color:transparent;transition:transform .12s var(--curva)}
+.diarblk:active{transform:scale(.97)}
+.diarblk .ico{width:18px;height:18px;flex-shrink:0;color:var(--text3);
+  transition:color .25s var(--curva),transform .3s var(--curva)}
+.diarblk .ico svg{width:100%;height:100%;display:block}
+.diarblk .txt{font-size:11.5px;font-weight:700;white-space:nowrap;
+  transition:color .25s var(--curva)}
+.diarblk .frase{display:block;font-size:10.5px;font-weight:500;color:var(--text3);
+  margin-top:2px;white-space:nowrap}
+.diarblk[data-on="1"] .ico,.diarblk[data-on="1"] .txt{color:var(--diar)}
+/* pertinência: o modo atual tem mais de uma voz */
+.diarblk[data-multi="1"]{background:var(--diar-track)}
+.diarblk[data-multi="1"] .txt{color:var(--diar)}
+.diarblk[data-multi="1"] .ico{color:var(--diar)}
+/* o "aviso": um único pulso, só transform+opacity */
+.diarblk .halo{position:absolute;inset:-3px;border-radius:14px;pointer-events:none;
+  border:1.5px solid var(--diar);opacity:0;transform:scale(.94)}
+.diarblk{position:relative}
+.diarblk.avisou .halo{animation:haloPulso .52s var(--curva) 1}
+.diarblk.avisou .ico{animation:icoCutuca .34s var(--curva) 1}
+@keyframes haloPulso{0%{opacity:0;transform:scale(.94)}
+  32%{opacity:1;transform:scale(1.02)}100%{opacity:0;transform:scale(1.06)}}
+@keyframes icoCutuca{0%,100%{transform:translateY(0)}42%{transform:translateY(-2.5px)}}
+
+/* interruptor de verdade (não é pílula — diz "liga/desliga") */
+.sw{position:relative;width:36px;height:21px;border-radius:999px;background:var(--bg-input);
+  border:1px solid var(--border2);flex-shrink:0;
+  transition:background .28s var(--curva),border-color .28s var(--curva)}
+.sw i{position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:50%;
+  background:var(--bg-card);box-shadow:0 1px 3px rgba(0,0,0,.3);display:block;
+  transition:transform .28s var(--curva)}
+.diarblk[data-on="1"] .sw{background:var(--diar);border-color:var(--diar)}
+.diarblk[data-on="1"] .sw i{transform:translateX(15px)}
+
+/* botão de ajuda — alvo de toque de 44px sem inchar o desenho */
+.ajuda{position:relative;width:26px;height:26px;border-radius:50%;border:1px solid var(--border2);
+  background:var(--bg-card);color:var(--text3);display:grid;place-items:center;cursor:pointer;
+  flex-shrink:0;transition:color .2s,border-color .2s,transform .12s var(--curva)}
+.ajuda::after{content:'';position:absolute;inset:-9px}
+.ajuda svg{width:14px;height:14px}
+.ajuda:hover{color:var(--diar);border-color:var(--diar)}
+.ajuda:active{transform:scale(.94)}
+
+/* divisores / conectores */
+.divisor{width:1px;align-self:stretch;background:var(--divisor);margin:2px 4px;flex-shrink:0}
+.divisor-h{height:1px;background:var(--divisor);margin:8px 0}
+.degrau::before,.degrau::after{background:var(--divisor)!important}
+.rotulo{font-size:9.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--text3);margin-bottom:5px;display:block;transition:color .25s var(--curva)}
+.rotulo.aceso{color:var(--diar)}
+
+/* ── fio (proposta 3) ── */
+.fio{position:relative;flex:0 0 26px;height:2px;align-self:center;border-radius:2px;
+  background:var(--border2);overflow:hidden}
+.fio b{position:absolute;inset:0;background:var(--diar);border-radius:2px;display:block;
+  transform-origin:left center;transform:scaleX(0);opacity:0;
+  transition:transform .3s var(--curva) .09s,opacity .18s ease-out .09s}
+.capsula[data-multi="1"] .fio b{transform:scaleX(1);opacity:1}
+.capsula[data-multi="0"] .fio b{transform-origin:right center;transition-delay:0s}
+.fio.vert{flex:0 0 auto;width:2px;height:20px;align-self:flex-start;margin-left:22px}
+.fio.vert b{transform-origin:top center}
+.capsula[data-multi="0"] .fio.vert b{transform-origin:bottom center}
+.capsula{display:flex;align-items:center;gap:0;padding:4px;border-radius:15px;
+  background:var(--bg-card);border:1px solid var(--border);box-shadow:var(--seg-elev)}
+.capsula.col{flex-direction:column;align-items:stretch;gap:0}
+.capsula .rail{background:var(--bg-input)}
+
+/* ── conector em L / degrau (proposta 5) ── */
+.degrau{position:relative;width:18px;height:14px;flex-shrink:0;margin:0 6px 0 12px;
+  align-self:flex-start;margin-top:-2px}
+.degrau::before{content:'';position:absolute;left:0;top:-8px;bottom:6px;width:1.5px;
+  background:var(--border2);border-radius:2px}
+.degrau::after{content:'';position:absolute;left:0;bottom:6px;width:100%;height:1.5px;
+  background:var(--border2);border-radius:2px}
+.degrau b{position:absolute;left:0;top:-8px;bottom:6px;width:1.5px;background:var(--diar);
+  border-radius:2px;transform-origin:top;transform:scaleY(0);opacity:0;
+  transition:transform .24s var(--curva),opacity .16s}
+.degrau i{position:absolute;left:0;bottom:6px;width:100%;height:1.5px;background:var(--diar);
+  border-radius:2px;transform-origin:left;transform:scaleX(0);opacity:0;
+  transition:transform .24s var(--curva) .16s,opacity .16s .16s}
+.bloco[data-multi="1"] .degrau b,.bloco[data-multi="1"] .degrau i{transform:none;opacity:1}
+.bloco{border:1px solid var(--border);border-radius:16px;padding:9px 11px 10px;
+  background:var(--bg-card);box-shadow:var(--seg-elev)}
+.bloco-tit{font-size:9.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--text3);margin-bottom:7px}
+
+/* ── tique deslizante (proposta 4) ── */
+.tique-linha{position:relative;height:13px}
+.tique{position:absolute;top:0;left:0;width:1.5px;height:13px;background:var(--diar);
+  border-radius:2px;transform-origin:top;
+  transition:transform .34s var(--curva),opacity .2s var(--curva)}
+.p4[data-multi="0"] .tique{opacity:0;transform:var(--tq) scaleY(.2)}
+
+/* entrada escalonada quando a gaveta abre */
+.fone.aberto .rail .seg{animation:entra .3s var(--curva) both}
+.fone.aberto .rail .seg:nth-child(2){animation-delay:.024s}
+.fone.aberto .rail .seg:nth-child(3){animation-delay:.048s}
+.fone.aberto .rail .seg:nth-child(4){animation-delay:.072s}
+@keyframes entra{from{opacity:0;transform:translateY(5px) scale(.97)}to{opacity:1;transform:none}}
+
+/* linha de estado do mockup */
+.estado{margin-top:12px;font-size:11.5px;color:var(--text3);display:flex;gap:14px;flex-wrap:wrap;
+  font-variant-numeric:tabular-nums}
+.estado b{color:var(--text2)}
+
+/* rodapé de medições */
+.medidas{background:var(--bg2);border:1px solid var(--border);border-radius:22px;padding:20px}
+.medidas table{border-collapse:collapse;width:100%;font-size:12.5px;margin-top:10px}
+.medidas th,.medidas td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--border)}
+.medidas th{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--text3)}
+.medidas td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.05em;padding:2px 7px;
+  border-radius:999px;text-transform:uppercase}
+.tag.ruim{background:rgba(255,59,48,.14);color:var(--danger)}
+.tag.bom{background:var(--accent-glow);color:var(--accent)}
+.nota{font-size:12.5px;color:var(--text2);margin-top:14px;max-width:86ch}
+.nota strong{color:var(--text)}
+ul{margin:8px 0 0 20px}li{margin-bottom:6px;font-size:12.5px;color:var(--text2)}
+
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;
+    transition-duration:.01ms!important}
+}
+/* Esta PÁGINA (não a proposta) precisa se comportar em 360px: o palco de
+   desktop tem 1060px por definição, então ele rola na horizontal dentro da
+   própria caixa em vez de esticar o documento inteiro. */
+@media(max-width:760px){
+  .palco.desk{overflow-x:auto;overflow-y:hidden;padding-bottom:8px;
+    -webkit-overflow-scrolling:touch}
+  .palco.desk .ibar-inner{min-width:880px}
+  .medidas{overflow-x:auto}
+  .medidas table{min-width:520px}
+}
+@media(max-width:420px){
+  body{padding:16px 10px 60px}
+  .fone{width:100%}
+  .prop{padding:14px 12px 18px}
+  .docbar{padding:8px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Modo de sessão + diarização — 5 propostas</h1>
+<p class="sub">Hoje são <strong>5 pílulas idênticas numa fileira só</strong>: 4 modos que se excluem
+e 1 liga/desliga independente, desenhados igual. A única diferença visual em repouso é uma
+borda tracejada de 1px medida em <strong>1,32:1 de contraste</strong> — na prática, invisível.
+Todas as 5 propostas abaixo trocam os 4 modos por um <em>segmented control</em> de verdade
+(trilho compartilhado + indicador que desliza) e tiram a diarização do trilho, cada uma
+mostrando o vínculo com uma intensidade diferente. Tudo é clicável: troque de modo e veja.</p>
+
+<div class="docbar">
+  <b>Tema</b>
+  <button class="docbtn on" id="btLuz" onclick="setTema('light')">Claro</button>
+  <button class="docbtn" id="btEscuro" onclick="setTema('dark')">Escuro</button>
+  <span class="sep"></span>
+  <b>Rótulo</b>
+  <button class="docbtn on" id="btRot1" onclick="setRotulo('Diarização')">Diarização</button>
+  <button class="docbtn" id="btRot2" onclick="setRotulo('Separar vozes')">Separar vozes</button>
+  <span class="sep"></span>
+  <button class="docbtn" id="btHover" onclick="toggleHover()">Simular celular (sem hover)</button>
+  <button class="docbtn" onclick="abrirTodas()">Abrir todas as gavetas</button>
+</div>
+
+<div id="lista"></div>
+
+<div class="medidas" style="margin-bottom:22px">
+  <h2>Recomendação: a proposta 3</h2>
+  <p class="nota">É a única que diz as <strong>duas</strong> coisas ao mesmo tempo — “estes quatro
+  são a mesma escolha” (trilho compartilhado) e “a diarização está pendurada nesta escolha, mas é
+  outra decisão” (fio + interruptor, fora do trilho) — cobrando <strong>6px de altura</strong>
+  na barra do desktop. O fio é a única peça do conjunto que não existe em nenhuma das outras:
+  ele fica <strong>aceso em repouso</strong>, então funciona no celular, funciona parado, funciona
+  para quem chegou depois e não viu a animação. E não inventa comportamento nenhum: o
+  <code>setMode()</code> do Vox <strong>já</strong> liga a diarização nesses três modos.</p>
+  <p class="nota">Se o Rafa achar que “fio” é sutil demais para quem nunca usou, a proposta 2
+  (rótulos escritos) é o plano B honesto — custa 16px e explica com palavra em vez de desenho.
+  Dá para combinar: a cápsula da 3 com o rótulo “Vozes” da 2.</p>
+
+  <h2 style="margin-top:22px">O movimento — exatamente 4 momentos, nada além</h2>
+  <ul>
+    <li><strong>1. O indicador desliza.</strong> Um único nó de DOM (<code>.ind</code>) que nunca
+      é recriado, só recebe <code>translate()</code> — 340ms, <code>cubic-bezier(0.22,1,0.36,1)</code>.
+      É o que faz ler “a mesma coisa mudou de estado” em vez de “um botão apagou e outro acendeu”.</li>
+    <li><strong>2. O clique afunda.</strong> Segmento e indicador em <code>scale(0.965)</code>
+      por 120ms. É o que dá a sensação de apertar.</li>
+    <li><strong>3. O aviso.</strong> Só quando a <em>pertinência muda</em> (entrar num modo de
+      várias vozes vindo de Livre, ou o contrário) — nunca a cada clique. O fio acende a partir
+      do trilho (300ms, atraso de 90ms para o olho ver a causa antes do efeito) e, quando ele
+      chega, o bloco da diarização dá <strong>um</strong> pulso de contorno de 520ms e o ícone
+      cutuca 2,5px para cima. Voltando para Livre, o fio <em>escorre de volta</em>: o mesmo nó,
+      com <code>transform-origin</code> invertido.</li>
+    <li><strong>4. A gaveta do celular.</strong> Os quatro segmentos entram escalonados de
+      24ms — é o que faz a gaveta “abrir” em vez de “aparecer”.</li>
+  </ul>
+  <p class="nota">Ficou de fora de propósito: partícula, brilho contínuo, som, contador,
+  medalha, qualquer coisa que pareça pontuação. Escolher o tipo de sessão é ação <em>ocasional</em>
+  — merece uma entrada bonita. Apertar gravar é ação de cem vezes por dia — não anima.
+  <code>prefers-reduced-motion</code> desliga tudo e mantém a informação (o fio continua aceso,
+  só não acende com animação).</p>
+</div>
+
+<div class="medidas">
+  <h2>O que eu medi (números, não impressão)</h2>
+  <table>
+    <thead><tr><th>Medida no app de hoje</th><th>Valor</th><th>Leitura</th></tr></thead>
+    <tbody>
+      <tr><td>Espaço entre "Livre" e o chip de Diarização</td><td class="n">6px</td>
+        <td class="n">idêntico ao espaço entre os modos (6px) — <span class="tag ruim">zero agrupamento</span></td></tr>
+      <tr><td>Altura / fonte / peso do chip vs. dos modos</td><td class="n">27px / 10,5px / 700</td>
+        <td class="n">iguais nos cinco <span class="tag ruim">iguais</span></td></tr>
+      <tr><td>Raio: chip 20px vs. modo 999px, em 27px de altura</td><td class="n">ambos = cápsula</td>
+        <td class="n">diferença <span class="tag ruim">imperceptível</span></td></tr>
+      <tr><td>Contraste da borda que separa os dois conceitos</td><td class="n">1,32:1</td>
+        <td class="n">tracejado vs. sólido em rgba(0,0,0,.12) <span class="tag ruim">invisível</span></td></tr>
+      <tr><td>Rótulo de modo <em>inativo</em> (--text3 #8e8e93 no branco)</td><td class="n">3,26:1</td>
+        <td class="n">texto de 11px precisa de 4,5:1 <span class="tag ruim">reprova</span></td></tr>
+      <tr><td>--diar #8b5cf6 sobre o card escuro #212124</td><td class="n">3,79:1</td>
+        <td class="n">modo ativo e "Diarização ON" no escuro <span class="tag ruim">reprova</span></td></tr>
+      <tr><td>Proposta: --diar #7c3aed (claro) / #a78bfa (escuro)</td><td class="n">5,70 / 5,90:1</td>
+        <td class="n"><span class="tag bom">passa</span></td></tr>
+      <tr><td>Alvo de toque no celular: modo 27px, "?" 24px</td><td class="n">27 / 24px</td>
+        <td class="n">o próprio Vox define --card-tap-min:44px <span class="tag ruim">reprova</span></td></tr>
+      <tr><td>Quebra de linha real em 360px</td><td class="n">2 linhas</td>
+        <td class="n">Consulta/Reunião/Entrevista em cima, <strong>Livre + Diarização juntos embaixo</strong>
+        <span class="tag ruim">agrupa errado</span></td></tr>
+    </tbody>
+  </table>
+
+  <h2 style="margin-top:24px">Custo de cada proposta (medido nesta página)</h2>
+  <table>
+    <thead><tr><th>Proposta</th><th>Barra desktop</th><th>Gaveta 360px</th><th>Teto de hoje (160px)</th></tr></thead>
+    <tbody>
+      <tr><td>Hoje</td><td class="n">64px</td><td class="n">~70px (2 linhas)</td><td class="n">—</td></tr>
+      <tr><td>1 · Trilho e divisor</td><td class="n">64px <span class="tag bom">custo zero</span></td>
+        <td class="n">156px</td><td class="n"><span class="tag bom">cabe</span></td></tr>
+      <tr><td>2 · Rótulos de seção</td><td class="n">80px (+16)</td><td class="n">188px</td>
+        <td class="n"><span class="tag ruim">subir p/ 200px</span></td></tr>
+      <tr><td>3 · Cápsula + fio</td><td class="n">70px (+6)</td><td class="n">167px</td>
+        <td class="n"><span class="tag ruim">subir p/ 180px</span></td></tr>
+      <tr><td>4 · Vozes no segmento</td><td class="n">106px (+42)</td><td class="n">152px</td>
+        <td class="n"><span class="tag bom">cabe</span></td></tr>
+      <tr><td>5 · Bloco “Sessão”</td><td class="n">154px (+90)</td><td class="n">198px</td>
+        <td class="n"><span class="tag ruim">subir p/ 210px</span></td></tr>
+    </tbody>
+  </table>
+  <p class="nota">Em todas as cinco, na gaveta do celular, cada alvo de toque passou a ter
+  <strong>44px</strong> (segmento) e <strong>44px de área</strong> no “?” — o mínimo que o próprio
+  Vox define em <code>--card-tap-min</code> e que a barra de hoje não cumpre (27px e 24px medidos).
+  Foi isso que empurrou a altura da gaveta; o teto <code>max-height:160px</code> da linha 4190
+  do <code>index.html</code> vira um número a ajustar, não um impedimento.</p>
+
+  <h2 style="margin-top:22px">Coisas que achei e que o Rafa não citou</h2>
+  <ul>
+    <li><strong>A lógica que "não existia" existe.</strong> No <code>setMode()</code> há
+      <code>DIAR_MODES=['consulta','reuniao','entrevista']</code>: escolher um desses três
+      <em>já liga a diarização sozinho</em> (se houver chave) e <em>já abre o banner de
+      configuração</em> (se não houver). Ou seja: o app <strong>já trata</strong> os três como
+      modos de diarização — a interface é que não conta. Nenhuma proposta aqui inventa
+      comportamento; elas só mostram o que o código já faz.</li>
+    <li><strong>Roxo trocado.</strong> O modo ativo usa <code>var(--diar)</code> — a cor da
+      diarização — inclusive no <strong>Livre</strong>, que é justamente o modo <em>sem</em>
+      diarização. Hoje a interface pinta de roxo o botão que significa "não separar vozes".</li>
+    <li><strong>No celular, o chip diz "Menu".</strong> O comentário do CSS diz "chip do modo
+      ativo", mas o HTML tem <code>&lt;span class="smode-chip-txt"&gt;Menu&lt;/span&gt;</code>
+      fixo e nenhum JS o atualiza. Com a gaveta fechada (o padrão), o celular não mostra
+      <em>nem</em> o modo <em>nem</em> se a diarização está ligada. Nas propostas o chip passa a
+      dizer o modo e ganha um ponto roxo quando a diarização está ligada.</li>
+    <li><strong>Sair de Reunião não desliga nada.</strong> Entrar em Reunião liga a diarização,
+      mas voltar para Livre a deixa ligada. É estado legítimo (ninguém proíbe), só que hoje
+      nada na tela indica que aquilo virou "ligado à toa". Por isso, nas propostas,
+      Livre + diarização ligada tem um visual próprio: continua ligada, mas sem o realce
+      de pertinência.</li>
+    <li><strong>Gravando, a barra some inteira</strong> (<code>.ibar.rec-on .smode-bar{display:none}</code>)
+      — e o mesmo vale por cima do Fluxograma/Órbita. Isso está certo e nenhuma proposta mexe
+      nisso: a escolha do tipo de sessão é uma decisão de <em>antes</em>. Só há um efeito
+      colateral: quem grava por cima do mapa não tem como conferir se a diarização está ligada.
+      Fica registrado como frente separada.</li>
+  </ul>
+
+  <h2 style="margin-top:22px">Onde eu mesmo não gostei</h2>
+  <ul>
+    <li>A proposta 5 é a que comunica melhor e a que <strong>cabe pior</strong>: custa ~34px de
+      altura a mais na barra do desktop, e a barra já divide espaço com dicas e campo de texto.</li>
+    <li>A proposta 2 usa rótulo em caixa-alta de 9,5px. Legível, mas é o tipo de coisa que
+      envelhece mal em tela de baixa densidade — e o Vox não usa esse padrão em nenhum outro
+      lugar da interface.</li>
+    <li>O fio da proposta 3 acende num pulso de 300ms. Quem escolhe o modo e olha para o botão
+      de gravar (à direita) <em>pode não ver</em>. Por isso o fio fica <strong>aceso em
+      repouso</strong>, não só na animação — o movimento chama, mas a informação permanece
+      parada na tela. Foi de propósito.</li>
+    <li>Na proposta 4, dois pontinhos de 5px para dizer "duas vozes" é sutil demais sem
+      legenda. Funciona depois que a pessoa aprende; não ensina sozinho.</li>
+  </ul>
+</div>
+
+</div>
+
+<script>
+/* ══════════ acervo de ícones — todos vindos do próprio index.html ══════════
+   24×24, stroke=currentColor, stroke-width=2. Nenhum emoji. */
+var ICO={
+  consulta:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6 6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6 6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></svg>',
+  reuniao:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+  entrevista:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="19" x2="12" y2="22"/></svg>',
+  livre:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg>',
+  diar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></svg>',
+  ajuda:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+  attach:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>',
+  gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+  mic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="19" x2="12" y2="22"/></svg>'
+};
+
+var MODOS=[
+  {id:'consulta',   rot:'Consulta',   multi:1, vozes:2},
+  {id:'reuniao',    rot:'Reunião',    multi:1, vozes:2},
+  {id:'entrevista', rot:'Entrevista', multi:1, vozes:2},
+  {id:'livre',      rot:'Livre',      multi:0, vozes:1}
+];
+
+var PROPOSTAS=[
+  {n:1,nome:'Trilho e divisor',
+   ideia:'O mínimo que resolve. Os 4 modos ganham um <em>trilho compartilhado</em> com indicador que desliza; a diarização sai do trilho, atravessa um divisor e vira um <em>interruptor</em> de verdade — outra forma, outro gesto, outra categoria. Sem rótulo, sem altura extra.',
+   custo:'desktop 64px (= a barra de hoje, custo zero) · gaveta 156px (cabe no teto atual de 160px)'},
+  {n:2,nome:'Trilho com rótulos de seção',
+   ideia:'Igual à 1, mas para de exigir que a pessoa deduza: dois micro-rótulos dizem <em>“Tipo de sessão”</em> e <em>“Vozes”</em>. O rótulo “Vozes” <em>acende em roxo</em> quando o modo escolhido costuma ter mais de uma pessoa falando.',
+   custo:'desktop 80px (+16px) · gaveta 188px (o teto de 160px precisa subir)'},
+  {n:3,nome:'Uma cápsula só, ligada por um fio',
+   ideia:'Trilho e diarização passam a morar dentro da <em>mesma cápsula</em>, separados por um fio de 2px que <em>acende e permanece aceso</em> em Consulta/Reunião/Entrevista e <em>escorre de volta</em> ao entrar em Livre. Diz “são partes da mesma coisa” quase sem custar altura.',
+   custo:'desktop 70px (+6px) · gaveta 167px (o teto de 160px precisa subir 7px)'},
+  {n:4,nome:'A voz está no próprio segmento',
+   ideia:'Cada modo carrega quantas vozes ele costuma ter: dois pontinhos em Consulta/Reunião/Entrevista, um só em Livre. A diarização fica indentada embaixo e um <em>tique roxo desliza</em> para ficar exatamente sob o modo escolhido — o vínculo aponta para o responsável.',
+   custo:'desktop 106px (+42px) · gaveta 152px (cabe no teto atual de 160px)'},
+  {n:5,nome:'Bloco “Sessão”, duas linhas',
+   ideia:'Tudo dentro de uma caixa com título. Linha 1: o trilho. Linha 2: a diarização, pendurada num <em>conector em L</em> que se desenha de cima para baixo, com a consequência escrita em português (“vai separar quem falou”). É o mais claro e o que ocupa mais espaço.',
+   custo:'desktop 154px (+90px, mais que dobra a barra) · gaveta 198px'}
+];
+
+/* estado por proposta — desktop e celular COMPARTILHAM o mesmo estado,
+   porque na vida real é a mesma barra fisicamente reaproveitada. */
+var S={};
+var ROTULO='Diarização';
+
+/* O .ind vem DEPOIS dos segmentos no DOM de propósito: com ele em primeiro,
+   `.seg:first-child` nunca casava e o primeiro segmento nascia com um fio
+   divisor grudado na borda do trilho. Ele é absoluto, então a ordem não muda
+   a pintura — só o casamento dos seletores. */
+function segsHTML(pid,vari){
+  var h='';
+  MODOS.forEach(function(m,i){
+    h+='<button class="seg'+(S[pid].modo===m.id?' on':'')+'" data-m="'+m.id+'" data-multi="'+m.multi+'" '+
+       'onclick="escolhe(\''+pid+'\',\''+m.id+'\',this)" title="'+m.rot+'">'+
+       ICO[m.id]+'<span class="rot">'+m.rot+'</span>'+
+       (pid==='p4'?'<span class="vozes">'+(m.vozes===2?'<i></i><i></i>':'<i></i>')+'</span>':'')+
+       '</button>';
+  });
+  return h+'<div class="ind"></div>';
+}
+function railHTML(pid,cols){
+  return '<div class="rail" data-cols="'+cols+'" style="--cols:'+cols+';--rows:'+(4/cols)+'">'+segsHTML(pid)+'</div>';
+}
+function swHTML(){return '<span class="sw"><i></i></span>'}
+function ajudaHTML(){return '<button class="ajuda" title="O que é diarização?" aria-label="O que é diarização?" onclick="event.stopPropagation()">'+ICO.ajuda+'</button>'}
+
+function diarHTML(pid,forma){
+  var on=S[pid].diar?1:0, multi=modoMulti(S[pid].modo)?1:0;
+  var frase = on ? (multi?'vai separar quem falou':'ligada, mesmo em Livre') : 'texto corrido';
+  var corpo='<span class="halo"></span><span class="ico">'+ICO.diar+'</span>';
+  if(forma==='linha'){
+    corpo+='<span class="txt">'+ROTULO+'<span class="frase">'+frase+'</span></span>'+swHTML();
+  }else{
+    corpo+='<span class="txt">'+ROTULO+'</span>'+swHTML();
+  }
+  return '<button class="diarblk" data-on="'+on+'" data-multi="'+multi+'" '+
+         'onclick="liga(\''+pid+'\')">'+corpo+'</button>';
+}
+function modoMulti(id){for(var i=0;i<MODOS.length;i++)if(MODOS[i].id===id)return !!MODOS[i].multi;return false}
+function modoRot(id){for(var i=0;i<MODOS.length;i++)if(MODOS[i].id===id)return MODOS[i].rot;return id}
+
+/* ── corpo de cada proposta, por variante ── */
+function corpo(pid,vari){
+  var cols = (vari==='fone') ? 2 : 4;
+  var col  = (vari==='fone');
+  var multi= modoMulti(S[pid].modo)?1:0;
+  if(pid==='p1'){
+    return '<div class="grupo" style="display:flex;'+(col?'flex-direction:column;align-items:stretch;gap:0':'align-items:center;gap:0')+'">'+
+      railHTML(pid,cols)+
+      (col?'<div class="divisor-h"></div>':'<span class="divisor" style="margin:2px 12px"></span>')+
+      '<div style="display:flex;align-items:center;gap:6px;'+(col?'justify-content:space-between':'')+'">'+
+      diarHTML(pid)+ajudaHTML()+'</div></div>';
+  }
+  if(pid==='p2'){
+    return '<div style="display:flex;'+(col?'flex-direction:column;align-items:stretch;gap:10px':'align-items:flex-start;gap:22px')+'">'+
+      '<div class="col-fixa"><span class="rotulo">Tipo de sessão</span>'+railHTML(pid,cols)+'</div>'+
+      '<div class="col-fixa"><span class="rotulo'+(multi?' aceso':'')+'" data-vozes>Vozes</span>'+
+      '<div style="display:flex;align-items:center;gap:6px;'+(col?'justify-content:space-between':'')+'">'+
+      diarHTML(pid)+ajudaHTML()+'</div></div></div>';
+  }
+  if(pid==='p3'){
+    return '<div class="capsula'+(col?' col':'')+'" data-multi="'+multi+'">'+
+      railHTML(pid,cols)+
+      '<span class="fio'+(col?' vert':'')+'"><b></b></span>'+
+      '<div style="display:flex;align-items:center;gap:4px;padding:0 4px 0 '+(col?'6px':'2px')+';'+
+      (col?'justify-content:space-between':'')+'">'+diarHTML(pid)+ajudaHTML()+'</div></div>';
+  }
+  if(pid==='p4'){
+    return '<div class="p4" data-multi="'+multi+'" style="display:inline-flex;flex-direction:column;align-items:stretch;'+(col?'width:100%':'')+'">'+
+      railHTML(pid,cols)+
+      '<div class="tique-linha"><span class="tique"></span></div>'+
+      '<div style="display:flex;align-items:center;gap:6px">'+diarHTML(pid)+ajudaHTML()+'</div></div>';
+  }
+  /* p5 */
+  return '<div class="bloco" data-multi="'+multi+'" style="'+(col?'':'display:inline-block')+'">'+
+    '<div class="bloco-tit">Sessão</div>'+
+    railHTML(pid,cols)+
+    '<div style="display:flex;align-items:flex-start;margin-top:8px">'+
+    '<span class="degrau"><b></b><i></i></span>'+
+    '<div style="display:flex;align-items:center;gap:6px;flex:1;justify-content:space-between">'+
+    diarHTML(pid,'linha')+ajudaHTML()+'</div></div></div>';
+}
+
+function palcoDesktop(pid){
+  return '<div class="ibar-inner">'+
+    '<div style="min-width:0">'+corpo(pid,'desk')+'</div>'+
+    '<div class="ibox"><div class="ibox-txt"></div>'+
+    '<div class="circ">'+ICO.attach+'</div><div class="circ">'+ICO.gear+'</div>'+
+    '<div class="circ rec">'+ICO.mic+'</div></div></div>';
+}
+function palcoFone(pid){
+  return '<div class="fone" id="fone-'+pid+'">'+
+    '<div class="ibar-inner">'+
+    '<div class="sheetzone">'+corpo(pid,'fone')+'</div>'+
+    '<div class="ibar-row">'+
+    '<button class="sheet-handle" onclick="gaveta(\''+pid+'\')" aria-label="Mais opções"><i></i></button>'+
+    '<button class="smode-chip" data-diar="'+(S[pid].diar?1:0)+'" onclick="gaveta(\''+pid+'\')">'+
+    '<span class="pt"></span><span class="chip-txt">'+modoRot(S[pid].modo)+'</span>'+
+    '<span class="chev">&#709;</span></button>'+
+    '<div class="ibox" style="margin-left:auto"><div class="circ rec">'+ICO.mic+'</div></div>'+
+    '</div></div></div>';
+}
+
+function monta(){
+  var html='';
+  PROPOSTAS.forEach(function(p){
+    var pid='p'+p.n;
+    S[pid]={modo:'livre',diar:false};
+    html+='<div class="prop" id="'+pid+'">'+
+      '<div class="prop-head"><span class="prop-num">'+p.n+'</span><h2>'+p.nome+'</h2>'+
+        (p.n===3?'<span class="selo-rec">recomendada</span>':'')+'</div>'+
+      '<p class="prop-ideia">'+p.ideia+'</p>'+
+      '<p class="prop-custo">medido: '+p.custo+'</p>'+
+      '<div class="palcos">'+
+        '<div class="palco desk"><div class="palco-lbl">Barra normal (desktop)</div>'+
+          '<div id="desk-'+pid+'">'+palcoDesktop(pid)+'</div></div>'+
+        '<div class="palco"><div class="palco-lbl">Celular 360px — gaveta '+
+          '<span class="medida" id="med-'+pid+'"></span></div>'+
+          '<div id="cel-'+pid+'">'+palcoFone(pid)+'</div></div>'+
+      '</div>'+
+      '<div class="estado" id="est-'+pid+'"></div>'+
+    '</div>';
+  });
+  document.getElementById('lista').innerHTML=html;
+  PROPOSTAS.forEach(function(p){posInd('p'+p.n,false);posTique('p'+p.n,false);estado('p'+p.n)});
+}
+
+/* ── indicador: UM nó de DOM reaproveitado, só translate ── */
+function posInd(pid,anima){
+  document.querySelectorAll('#'+pid+' .rail').forEach(function(rail){
+    var segs=[].slice.call(rail.querySelectorAll('.seg'));
+    var ind=rail.querySelector('.ind');
+    var cols=+rail.dataset.cols, i=0;
+    segs.forEach(function(s,k){if(s.dataset.m===S[pid].modo)i=k});
+    var t='translate('+((i%cols)*100)+'%,'+(Math.floor(i/cols)*100)+'%)';
+    if(!anima){ind.style.transition='none'}
+    ind.style.setProperty('--ind-t',t);
+    ind.style.transform=t;
+    if(!anima){ind.offsetHeight;ind.style.transition=''}
+    segs.forEach(function(s){s.classList.toggle('on',s.dataset.m===S[pid].modo)});
+  });
+}
+function posTique(pid,anima){
+  if(pid!=='p4')return;
+  document.querySelectorAll('#'+pid+' .p4').forEach(function(bl){
+    var rail=bl.querySelector('.rail'), tq=bl.querySelector('.tique');
+    if(!rail||!tq)return;
+    var alvo=rail.querySelector('.seg.on');if(!alvo)return;
+    var x=alvo.offsetLeft+alvo.offsetWidth/2-0.75;
+    var t='translateX('+x.toFixed(1)+'px)';
+    if(!anima)tq.style.transition='none';
+    tq.style.setProperty('--tq',t);
+    tq.style.transform=t;
+    if(!anima){tq.offsetHeight;tq.style.transition=''}
+  });
+}
+
+/* ── troca de modo: desliza, depois "avisa" a diarização ── */
+var _timers={};
+function escolhe(pid,m,btn){
+  if(S[pid].modo===m){pulinho(btn);return}
+  var antesMulti=modoMulti(S[pid].modo);
+  S[pid].modo=m;
+  var agoraMulti=modoMulti(m);
+  /* afunda o indicador junto do clique (100-140ms) */
+  var rail=btn.closest('.rail');rail.classList.add('seg-press');
+  setTimeout(function(){rail.classList.remove('seg-press')},120);
+  posInd(pid,true);posTique(pid,true);
+  sincroniza(pid);
+  /* o "aviso": só quando a pertinência MUDA — nunca a cada clique */
+  if(agoraMulti&&!antesMulti){
+    clearTimeout(_timers[pid]);
+    _timers[pid]=setTimeout(function(){
+      document.querySelectorAll('#'+pid+' .diarblk').forEach(function(d){
+        d.classList.remove('avisou');void d.offsetWidth;d.classList.add('avisou');
+        setTimeout(function(){d.classList.remove('avisou')},560);
+      });
+    },170); /* atrasa: o fio precisa CHEGAR antes do bloco reagir */
+  }
+  estado(pid);
+}
+function pulinho(el){el.style.transform='scale(.965)';setTimeout(function(){el.style.transform=''},120)}
+function liga(pid){S[pid].diar=!S[pid].diar;sincroniza(pid);estado(pid)}
+
+/* atualiza os nós existentes — nunca recria (recriar = piscar) */
+function sincroniza(pid){
+  var on=S[pid].diar?1:0, multi=modoMulti(S[pid].modo)?1:0;
+  var frase = on ? (multi?'vai separar quem falou':'ligada, mesmo em Livre') : 'texto corrido';
+  document.querySelectorAll('#'+pid+' .diarblk').forEach(function(d){
+    d.dataset.on=on;d.dataset.multi=multi;
+    var f=d.querySelector('.frase');if(f)f.textContent=frase;
+    var t=d.querySelector('.txt');
+    if(t){t.childNodes[0].nodeValue=ROTULO}
+  });
+  document.querySelectorAll('#'+pid+' .capsula,#'+pid+' .bloco,#'+pid+' .p4').forEach(function(e){
+    e.dataset.multi=multi;
+  });
+  document.querySelectorAll('#'+pid+' .rotulo[data-vozes]').forEach(function(r){
+    r.classList.toggle('aceso',!!multi);
+  });
+  document.querySelectorAll('#'+pid+' .smode-chip').forEach(function(c){
+    c.dataset.diar=on;
+    c.querySelector('.chip-txt').textContent=modoRot(S[pid].modo);
+  });
+}
+function estado(pid){
+  var e=document.getElementById('est-'+pid);if(!e)return;
+  var multi=modoMulti(S[pid].modo);
+  e.innerHTML='<span>modo: <b>'+modoRot(S[pid].modo)+'</b></span>'+
+    '<span>diarização: <b>'+(S[pid].diar?'ligada':'desligada')+'</b></span>'+
+    '<span>pertinência: <b>'+(multi?'mais de uma voz':'uma voz')+'</b></span>'+
+    '<span style="color:var(--text4)">(no app, escolher Consulta/Reunião/Entrevista já liga a diarização sozinho quando há chave)</span>';
+  medeFone(pid);
+}
+function medeFone(pid){
+  var f=document.getElementById('fone-'+pid);var m=document.getElementById('med-'+pid);
+  if(!f||!m)return;
+  var z=f.querySelector('.sheetzone');
+  var alt=f.classList.contains('aberto')?Math.round(z.scrollHeight):0;
+  m.textContent=f.classList.contains('aberto')?('conteúdo '+alt+'px'):'fechada';
+}
+
+function gaveta(pid){
+  var f=document.getElementById('fone-'+pid);
+  f.classList.toggle('aberto');
+  posInd(pid,false);posTique(pid,false);
+  setTimeout(function(){medeFone(pid)},300);
+}
+function abrirTodas(){
+  PROPOSTAS.forEach(function(p){
+    var f=document.getElementById('fone-p'+p.n);
+    if(!f.classList.contains('aberto'))gaveta('p'+p.n);
+  });
+}
+function setTema(t){
+  document.documentElement.setAttribute('data-theme',t);
+  document.getElementById('btLuz').classList.toggle('on',t==='light');
+  document.getElementById('btEscuro').classList.toggle('on',t==='dark');
+}
+function setRotulo(r){
+  ROTULO=r;
+  document.getElementById('btRot1').classList.toggle('on',r==='Diarização');
+  document.getElementById('btRot2').classList.toggle('on',r!=='Diarização');
+  PROPOSTAS.forEach(function(p){sincroniza('p'+p.n)});
+}
+var semHover=false;
+function toggleHover(){
+  semHover=!semHover;
+  document.getElementById('btHover').classList.toggle('on',semHover);
+  document.body.style.pointerEvents=semHover?'':'';
+  var id='estilo-sem-hover';var el=document.getElementById(id);
+  if(semHover){
+    if(!el){el=document.createElement('style');el.id=id;
+      el.textContent='.seg:hover{color:var(--text2)}.seg.on:hover{color:var(--text)}'+
+        '.ajuda:hover{color:var(--text3);border-color:var(--border2)}'+
+        '.docbtn:hover{border-color:var(--border2);color:var(--text2)}';
+      document.head.appendChild(el)}
+  }else if(el){el.remove()}
+}
+window.addEventListener('resize',function(){
+  PROPOSTAS.forEach(function(p){posInd('p'+p.n,false);posTique('p'+p.n,false)});
+});
+monta();
+</script>
+</body>
+</html>

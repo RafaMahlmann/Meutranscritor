@@ -1,0 +1,858 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vox · Fichários múltiplos (Órbita e Fluxograma)</title>
+<style>
+:root{
+  --font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --curva:cubic-bezier(0.22,1,0.36,1);
+  --curva-foco:cubic-bezier(0.2,1.28,0.36,1);
+  /* paleta REAL da Órbita (copiada de .orb-modal no index.html) */
+  --orb-fundo:#0d0e12;
+  --orb-sat-alto:#282c37;--orb-sat-baixo:#1b1e26;
+  --orb-foco-alto:#3b4152;--orb-foco-baixo:#242832;
+  --orb-borda-sat:rgba(255,255,255,.10);
+  --orb-borda-foco:rgba(255,255,255,.2);
+  --orb-texto:#f0f0f4;--orb-texto2:#d6dae6;--orb-texto3:#8d92a2;--orb-texto4:#6e7382;
+  --orb-texto-pv:#a3a9bb;
+  --verde:#34d8a0;
+  /* paleta REAL do app claro (copiada de :root no index.html) */
+  --bg:#f2f2f7;--bg-card:#ffffff;--border:rgba(0,0,0,0.07);--border2:rgba(0,0,0,0.12);
+  --text:#1d1d1f;--text2:#48484a;--text3:#8e8e93;--text4:#aeaeb2;
+  --accent:#10b981;--accent2:#059669;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:#0a0b0e;color:var(--orb-texto);font-family:var(--font);
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;font-size:14px;line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto;padding:26px 18px 80px}
+h1{font-size:21px;font-weight:700;letter-spacing:-.02em;margin:0 0 6px}
+.sub{color:var(--orb-texto3);font-size:13px;margin:0 0 20px;max-width:76ch}
+h2{font-size:15.5px;font-weight:700;letter-spacing:-.015em;margin:0 0 8px}
+h3{font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;
+   color:var(--orb-texto3);margin:28px 0 10px}
+p{margin:0 0 9px;color:var(--orb-texto2)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;
+  background:rgba(255,255,255,.06);padding:1px 5px;border-radius:5px;color:#c8cee0}
+b{color:var(--orb-texto)}
+ul{margin:0 0 10px;padding-left:18px;color:var(--orb-texto2)}
+li{margin-bottom:5px}
+.abas{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.abas button{appearance:none;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08);
+  color:var(--orb-texto3);font:inherit;font-size:12.5px;font-weight:600;padding:7px 13px;border-radius:10px;
+  cursor:pointer;transition:transform 130ms var(--curva),background-color 160ms var(--curva),
+  color 160ms var(--curva),border-color 160ms var(--curva)}
+.abas button:hover{color:var(--orb-texto);background:rgba(255,255,255,.09)}
+.abas button:active{transform:scale(.965)}
+.abas button[aria-selected="true"]{background:rgba(52,216,160,.14);border-color:rgba(52,216,160,.42);color:#8ff0cd}
+.painel[hidden]{display:none}
+.barra{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+.barra .dica{font-size:12px;color:var(--orb-texto4)}
+.mini{appearance:none;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);
+  color:var(--orb-texto2);font:inherit;font-size:11.5px;font-weight:600;padding:5px 10px;border-radius:8px;
+  cursor:pointer;transition:transform 120ms var(--curva),background-color 150ms var(--curva)}
+.mini:hover{background:rgba(255,255,255,.1);color:var(--orb-texto)}
+.mini:active{transform:scale(.965)}
+.mini[aria-pressed="true"]{background:rgba(52,216,160,.16);border-color:rgba(52,216,160,.4);color:#8ff0cd}
+
+/* ══════════ PALCOS ══════════ */
+.palco{position:relative;overflow:hidden;border-radius:16px;touch-action:none;
+  border:1px solid rgba(255,255,255,.07);transition:width 320ms var(--curva)}
+.palco.estreito{width:min(360px,100%);margin:0 auto}
+.palco-orb{height:560px;background:radial-gradient(115% 95% at 50% 42%,#14161e 0%,#101218 55%,var(--orb-fundo) 100%)}
+.palco-fc{height:520px;background:var(--bg);border-color:rgba(0,0,0,.12)}
+
+/* ── Órbita: bolhas ── */
+.mundo{position:absolute;inset:0}
+.orb-no{position:absolute;width:128px;height:128px;margin:-64px 0 0 -64px;border-radius:50%;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;
+  background:linear-gradient(168deg,var(--orb-sat-alto),var(--orb-sat-baixo));
+  border:1px solid var(--orb-borda-sat);
+  box-shadow:0 14px 34px -12px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.06);
+  transition:transform 240ms var(--curva),box-shadow 240ms var(--curva)}
+.orb-no:hover{transform:scale(1.03)}
+.orb-no .nm{font-size:13px;font-weight:700;color:var(--orb-texto)}
+.orb-no .qt{font-size:10.5px;font-weight:650;color:var(--orb-texto4)}
+.orb-no .anel{position:absolute;inset:-1px;border-radius:50%;border:2px solid var(--cor,#10b981);opacity:.55;pointer-events:none}
+.orb-no-foco{width:160px;height:160px;margin:-80px 0 0 -80px;
+  background:linear-gradient(168deg,var(--orb-foco-alto),var(--orb-foco-baixo));border-color:var(--orb-borda-foco)}
+.orb-selo{position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:50%;border:none;
+  background:var(--verde);color:#04120d;font:inherit;font-size:11px;font-weight:800;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 0 3px rgba(13,14,18,.9),0 0 14px -2px rgba(52,216,160,.8);
+  transition:transform 130ms var(--curva-foco)}
+.orb-selo:hover{transform:scale(1.12)}
+.orb-selo:active{transform:scale(.93)}
+.orb-selo.soltou::after{content:'';position:absolute;inset:-2px;border-radius:50%;
+  border:2px solid var(--verde);animation:seloOnda 420ms var(--curva) forwards}
+@keyframes seloOnda{from{transform:scale(1);opacity:.85}to{transform:scale(2.1);opacity:0}}
+
+/* ── Fichário (Órbita) — CSS portado de .orb-mural ── */
+.fich{position:absolute;left:0;top:0;display:flex;flex-direction:column;overflow:hidden;
+  font-family:var(--font);opacity:0;transform:scale(.94);
+  transform-origin:var(--org,50% 50%);
+  transition:opacity 200ms var(--curva),transform 340ms var(--curva),
+             border-color 220ms var(--curva),filter 260ms var(--curva)}
+.fich.on{opacity:1;transform:scale(var(--esc,1))}
+.fich.saindo{opacity:0;transform:scale(.96);transition-duration:150ms,160ms}
+.fich-orb{background:linear-gradient(168deg,#2b303c,#20242d);border:1px solid rgba(255,255,255,.13);
+  border-radius:15px;
+  box-shadow:0 18px 44px -14px rgba(0,0,0,.9),0 4px 12px -4px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.07)}
+/* PRESENCA EM REPOUSO: o da frente tem borda mais clara e sombra mais funda;
+   os de tras perdem um pouco de luz. Nada disso depende de :hover. */
+.fich-orb.foco{border-color:rgba(255,255,255,.26);
+  box-shadow:0 26px 60px -16px rgba(0,0,0,.95),0 6px 16px -4px rgba(0,0,0,.7),
+             inset 0 1px 0 rgba(255,255,255,.10),0 0 0 1px rgba(52,216,160,.18)}
+.fich-orb:not(.foco){filter:brightness(.84) saturate(.9);
+  border-color:rgba(255,255,255,.09);
+  box-shadow:0 10px 24px -12px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.04)}
+.fich-hd{display:flex;align-items:center;gap:8px;padding:11px 13px 9px;flex-shrink:0;
+  border-bottom:1px solid rgba(255,255,255,.08);position:relative}
+.fich-hd strong{flex:1;font-size:12.5px;font-weight:700;color:var(--orb-texto);min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fich-n{font-size:10.5px;color:var(--orb-texto4);font-weight:650;white-space:nowrap}
+.fich-alca{flex-shrink:0;width:24px;height:24px;border-radius:8px;border:none;
+  background:rgba(255,255,255,.07);color:var(--orb-texto3);display:flex;align-items:center;justify-content:center;
+  cursor:grab;transform:scale(var(--k,1));touch-action:none}
+.fich-alca:active{cursor:grabbing;background:rgba(255,255,255,.13)}
+.fich-alca svg{width:14px;height:14px;display:block;pointer-events:none}
+.fich-x{appearance:none;border:0;background:none;color:var(--orb-texto3);cursor:pointer;padding:2px;
+  line-height:1;transform:scale(var(--k,1));transition:transform 120ms var(--curva),color 140ms var(--curva)}
+.fich-x:hover{color:var(--orb-texto)}
+.fich-x svg{width:13px;height:13px;display:block;pointer-events:none}
+.fich-body{position:relative;display:grid;grid-template-columns:repeat(var(--cols,1),minmax(0,1fr));
+  gap:4px;align-content:start;padding:5px;overflow-y:auto;max-height:var(--maxa,186px)}
+.fich-it{position:relative;border-radius:9px;align-self:start;
+  background-color:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.07);
+  transition:background-color 150ms var(--curva),border-color 150ms var(--curva)}
+.fich-it::before{content:'';position:absolute;left:1px;top:6px;bottom:6px;width:3px;border-radius:3px;
+  background:var(--ca,rgba(255,255,255,.20));pointer-events:none;z-index:1;transform-origin:left center;
+  transition:transform 180ms var(--curva)}
+.fich-it:hover::before{transform:scaleX(1.5)}
+.fich-it.entra{animation:itEntra 250ms var(--curva) backwards}
+@keyframes itEntra{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+.fich-corpo{display:block;width:100%;text-align:left;appearance:none;border:0;background:none;
+  font-family:var(--font);color:inherit;padding:8px 9px 8px 13px;border-radius:8px;cursor:pointer;
+  transition:background-color 150ms var(--curva),transform 120ms var(--curva)}
+.fich-corpo:hover{background:rgba(255,255,255,.045)}
+.fich-corpo:active{transform:scale(.98)}
+.fich-nm{font-size:12.5px;font-weight:600;letter-spacing:-.008em;color:var(--orb-texto);display:block;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fich-pv{font-size:11.5px;line-height:1.5;color:var(--orb-texto-pv);display:-webkit-box;
+  -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:3px}
+.fich-rodape{padding:8px 13px 10px;border-top:1px solid rgba(255,255,255,.07);
+  font-size:10.5px;color:var(--orb-texto4);flex-shrink:0}
+/* faixa de cor no topo: e o que deixa ver QUAL pasta e cada fichario numa
+   pilha em cascata, onde so o topo de cada um fica a mostra */
+.fich .fich-hd::before{content:'';position:absolute;left:0;right:0;top:0;height:3px;
+  background:var(--cor,transparent)}
+/* pulso de "ja estava aberto aqui" */
+.fich.pulso{animation:fichPulso 260ms var(--curva)}
+@keyframes fichPulso{0%{transform:scale(var(--esc,1))}42%{transform:scale(calc(var(--esc,1) * 1.035))}100%{transform:scale(var(--esc,1))}}
+
+/* ── Fichário (Fluxograma) — CSS portado de .fc-card-panel ── */
+.fich-fc{background:var(--bg-card);border:1px solid var(--border2);border-radius:14px;
+  box-shadow:0 2px 6px rgba(0,0,0,.06),0 14px 34px -12px rgba(0,0,0,.22)}
+.fich-fc.docado{border-radius:0;border:none;border-left:1px solid var(--border);
+  box-shadow:-8px 0 24px rgba(0,0,0,0.12)}
+.fich-fc.foco{border-color:rgba(0,0,0,.2);
+  box-shadow:0 3px 8px rgba(0,0,0,.08),0 20px 46px -14px rgba(0,0,0,.3)}
+.fich-fc:not(.foco){box-shadow:0 1px 3px rgba(0,0,0,.07);border-color:var(--border)}
+.fich-fc .fich-hd{border-bottom:1px solid var(--border)}
+.fich-fc .fich-hd strong{color:var(--text)}
+.fich-fc .fich-n{color:var(--text4)}
+.fich-fc .fich-alca{background:rgba(127,132,148,.14);color:var(--text3)}
+.fich-fc .fich-x{color:var(--text4)}
+.fich-fc .fich-x:hover{color:var(--text)}
+.fich-fc .fich-body{display:block;padding:8px}
+.fich-fc .fich-it{background:#fff;border:1px solid var(--border);margin-bottom:6px;border-radius:10px}
+.fich-fc .fich-nm{color:var(--text)}
+.fich-fc .fich-pv{color:var(--text3)}
+.fich-fc .fich-corpo:hover{background:rgba(0,0,0,.02)}
+.fich-fc .fich-rodape{border-top:1px solid var(--border);color:var(--text4)}
+
+/* ── Fluxograma: nós ── */
+.fc-tronco{position:absolute;left:36px;top:50%;transform:translateY(-50%);
+  width:150px;padding:12px 14px;border-radius:12px;background:#fff;border:2px solid var(--accent2);
+  box-shadow:0 2px 6px rgba(0,0,0,.06);color:var(--text)}
+.fc-tronco .nm{font-size:13px;font-weight:700}
+.fc-tronco .qt{font-size:11px;color:var(--text3)}
+.fc-ramos{position:absolute;left:250px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:12px}
+.fc-no{position:relative;display:flex;align-items:center;gap:10px;width:200px;padding:10px 12px;border-radius:10px;
+  background:#fff;border:1px solid var(--border);border-left:4px solid var(--cor,#10b981);
+  box-shadow:0 1px 3px rgba(0,0,0,.07);cursor:pointer;color:var(--text);
+  transition:transform 160ms var(--curva),box-shadow 160ms var(--curva)}
+.fc-no:hover{transform:translateX(2px);box-shadow:0 3px 10px rgba(0,0,0,.1)}
+.fc-no .nm{flex:1;font-size:13px;font-weight:650}
+.fc-no .qt{font-size:11.5px;color:var(--text3);font-weight:650}
+.fc-selo{position:relative;width:24px;height:24px;border-radius:50%;border:none;background:var(--accent);color:#fff;
+  font:inherit;font-size:11px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 1px 4px rgba(16,185,129,.45);transition:transform 130ms var(--curva-foco)}
+.fc-selo:hover{transform:scale(1.12)}
+.fc-selo:active{transform:scale(.93)}
+.fc-selo.soltou::after{content:'';position:absolute;inset:-2px;border-radius:50%;
+  border:2px solid var(--accent);animation:seloOnda 420ms var(--curva) forwards}
+
+/* ── pílula "fechar todos" ── */
+.pilula{position:absolute;left:12px;bottom:12px;z-index:900;appearance:none;font:inherit;font-size:11.5px;
+  font-weight:650;padding:7px 12px;border-radius:999px;cursor:pointer;
+  display:inline-flex;align-items:center;gap:7px;
+  opacity:0;transform:translateY(8px) scale(.96);pointer-events:none;
+  transition:opacity 220ms var(--curva),transform 300ms var(--curva)}
+.pilula.on{opacity:1;transform:none;pointer-events:auto}
+.pilula:active{transform:scale(.965)}
+.palco-orb .pilula{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);color:var(--orb-texto2)}
+.palco-orb .pilula:hover{background:rgba(255,255,255,.15);color:var(--orb-texto)}
+.palco-fc .pilula{background:#fff;border:1px solid var(--border2);color:var(--text2);
+  box-shadow:0 2px 8px rgba(0,0,0,.1)}
+.palco-fc .pilula:hover{background:#fafafa;color:var(--text)}
+.pilula .cnt{font-variant-numeric:tabular-nums;opacity:.7}
+
+/* gaveta (tela estreita) — sem drag, sem cascata, uma só */
+@media(max-width:599px),(min-width:600px) and (max-width:1023px) and (orientation:portrait){
+  .palco .fich{left:12px !important;right:12px;top:auto !important;bottom:12px;
+    width:auto !important;height:auto !important;max-height:62%;border-radius:16px 16px 0 0;
+    transform:scale(.94) translateY(12px)}
+  .palco .fich.on{transform:none}
+  .palco .fich-alca{display:none}
+  .palco .fich-body{max-height:none;flex:1;min-height:0}
+  .palco .fich-orb:not(.foco),.palco .fich-fc:not(.foco){filter:none}
+  .palco .fc-ramos{left:auto;right:12px}
+  .palco .fc-tronco{left:12px;width:110px}
+}
+.palco.estreito .fich{left:12px !important;right:12px;top:auto !important;bottom:12px;
+  width:auto !important;height:auto !important;max-height:62%;border-radius:16px 16px 0 0;
+  transform:scale(.94) translateY(12px)}
+.palco.estreito .fich.on{transform:none}
+.palco.estreito .fich-alca{display:none}
+.palco.estreito .fich-body{max-height:none;flex:1;min-height:0}
+.palco.estreito .fich-orb:not(.foco),.palco.estreito .fich-fc:not(.foco){filter:none}
+.palco.estreito .fc-ramos{left:auto;right:12px}
+.palco.estreito .fc-tronco{left:12px;width:110px}
+
+/* cartões de texto do laudo */
+.cx{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.075);border-radius:13px;
+  padding:15px 17px;margin-bottom:11px}
+.cx.ok{border-color:rgba(52,216,160,.3);background:rgba(52,216,160,.05)}
+.cx.risco{border-color:rgba(255,150,120,.28);background:rgba(255,120,90,.045)}
+.cx h2{margin-bottom:6px}
+.tab{width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:12px}
+.tab th,.tab td{text-align:left;padding:8px 9px;border-bottom:1px solid rgba(255,255,255,.07);vertical-align:top}
+.tab th{color:var(--orb-texto3);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em}
+.tab td{color:var(--orb-texto2)}
+@media(prefers-reduced-motion:reduce){
+  .fich,.fich-it.entra,.pilula,.orb-no,.fc-no{transition-duration:1ms;animation:none}
+}
+@media(max-width:640px){
+  .wrap{padding:18px 12px 60px}
+  .palco-orb{height:480px}
+  .tab,.tab tbody,.tab tr,.tab td{display:block;width:100%}
+  .tab thead{display:none}
+  .tab tr{border-bottom:1px solid rgba(255,255,255,.1);padding:6px 0}
+  .tab td{border:0;padding:3px 0}
+  .tab td:first-child{color:var(--orb-texto);font-weight:700}
+}
+</style>
+<body>
+<div class="wrap">
+
+<h1>Fichários múltiplos — Órbita e Fluxograma</h1>
+<p class="sub">Hoje o fichário é um elemento só, reaproveitado: clicar no selo de outra pasta troca o conteúdo
+e pula de lugar, e o anterior some. Esta proposta transforma os dois painéis em instâncias independentes,
+copiando a arquitetura que os cards flutuantes já usam. Protótipo navegável abaixo — clique nos selos,
+arraste pela alça de 6 pontinhos, role a roda em cima de um fichário pra redimensionar, e clique de novo
+num selo que já está aberto.</p>
+
+<div class="abas" role="tablist">
+  <button role="tab" aria-selected="true" data-p="orb">Órbita</button>
+  <button role="tab" aria-selected="false" data-p="fc">Fluxograma</button>
+  <button role="tab" aria-selected="false" data-p="dec">Decisões e arquitetura</button>
+</div>
+
+<!-- ══════════ ÓRBITA ══════════ -->
+<section class="painel" id="p-orb">
+  <div class="barra">
+    <button class="mini" id="btEstreitoOrb" aria-pressed="false">Tela estreita (360px)</button>
+    <button class="mini" id="btLimpaOrb">Limpar palco</button>
+    <span class="dica">Cada selo abre o seu · nasce no ponto tocado · teto por área do palco (<span id="tetoOrb">—</span> aqui)</span>
+  </div>
+  <div class="palco palco-orb" id="palcoOrb">
+    <div class="mundo" id="mundoOrb"></div>
+    <button class="pilula" id="pilOrb">Fechar todos <span class="cnt">0</span></button>
+  </div>
+</section>
+
+<!-- ══════════ FLUXOGRAMA ══════════ -->
+<section class="painel" id="p-fc" hidden>
+  <div class="barra">
+    <button class="mini" id="btEstreitoFc" aria-pressed="false">Tela estreita (360px)</button>
+    <button class="mini" id="btLimpaFc">Limpar palco</button>
+    <span class="dica">O primeiro nasce encaixado na direita (como hoje); do segundo em diante, cascata de 28px pra esquerda e pra baixo</span>
+  </div>
+  <div class="palco palco-fc" id="palcoFc">
+    <div class="fc-tronco"><div class="nm">Tudo</div><div class="qt">16 cards</div></div>
+    <div class="fc-ramos" id="ramosFc"></div>
+    <button class="pilula" id="pilFc">Fechar todos <span class="cnt">0</span></button>
+  </div>
+</section>
+
+<!-- ══════════ DECISÕES ══════════ -->
+<section class="painel" id="p-dec" hidden>
+
+  <h3>O que eu medi no app de verdade</h3>
+  <div class="cx">
+    <p><b>Órbita:</b> <code>document.querySelectorAll('.orb-mural').length === 1</code>. Chamei
+    <code>_orbAbrirMural('fSan',…)</code> e depois <code>_orbAbrirMural('fCasa',…)</code>: o título do
+    <code>&lt;strong&gt;</code> passou de "Sanepar" para "Casa" e o retângulo pulou de
+    <code>x=164 y=139 w=244</code> para <code>x=322 y=153 w=356</code>. Mesmo nó, conteúdo trocado, posição nova.</p>
+    <p><b>Fluxograma:</b> <code>document.querySelectorAll('.fc-card-panel').length === 1</code>,
+    <code>position:absolute; top:0; right:0; bottom:0; width:256px; z-index:2</code>. Duas chamadas de
+    <code>_fcListarCards</code> deram o <b>mesmo rect exato</b>: <code>[523,77,256,359]</code> nas duas —
+    sobreposição perfeita, que é exatamente o que o Rafa descreveu.</p>
+  </div>
+
+  <div class="cx ok">
+    <h2>Boa notícia: metade do trabalho já está pronta</h2>
+    <p><code>_painelLigar(el,…)</code> <b>já é multi-instância</b>. Tudo que ele guarda é por elemento:
+    <code>el.dataset.painelLigado</code>, <code>el.dataset.arrastado</code>,
+    <code>el.dataset.tamanhoTravado</code>, e a escala mora num <code>WeakMap</code>
+    (<code>_painelEscalas</code>) chaveado pelo nó. <code>_painelDestravar(el)</code> idem.
+    Drag, roda, pinça e a contra-escala da alça (<code>--painel-k</code>) funcionam em N painéis
+    sem trocar uma linha.</p>
+    <p>O CSS também sobrevive inteiro: <code>.orb-mural</code> e <code>.fc-card-panel</code> são
+    seletores de <b>classe</b>, e os seis <code>closest('.fc-card-panel')</code> que protegem o
+    pan/zoom do mapa continuam certos sozinhos.</p>
+  </div>
+
+  <div class="cx risco">
+    <h2>O que quebra se a migração for feita sem cuidado</h2>
+    <p>O problema não é o painel — é o <b>estado global</b> e os <b>ids fixos</b> em volta dele:</p>
+    <ul>
+      <li><code>getElementById('orbMuralBody')</code> aparece em <code>_orbMuralAlterna</code>,
+        <code>_orbMuralAtualizar</code> e <code>_orbAbrirMural</code>. Com dois fichários no DOM,
+        <code>getElementById</code> devolve <b>o primeiro</b> — clicar numa ficha do segundo repintaria
+        o primeiro. Bug silencioso e chato de achar. Todo <code>getElementById('orbMuralBody')</code>
+        precisa virar <code>inst.el.querySelector('.orb-mural-body')</code>.</li>
+      <li><code>_orbMuralAberto</code> (16 usos), <code>_orbMuralNotaId</code> (9),
+        <code>_fcPastaAberta</code> (17), <code>_fcCardAbertoId</code> (5) e
+        <code>_fcItemExpandidoId</code> (8) são singletons. Viram campos da instância.</li>
+      <li>Dos 17 usos de <code>_fcPastaAberta</code>, a maioria é a mesma linha repetida:
+        <code>if(_fcPastaAberta)_fcListarCards(_fcPastaAberta.id,_fcPastaAberta.nome,true)</code>.
+        Todas viram <b>uma</b> chamada, <code>_fichRepintarTodos()</code>. Nesse ponto a migração
+        <b>reduz</b> código, não aumenta.</li>
+      <li><code>_flLimitePainel()</code> lê UM painel pra reservar a faixa da direita onde janela
+        flutuante não entra. Com N espalhados, essa reserva deixa de fazer sentido — só o fichário
+        ainda <i>docado</i> reserva.</li>
+      <li><code>_flVagaNaOrbita()</code> empurra <code>mural.getBoundingClientRect()</code> na lista de
+        áreas ocupadas — vira um <code>map</code> sobre o registro, e melhora sozinho.</li>
+      <li><code>_flChaveDePasta()</code> usa <code>_fcPastaAberta</code> pra decidir onde salvar a posição
+        da janela flutuante. Com N abertos, "a pasta que a pessoa está vendo" fica ambígua: passa a ser
+        a pasta do fichário <b>em foco</b>, que é de onde o clique saiu de fato.</li>
+    </ul>
+  </div>
+
+  <div class="cx">
+    <h2>Bug real encontrado durante a investigação</h2>
+    <p>O fio que liga a bolha ao mural (<code>#orbMuralFio</code>) <b>nunca é desenhado quando o mural
+    abre pelo selo</b> — que é justamente o único caminho que vai virar multi-instância.
+    Medido: depois de <code>_orbAbrirMural('fSan',{x,y})</code>,
+    <code>fio.querySelectorAll('line').length === 0</code> e <code>opacity: "0"</code>.</p>
+    <p>A causa: <code>_orbAbrirMural</code> com âncora seta <code>wrap.dataset.arrastado='1'</code> logo
+    de saída (pra o mural não se auto-reposicionar depois), e <code>_orbMuralPosicionar()</code> — a única
+    função que chama <code>_orbMuralDesenhaFio</code> — começa com
+    <code>if(wrap.dataset.arrastado)return</code>. Ou seja, o fio é desligado pelo mesmo flag que existe
+    pra congelar a posição.</p>
+    <p>Consequência boa: <b>o fio não é bloqueio para esta migração</b>, porque ele já não existe no fluxo
+    do selo. Consequência ruim: o fio é o que faz o mural ler como <i>parte</i> da órbita em vez de pop-up
+    por cima, e ele está se perdendo no caminho mais usado. Vale uma correção à parte, separando
+    "posicionar" de "desenhar o fio". Com N fichários viram N <code>&lt;line&gt;</code> com
+    <code>data-uid</code> dentro do mesmo SVG.</p>
+  </div>
+
+  <div class="cx">
+    <h2>Segundo achado: o mural não nasce do selo</h2>
+    <p><code>_painelLigar</code> começa com <code>el.style.transformOrigin='top left'</code> — inline, que
+    vence qualquer regra de folha de estilo. O <code>.orb-mural</code> declara
+    <code>transform-origin:var(--orb-mural-org,50% 50%)</code> justamente pra o cartão "sair da bolha",
+    e <code>--orb-mural-org</code> só é escrita dentro de <code>_orbMuralPosicionar()</code> — que, como
+    vimos acima, retorna cedo no fluxo do selo.</p>
+    <p>Medido no app, depois de abrir pelo selo: <code>transform-origin: 0px 0px</code>,
+    <code>--orb-mural-org</code> não definida. Ou seja: o fichário cresce a partir do próprio canto
+    superior esquerdo, nunca do ponto que a pessoa tocou. Vale corrigir junto, e é barato — escrever a
+    origem no ato de abrir e só depois da entrada trocar pra <code>left top</code> (que é o que a roda
+    e o arrasto precisam pra o <code>left/top</code> continuar batendo). É o que este protótipo faz.</p>
+  </div>
+
+  <h3>As decisões, uma a uma</h3>
+  <table class="tab">
+    <thead><tr><th>Pergunta</th><th>Recomendação</th><th>Por quê</th></tr></thead>
+    <tbody>
+    <tr><td>Onde nasce, na Órbita</td>
+        <td>No ponto do selo (como já faz), <b>mais</b> uma busca de folga: se sobrepõe mais de 55% de um
+            fichário já aberto, desloca +28/+28 e tenta de novo, até 6 vezes.</td>
+        <td>Nascer do ponto tocado já está certo (elemento que abre a partir de um botão nasce daquele
+            ponto). Só faltava não cair em cima do que já estava lá.</td></tr>
+    <tr><td>Onde nasce, no Fluxograma</td>
+        <td>O <b>primeiro</b> continua encaixado na direita. Do <b>segundo</b> em diante, descola e cai em
+            cascata a partir do anterior: <b>−28px em X, +28px em Y</b>.</td>
+        <td>Manter o primeiro docado preserva a tela que a pessoa já conhece e o cálculo de
+            <code>_flLimitePainel</code>. A cascata vai pra <b>esquerda</b>, não pra direita: à direita já
+            é borda. 28px deixa ver a faixa de cor e o título do de baixo (o cabeçalho tem ~40px de altura;
+            24px é o mínimo, 28 dá folga).</td></tr>
+    <tr><td>Limite de abertos</td>
+        <td><b>Por área do palco, entre 2 e 6.</b>
+            <code>clamp(2, ⌊área × 0,55 / (280×260)⌋, 6)</code>. O que passa do teto fecha o mais antigo
+            sem foco (LRU), com o mesmo encolher de sempre.</td>
+        <td>Número fixo erra nos dois extremos. Medido: 6 fichários de 272×250 num palco de 1144×520
+            cobrem <b>69%</b> da área e somem com a órbita inteira — e a órbita ser visível é o ponto dela.
+            A fórmula devolve <b>4</b> nesse palco, <b>6</b> num monitor largo e <b>2</b> num celular
+            (onde a gaveta já limita a 1). O teto duro de 6 casa com a cascata que
+            <code>_flAbrirCard</code> já usa (<code>(_flAbertas.length%6)*28</code>).</td></tr>
+    <tr><td>Clicar de novo num selo já aberto</td>
+        <td><b>Não abre um segundo.</b> Traz pra frente, dá um pulso de 260ms e passa o foco pra ele.</td>
+        <td>É literalmente o que <code>_flAbrirCard</code> já faz
+            (<code>if(jaAberta){_flTrazerFrente(id);return}</code>) — e copiar o padrão dos cards
+            flutuantes foi o pedido. Fora isso: dois fichários da mesma pasta mostrariam a mesma lista,
+            e cada exclusão teria que sincronizar as duas.</td></tr>
+    <tr><td>Qual é o "em foco"</td>
+        <td>Borda mais clara, sombra mais funda e um anel verde de 1px; os de trás ficam em
+            <code>brightness(.88)</code>. No Fluxograma (claro) é só sombra + borda, sem glow.</td>
+        <td>Presença em repouso, não <code>:hover</code> — tem que dar pra ver num print parado e num
+            celular, onde hover não existe. Brilho só funciona no escuro.</td></tr>
+    <tr><td>Fechar</td>
+        <td>X por instância (já existe, só passa a receber o uid) + pílula <b>"Fechar todos (N)"</b>,
+            que só nasce a partir de 2, no canto de baixo do palco.</td>
+        <td>A pílula é a única animação em bloco que se justifica: escalonar 40ms na saída é o que faz
+            ler "eram vários", que é a informação nova desta feature.</td></tr>
+    <tr><td>Celular / tablet retrato</td>
+        <td><b>Fica como está: uma gaveta só.</b> Abrir outro selo substitui o conteúdo da gaveta.</td>
+        <td>Sem drag e sem redimensionar (é o que <code>_orbMuralEhGaveta()</code> já decide), duas
+            gavetas empilhadas não teriam como ser manipuladas — complexidade sem manobra.
+            Teste no botão "Tela estreita" das outras abas.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="cx risco">
+    <h2>Duas armadilhas que só aparecem quando o teto entra em ação</h2>
+    <ul>
+      <li><b>O índice da cascata não pode ser <code>lista.length</code>.</b> Achado construindo este
+        protótipo: com o teto cheio, cada abertura tira uma instância (LRU) e põe outra, então
+        <code>length</code> volta sempre ao mesmo número — e todo fichário novo nascia <b>exatamente
+        em cima</b> do anterior. Medido: quatro instâncias em <code>x=845</code>, uma escondendo a outra,
+        que é o problema que a feature veio resolver. Tem que ser um contador monotônico com volta no
+        teto (<code>1 + (casc++ % (teto-1))</code>).</li>
+      <li><b>A vaga docada do Fluxograma precisa ser explícita.</b> Se o LRU fechar justamente o painel
+        docado, a cascata fica pendurada numa âncora que não existe mais — os outros ficam flutuando no
+        meio sem a coluna que os explicava. Regra: o LRU só fecha instâncias <b>não docadas</b>, e se a
+        vaga docada estiver livre, o próximo a abrir assume. Arrastar ou redimensionar o docado descola
+        ele e libera a vaga.</li>
+    </ul>
+  </div>
+
+  <h3>Forma da mudança no código</h3>
+  <div class="cx">
+    <p>Um registro só, compartilhado pelos dois modos:</p>
+    <p><code>_fichAbertos = [{uid, tipo:'orb'|'fc', pastaId, nome, el, z, notaAberta, itemExpandido, docado}]</code></p>
+    <ul>
+      <li><code>_fichCriar(tipo,pastaId)</code> cria o nó com <code>id='fich-'+uid</code> e a classe
+        <code>.orb-mural</code> ou <code>.fc-card-panel</code> de sempre — todo o CSS existente vem de graça.</li>
+      <li><code>_fichDe(tipo,pastaId)</code> devolve a instância aberta, se houver: é o guarda do
+        "traz pra frente em vez de duplicar".</li>
+      <li><code>_fichFoco()</code> devolve a de maior z. É ela que responde "de qual pasta saiu este clique"
+        pra <code>_flChaveDePasta</code>.</li>
+      <li><code>_fichRepintarTodos()</code> substitui as 17 repetições de
+        <code>if(_fcPastaAberta)_fcListarCards(...)</code>.</li>
+      <li>Um contador <code>_fichZTop</code> por modo, partindo das bases atuais (<code>2</code> no
+        Fluxograma, <code>14</code> na Órbita) — mesmo papel que o <code>_flZTop</code> já cumpre.
+        Medido: <code>#floatLayer</code> está em <code>z-index:3</code>, então na Órbita os fichários
+        continuam acima das janelas flutuantes e no Fluxograma continuam abaixo — a ordem de hoje.</li>
+      <li><code>_orbFecharMural()</code> e <code>_fcFecharPainel()</code> viram "fecha todos", pra os
+        chamadores de fora (sair da Órbita, fechar o Fluxograma, trocar de mundo) continuarem funcionando
+        sem mudar nada. São 16 chamadas somadas — não vale tocar em nenhuma.</li>
+    </ul>
+  </div>
+
+  <h3>O que fica de fora, de propósito</h3>
+  <div class="cx">
+    <ul>
+      <li><b>Minimizar / dock / empilhar em barra.</b> É bonito e não responde nenhuma pergunta que a
+        pessoa tem na frente dela.</li>
+      <li><b>"Organizar em grade" automático.</b> Reposicionar sozinho apaga a memória espacial — o
+        fichário fica onde a pessoa largou, ponto. Elemento que continua existindo não é recriado nem movido.</li>
+      <li><b>Contador com peso de conquista.</b> O único número na tela é funcional: o N do fechar todos.</li>
+      <li><b>Glow no Fluxograma.</b> Brilho só funciona no escuro.</li>
+      <li><b>Fio de conexão por fichário na fase 1.</b> Ele hoje nem aparece no fluxo do selo (ver o bug
+        acima); entra depois, junto com a correção, e não embutido nesta mudança.</li>
+    </ul>
+  </div>
+</section>
+</div>
+
+<script>
+(function(){
+'use strict';
+var GRIP='<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="9" cy="5" r="1.2"/><circle cx="15" cy="5" r="1.2"/><circle cx="9" cy="12" r="1.2"/><circle cx="15" cy="12" r="1.2"/><circle cx="9" cy="19" r="1.2"/><circle cx="15" cy="19" r="1.2"/></svg>';
+var CLOSE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+
+/* ── dados fictícios ── */
+var PASTAS=[
+ {id:'san',nome:'Sanepar',cor:'#10b981',sub:1,notas:['Vistoria do hidrômetro','Protocolo 88213','Ligação de 12/03','Conta de abril']},
+ {id:'cop',nome:'Copel',cor:'#f59e0b',sub:0,notas:['Poste queimado na esquina','Pedido de religação','Fatura de maio']},
+ {id:'casa',nome:'Casa',cor:'#6366f1',sub:2,notas:['Lista do mercado','Reforma do banheiro','Conversa com o pedreiro','Medidas da sala','Orçamento de tinta']},
+ {id:'adv',nome:'Advogado',cor:'#ef4444',sub:0,notas:['Audiência às 14h','Documentos que faltam','Resumo do caso']},
+ {id:'esc',nome:'Escola',cor:'#0ea5e9',sub:0,notas:['Reunião de pais','Lista de material','Recado da professora']},
+ {id:'med',nome:'Médico',cor:'#ec4899',sub:1,notas:['Exame de sangue','Retorno em junho']},
+ {id:'car',nome:'Carro',cor:'#a855f7',sub:0,notas:['Revisão dos 40 mil','Seguro venceu','Barulho na suspensão','Troca de pneu']}
+];
+var PREVIA='Anotação de exemplo com algumas frases pra dar corpo à prévia e mostrar como a ficha se comporta quando o texto passa de duas linhas.';
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+
+/* ══════════════════════════════════════════════════════════════
+   NÚCLEO: registro multi-instância + drag/roda POR ELEMENTO.
+   O drag/roda abaixo é o mesmo desenho de _painelLigar do app —
+   que já é por-elemento, e por isso não precisa mudar na migração.
+   ══════════════════════════════════════════════════════════════ */
+var OFFSET=28;
+/* TETO POR ÁREA, não número fixo. Medido: 6 fichários de 272x250 num palco de
+   1144x520 cobrem 69% da área e somem com a órbita inteira -- e a órbita ser
+   visível é o ponto dela. A 55% de ocupação ainda sobra mapa pra ler.
+   Num monitor grande a conta devolve 6 (o teto duro); num palco de 1144x520
+   devolve 4; no celular devolve 2, mas lá o modo gaveta já limita a 1. */
+function teto(tipo){
+  var pr=palco(tipo).getBoundingClientRect();
+  return Math.max(2,Math.min(6,Math.floor(pr.width*pr.height*0.55/(280*260))));
+}
+var uidSeq=0;
+var reg={orb:[],fc:[]};
+var zTop={orb:14,fc:2};
+/* Contador de cascata PRÓPRIO, que não é reg[tipo].length. Bug medido: depois
+   que o teto entra em ação, a cada abertura o LRU tira uma e a contagem volta
+   pro mesmo número -- e todas as instâncias novas nasciam empilhadas no mesmo
+   ponto, uma escondendo a outra. Um contador monotônico com volta no teto
+   resolve, e é o mesmo truque do (_flAbertas.length%6) do app, só que sobre um
+   número que não encolhe. */
+var casc={orb:0,fc:0};
+
+function palco(tipo){return document.getElementById(tipo==='orb'?'palcoOrb':'palcoFc')}
+/* Mesma quebra que _orbMuralEhGaveta() usa no app -- celular e tablet retrato.
+   O botao "Tela estreita" e so um atalho pra ver o mesmo comportamento num
+   monitor grande; num celular de verdade ele ja vale sozinho. */
+var MQ_GAVETA=matchMedia('(max-width:599px),(min-width:600px) and (max-width:1023px) and (orientation:portrait)');
+function estreito(tipo){return palco(tipo).classList.contains('estreito')||MQ_GAVETA.matches}
+function escalaDe(el){return parseFloat(el.style.getPropertyValue('--esc'))||1}
+function aplicarEscala(el,s){
+  s=Math.min(2.4,Math.max(0.5,s));
+  el.style.setProperty('--esc',s.toFixed(3));
+  el.style.setProperty('--k',Math.max(1,1/s).toFixed(3));
+}
+function travarTamanho(el){
+  if(el.dataset.tamTravado)return;
+  /* Congela o tamanho ATUAL antes de soltar left/top/right/bottom -- sem isso
+     um painel docado (altura vinda de top:0;bottom:0, nao de altura propria)
+     perde a altura assim que 'bottom' deixa de valer. Mesma lição do
+     _painelLigar no app. O left tem que virar numero junto, senao o painel
+     salta pro canto esquerdo no primeiro pixel de arrasto. */
+  var pai=(el.offsetParent||el.parentElement).getBoundingClientRect();
+  var r=el.getBoundingClientRect();
+  el.style.width=el.offsetWidth+'px';
+  el.style.height=el.offsetHeight+'px';
+  el.style.left=(r.left-pai.left)+'px';
+  el.style.top=(r.top-pai.top)+'px';
+  el.style.right='';el.style.bottom='';
+  el.dataset.tamTravado='1';
+  el.classList.remove('docado');
+  ['orb','fc'].forEach(function(t){reg[t].forEach(function(j){if(j.el===el)j.docado=false})});
+}
+function ligar(el,tipo,uid){
+  if(el.dataset.ligado)return; el.dataset.ligado='1';
+  /* NAO escrever transformOrigin aqui: e exatamente isso que o _painelLigar do
+     app faz (el.style.transformOrigin='top left'), e e o que mata a origem de
+     nascimento do mural. A origem passa a ser responsabilidade de quem abre:
+     nasce do ponto tocado e so depois vira 'top left', pra a roda escalar em
+     torno do canto e o left/top continuar valendo. */
+  var travado=function(){return estreito(tipo)};
+  var arr=null;
+  el.addEventListener('pointerdown',function(e){
+    trazerFrente(tipo,uid);
+    if(travado())return;
+    var alca=e.target.closest('.fich-alca'); if(!alca)return;
+    e.preventDefault();
+    try{alca.setPointerCapture(e.pointerId)}catch(err){}
+    travarTamanho(el);
+    var r=el.getBoundingClientRect();
+    arr={id:e.pointerId,dx:e.clientX-r.left,dy:e.clientY-r.top};
+  });
+  el.addEventListener('pointermove',function(e){
+    if(!arr||arr.id!==e.pointerId)return;
+    var pr=(el.offsetParent||el.parentElement).getBoundingClientRect();
+    var x=e.clientX-pr.left-arr.dx, y=e.clientY-pr.top-arr.dy;
+    x=Math.max(-el.offsetWidth+40,Math.min(pr.width-40,x));
+    y=Math.max(0,Math.min(pr.height-40,y));
+    el.style.left=x+'px';el.style.top=y+'px';el.style.right='';el.style.bottom='';
+    el.dataset.arrastado='1';
+  });
+  var soltar=function(e){if(arr&&arr.id===e.pointerId)arr=null};
+  el.addEventListener('pointerup',soltar);
+  el.addEventListener('pointercancel',soltar);
+  el.addEventListener('wheel',function(e){
+    if(travado())return;
+    e.preventDefault();e.stopPropagation();
+    var s=escalaDe(el), cresce=e.deltaY<0;
+    if((cresce&&s>=2.399)||(!cresce&&s<=0.501)){
+      var c=el.querySelector('.fich-body'); if(c)c.scrollTop+=e.deltaY; return;
+    }
+    travarTamanho(el);
+    aplicarEscala(el,s*(cresce?1.08:0.92));
+  },{passive:false});
+}
+function trazerFrente(tipo,uid){
+  var i=null;
+  reg[tipo].forEach(function(j){if(j.uid===uid)i=j});
+  if(!i)return;
+  i.z=++zTop[tipo]; i.el.style.zIndex=i.z;
+  reg[tipo].forEach(function(j){j.el.classList.toggle('foco',j.uid===uid)});
+}
+function achar(tipo,pastaId){
+  var r=null;
+  reg[tipo].forEach(function(j){if(j.pastaId===pastaId)r=j});
+  return r;
+}
+
+/* ── onde nasce ── */
+function sobrepoe(tipo,x,y,w,h){
+  var pr=palco(tipo).getBoundingClientRect();
+  return reg[tipo].some(function(j){
+    var r=j.el.getBoundingClientRect();
+    var jx=r.left-pr.left, jy=r.top-pr.top;
+    var ix=Math.max(0,Math.min(x+w,jx+r.width)-Math.max(x,jx));
+    var iy=Math.max(0,Math.min(y+h,jy+r.height)-Math.max(y,jy));
+    return (ix*iy)/(w*h) > 0.55;
+  });
+}
+function pouso(tipo,ancora,w,h){
+  var pr=palco(tipo).getBoundingClientRect();
+  var m=(tipo==='orb')?8:0;   /* no Fluxograma a cascata sai do painel docado, que encosta na borda */
+  var lim=function(x,y){return {x:Math.max(m,Math.min(pr.width-w-m,x)),y:Math.max(m,Math.min(pr.height-h-m,y))}};
+  var p;
+  if(tipo==='orb'){
+    p=lim(ancora.x-pr.left-w/2, ancora.y-pr.top-24);
+    /* Só na Órbita a busca de folga faz sentido: lá o ponto de partida é um
+       clique arbitrário, que pode cair em cima de outro fichário. Empurra na
+       diagonal até achar lugar (ou desiste depois de 6 tentativas). */
+    for(var i=0;i<6 && sobrepoe(tipo,p.x,p.y,w,h);i++) p=lim(p.x+OFFSET,p.y+OFFSET);
+    return p;
+  }
+  /* A vaga docada é do primeiro que chegar; se ela vagou (o docado foi
+     fechado), o próximo a abrir assume — senão a cascata ficaria pendurada
+     numa âncora que não existe mais. */
+  var temDocado=reg.fc.some(function(j){return j.docado});
+  if(!temDocado)return{docado:true};
+  /* No Fluxograma a cascata É a colocação, e é determinística: OFFSET por
+     instância a partir de onde o painel docado está (encostado na direita,
+     topo 0). Pra ESQUERDA porque à direita já é borda. Aqui NÃO se procura
+     folga: sobrepor o docado é o efeito pretendido, e empurrar de volta pra
+     direita desfaria a cascata inteira (bug medido: as quatro instâncias
+     empilhavam todas em x=845). */
+  var vagas=Math.max(1,teto('fc')-1);
+  var n=1+(casc.fc++ % vagas);
+  return lim(pr.width-w-n*OFFSET, n*OFFSET);
+}
+
+function fichasHtml(pasta){
+  return pasta.notas.map(function(n,i){
+    return '<div class="fich-it'+(i<8?' entra':'')+'" style="'+(i<8?'animation-delay:'+(i*22)+'ms;':'')+'--ca:'+pasta.cor+'">'+
+      '<button type="button" class="fich-corpo">'+
+        '<span class="fich-nm">'+esc(n)+'</span>'+
+        '<span class="fich-pv">'+esc(PREVIA)+'</span>'+
+      '</button></div>';
+  }).join('');
+}
+
+function abrir(tipo,pastaId,ancora){
+  var pasta=null;
+  PASTAS.forEach(function(p){if(p.id===pastaId)pasta=p});
+  if(!pasta)return;
+  var ja=achar(tipo,pastaId);
+  if(ja){ trazerFrente(tipo,ja.uid); pulsar(ja.el); return; }
+
+  if(estreito(tipo)){
+    /* gaveta: uma só — abrir outro selo substitui */
+    reg[tipo].slice().forEach(function(j){fechar(tipo,j.uid,true)});
+  }else if(reg[tipo].length>=teto(tipo)){
+    /* LRU: o mais antigo sai, com o encolher de sempre. O docado é o ÚLTIMO a
+       sair -- ele é a âncora da cascata e a coluna que a pessoa já conhece. */
+    var fila=reg[tipo].slice().sort(function(a,b){return a.z-b.z});
+    var velha=null;
+    fila.forEach(function(j){if(!velha&&!j.docado)velha=j});
+    fechar(tipo,(velha||fila[0]).uid);
+  }
+
+  var uid='f'+(++uidSeq);
+  var el=document.createElement('div');
+  el.className='fich '+(tipo==='orb'?'fich-orb':'fich-fc');
+  el.id='fich-'+uid;
+  el.style.setProperty('--cor',pasta.cor);
+  var qtd=pasta.notas.length;
+  var cols=(tipo==='orb'&&qtd>=5)?2:1;
+  el.style.setProperty('--cols',cols);
+  el.style.setProperty('--maxa',Math.min(Math.ceil(qtd/cols)*66+6,300)+'px');
+  el.innerHTML=
+    '<div class="fich-hd">'+
+      '<button type="button" class="fich-alca" title="Arrastar pra mover" aria-label="Arrastar pra mover">'+GRIP+'</button>'+
+      '<strong>'+esc(pasta.nome)+'</strong>'+
+      '<span class="fich-n">'+qtd+(qtd===1?' nota aqui':' notas aqui')+'</span>'+
+      '<button type="button" class="fich-x" title="Fechar" aria-label="Fechar">'+CLOSE+'</button>'+
+    '</div>'+
+    '<div class="fich-body">'+fichasHtml(pasta)+'</div>'+
+    (pasta.sub?'<div class="fich-rodape">'+pasta.sub+(pasta.sub===1?' subpasta continua atrás deste cartão':' subpastas continuam atrás deste cartão')+'</div>':'');
+
+  palco(tipo).appendChild(el);
+  var w=(tipo==='orb')?(cols===2?396:272):300;
+  /* MEDE a altura de verdade em vez de estimar: o nó já está no palco, então
+     offsetHeight é o número final. Com a estimativa (qtd*66+92) a instância
+     mais alta escapava 42px abaixo da borda do palco -- medido. */
+  el.style.width=w+'px';
+  var alt=el.offsetHeight||Math.min(qtd*66+92,340);
+  var p=estreito(tipo)?null:pouso(tipo,ancora,w,alt);
+
+  if(estreito(tipo)){
+    /* posição vem toda do CSS da gaveta */
+  }else if(p&&p.docado){
+    el.classList.add('docado');
+    /* left:auto e obrigatorio: .fich declara left:0, e com width definida o
+       navegador ignora o right:0 (caixa sobre-restrita) -- o painel ia parar
+       no canto ESQUERDO, em cima da arvore. */
+    el.style.left='auto';el.style.top='0';el.style.right='0';el.style.bottom='0';el.style.width='300px';
+    el.style.setProperty('--org','100% 24%');
+  }else{
+    el.style.width=w+'px';
+    el.style.left=p.x+'px';el.style.top=p.y+'px';
+    if(ancora){
+      /* nasce do ponto tocado, não do centro da tela */
+      var pr=palco(tipo).getBoundingClientRect();
+      var altOrg=alt;
+      var ox=Math.max(-10,Math.min(110,((ancora.x-pr.left)-p.x)/w*100));
+      var oy=Math.max(-20,Math.min(120,((ancora.y-pr.top)-p.y)/altOrg*100));
+      el.style.setProperty('--org',ox.toFixed(0)+'% '+oy.toFixed(0)+'%');
+    }
+  }
+  var z=++zTop[tipo]; el.style.zIndex=z;
+  reg[tipo].push({uid:uid,tipo:tipo,pastaId:pastaId,el:el,z:z,docado:!!(p&&p.docado)});
+  el.querySelector('.fich-x').addEventListener('click',function(ev){ev.stopPropagation();fechar(tipo,uid)});
+  ligar(el,tipo,uid);
+  reg[tipo].forEach(function(j){j.el.classList.toggle('foco',j.uid===uid)});
+  /* rAF com rede de seguranca: em aba escondida o rAF nao dispara e o fichario
+     ficaria invisivel pra sempre. 40ms e depois do proximo quadro normal. */
+  var ligou=false;
+  var acender=function(){if(ligou)return;ligou=true;el.classList.add('on')};
+  requestAnimationFrame(acender); setTimeout(acender,40);
+  /* Terminada a entrada, a origem vira o canto: dai em diante 'scale' da roda
+     cresce em torno do left/top, que e a posicao que o arrasto escreve. */
+  setTimeout(function(){el.style.transformOrigin='left top'},420);
+  pilula(tipo);
+}
+function pulsar(el){
+  el.classList.remove('pulso');void el.offsetWidth;el.classList.add('pulso');
+  setTimeout(function(){el.classList.remove('pulso')},300);
+}
+function fechar(tipo,uid,imediato){
+  var i=-1;
+  reg[tipo].forEach(function(j,k){if(j.uid===uid)i=k});
+  if(i<0)return;
+  var inst=reg[tipo][i]; reg[tipo].splice(i,1);
+  inst.el.classList.remove('on'); inst.el.classList.add('saindo');
+  setTimeout(function(){inst.el.remove()},imediato?0:170);
+  var topo=reg[tipo].slice().sort(function(a,b){return b.z-a.z})[0];
+  reg[tipo].forEach(function(j){j.el.classList.toggle('foco',!!topo&&j.uid===topo.uid)});
+  pilula(tipo);
+}
+function fecharTodos(tipo){
+  /* cascata reversa, 40ms entre um e outro — a única animação em bloco que se
+     justifica, porque "eram vários" é a informação nova desta feature. */
+  var lista=reg[tipo].slice().sort(function(a,b){return b.z-a.z});
+  lista.forEach(function(j,i){setTimeout(function(){fechar(tipo,j.uid)},i*40)});
+  casc[tipo]=0;
+}
+function pilula(tipo){
+  var b=document.getElementById(tipo==='orb'?'pilOrb':'pilFc');
+  b.querySelector('.cnt').textContent=reg[tipo].length;
+  b.classList.toggle('on',reg[tipo].length>=2);
+}
+
+/* ══════════ monta os palcos ══════════ */
+function montarOrbita(){
+  var mundo=document.getElementById('mundoOrb');
+  mundo.innerHTML='';
+  var foco=document.createElement('div');
+  foco.className='orb-no orb-no-foco';
+  foco.style.left='50%';foco.style.top='50%';
+  foco.innerHTML='<span class="anel" style="--cor:#9aa3b8"></span><span class="nm">Tudo</span><span class="qt">16 cards</span>';
+  mundo.appendChild(foco);
+  var raio=200;
+  PASTAS.forEach(function(p,i){
+    var a=(-90+i*(360/PASTAS.length))*Math.PI/180;
+    var no=document.createElement('div');
+    no.className='orb-no';
+    no.style.left='calc(50% + '+(Math.cos(a)*raio).toFixed(0)+'px)';
+    no.style.top='calc(50% + '+(Math.sin(a)*raio*0.72).toFixed(0)+'px)';
+    no.innerHTML='<span class="anel" style="--cor:'+p.cor+'"></span>'+
+      '<span class="nm">'+esc(p.nome)+'</span><span class="qt">'+p.notas.length+' cards</span>'+
+      '<button type="button" class="orb-selo" title="Abrir o fichário de '+esc(p.nome)+'">'+p.notas.length+'</button>';
+    no.querySelector('.orb-selo').addEventListener('click',function(ev){
+      ev.stopPropagation();
+      var s=ev.currentTarget;
+      s.classList.remove('soltou');void s.offsetWidth;s.classList.add('soltou');
+      setTimeout(function(){s.classList.remove('soltou')},430);
+      abrir('orb',p.id,{x:ev.clientX,y:ev.clientY});
+    });
+    mundo.appendChild(no);
+  });
+}
+function montarFluxograma(){
+  var ramos=document.getElementById('ramosFc');
+  ramos.innerHTML='';
+  PASTAS.forEach(function(p){
+    var no=document.createElement('div');
+    no.className='fc-no'; no.style.setProperty('--cor',p.cor);
+    no.innerHTML='<span class="nm">'+esc(p.nome)+'</span><span class="qt">'+p.notas.length+'</span>'+
+      '<button type="button" class="fc-selo" title="Abrir o fichário de '+esc(p.nome)+'">'+p.notas.length+'</button>';
+    no.addEventListener('click',function(ev){
+      ev.stopPropagation();
+      var s=no.querySelector('.fc-selo');
+      s.classList.remove('soltou');void s.offsetWidth;s.classList.add('soltou');
+      setTimeout(function(){s.classList.remove('soltou')},430);
+      abrir('fc',p.id,{x:ev.clientX,y:ev.clientY});
+    });
+    ramos.appendChild(no);
+  });
+}
+montarOrbita(); montarFluxograma();
+function mostrarTeto(){var e=document.getElementById('tetoOrb');if(e)e.textContent=teto('orb')}
+mostrarTeto(); addEventListener('resize',mostrarTeto);
+
+/* ══════════ controles ══════════ */
+document.querySelectorAll('.abas button').forEach(function(b){
+  b.addEventListener('click',function(){
+    document.querySelectorAll('.abas button').forEach(function(o){o.setAttribute('aria-selected',String(o===b))});
+    ['orb','fc','dec'].forEach(function(k){document.getElementById('p-'+k).hidden=(k!==b.dataset.p)});
+  });
+});
+function toggleEstreito(tipo,bt){
+  var pl=palco(tipo);
+  var vai=!pl.classList.contains('estreito');
+  reg[tipo].slice().forEach(function(j){fechar(tipo,j.uid,true)});
+  pl.classList.toggle('estreito',vai);
+  bt.setAttribute('aria-pressed',String(vai));
+}
+document.getElementById('btEstreitoOrb').addEventListener('click',function(){toggleEstreito('orb',this)});
+document.getElementById('btEstreitoFc').addEventListener('click',function(){toggleEstreito('fc',this)});
+document.getElementById('btLimpaOrb').addEventListener('click',function(){fecharTodos('orb')});
+document.getElementById('btLimpaFc').addEventListener('click',function(){fecharTodos('fc')});
+document.getElementById('pilOrb').addEventListener('click',function(){fecharTodos('orb')});
+document.getElementById('pilFc').addEventListener('click',function(){fecharTodos('fc')});
+
+/* expõe pro teste automatizado do agente */
+window.__proto={reg:reg,abrir:abrir,fechar:fechar,fecharTodos:fecharTodos,teto:teto,OFFSET:OFFSET};
+})();
+</script>

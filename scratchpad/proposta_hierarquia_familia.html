@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vox · hierarquia de pastas — conferida</title>
+<style>
+:root{
+  --bg:#f2f2f7; --card:#ffffff; --text:#1d1d1f; --text2:#3a3a3c;
+  --text3:#8e8e93; --text4:#aeaeb2; --border:#e5e5ea; --input:#f2f2f7;
+  --espinha-op:.30;
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+[data-theme="dark"]{
+  --bg:#131315; --card:#212124; --text:#f5f5f7; --text2:#d1d1d6;
+  --text3:#9d9da4; --text4:#8a8a93; --border:#2f2f34; --input:#2a2a2e;
+  --espinha-op:.42;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);
+  font-size:14px;line-height:1.55;padding:28px 22px 70px;transition:background .2s linear,color .2s linear}
+h1{font-size:20px;margin:0 0 4px;letter-spacing:-.2px}
+h2{font-size:13px;margin:32px 0 10px;letter-spacing:.5px;text-transform:uppercase;color:var(--text3)}
+p{max-width:64ch;color:var(--text2);margin:0 0 12px}
+.sub{color:var(--text3);margin:0 0 22px;font-size:13px;max-width:64ch}
+.barra{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 26px}
+button.ctrl{font-family:var(--font);font-size:12.5px;font-weight:600;border:1px solid var(--border);
+  background:var(--card);color:var(--text2);border-radius:9px;padding:8px 13px;cursor:pointer;
+  transition:transform .12s cubic-bezier(.22,1,.36,1),background .15s linear,border-color .15s linear}
+button.ctrl:hover{border-color:var(--text4)}
+button.ctrl:active{transform:scale(.965)}
+button.ctrl.on{background:#0a84ff;border-color:#0a84ff;color:#fff}
+
+.duo{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
+.col{min-width:284px}
+.rot{font-size:11px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;
+  color:var(--text3);margin:0 0 8px;padding-left:2px}
+.rot b{color:#0a84ff}
+
+/* ── PAINEL — geometria copiada do app e conferida no Chromium:
+   linha 36px + 2px de margem, recuo 12px por nível, bolinha 11px na raiz
+   e 7px nas filhas, alvo da bolinha com 26px começando em 18px + lvl*12. */
+.painel{width:268px;background:var(--card);border:1px solid var(--border);
+  border-radius:14px;padding:8px 6px;position:relative}
+.no{display:block;width:100%;position:relative}
+.filhas{width:100%;position:relative}
+.linha{position:relative;display:flex;align-items:center;gap:6px;width:100%;
+  min-height:36px;padding:4px 26px 4px calc(48px + var(--lvl,0) * 12px);
+  border-radius:9px;border:1.5px solid transparent;cursor:pointer;
+  color:var(--text);margin-bottom:2px;
+  transition:background .15s linear,transform .11s cubic-bezier(.22,1,.36,1)}
+.linha:hover{background:var(--input)}
+.linha:active{transform:scale(.985)}
+.alvo{position:absolute;left:calc(18px + var(--lvl,0) * 12px);top:0;bottom:0;width:26px;
+  display:flex;align-items:center;justify-content:center;border:none;background:none;
+  padding:0;cursor:pointer;z-index:3}
+.pt{position:relative;width:11px;height:11px;pointer-events:none}
+.linha:not([data-lvl="0"]) .pt{width:7px;height:7px}
+.bola{display:block;position:absolute;inset:0;border-radius:50%;background:var(--fcor);
+  box-shadow:0 0 0 1px rgba(0,0,0,.07) inset;
+  transition:transform .18s cubic-bezier(.22,1,.36,1),background-color .16s linear}
+[data-theme="dark"] .bola{box-shadow:none}
+.alvo:hover .bola{transform:scale(1.3)}
+.seta{width:14px;height:14px;display:inline-flex;align-items:center;justify-content:center;
+  font-size:10px;color:var(--text4);flex-shrink:0;transform:rotate(90deg)}
+.vaga{width:14px;flex-shrink:0}
+.nome{font-size:13.5px;font-weight:500;line-height:1.25;flex:1 1 auto;min-width:0;text-align:left}
+.linha[data-lvl="0"] .nome{font-weight:600}
+.cont{position:absolute;right:7px;top:50%;transform:translateY(-50%);font-size:11px;
+  color:var(--text3);font-weight:600;font-variant-numeric:tabular-nums}
+.alca{position:absolute;top:50%;transform:translateY(-50%);font-size:13px;
+  color:var(--text4);opacity:.4;z-index:2;line-height:1}
+.painel[data-alca="anda"] .alca{left:calc(2px + var(--lvl,0) * 12px)}  /* hoje */
+.painel[data-alca="fixa"] .alca{left:2px}                              /* proposta */
+
+/* ── A ESPINHA DA FAMÍLIA ───────────────────────────────────────────────
+   O fio é desenhado por cada NÓ (que já contém a própria subárvore), então
+   ele atravessa as netas sem furo. A última irmã desenha só até o meio da
+   própria linha — é assim que árvore de arquivo sempre foi desenhada.
+   x = 20 + lvl*12 = exatamente o centro da bolinha da mãe. */
+.painel[data-espinha="1"] .filhas > .no::before{
+  content:'';position:absolute;left:calc(20px + var(--lvl,0) * 12px);
+  top:-2px;bottom:0;width:2px;border-radius:1px;
+  background:var(--fcor-fam);opacity:var(--espinha-op);
+  transition:background-color .16s linear;transition-delay:var(--atraso,0ms)}
+.painel[data-espinha="1"] .filhas > .no:last-child::before{bottom:auto;height:20px}
+
+.medida{font-size:12px;color:var(--text3);margin-top:10px;padding-left:2px;
+  font-variant-numeric:tabular-nums;max-width:268px;line-height:1.5}
+.medida b{color:var(--text2)}
+.aviso{border-left:3px solid #ff9f0a;padding:2px 0 2px 12px;margin:18px 0;
+  color:var(--text2);max-width:64ch;font-size:13px}
+.aviso b{color:var(--text)}
+code{background:var(--input);padding:1px 5px;border-radius:5px;font-size:12px}
+#contraste{font-size:13px;color:var(--text2)}
+</style>
+</head>
+<body>
+
+<h1>Hierarquia de pastas — conferida</h1>
+<p class="sub">Mesma geometria do app, medida no Chromium: linha de 36px, recuo de 12px por nível,
+bolinha de 11px na raiz e 7px nas filhas. Só muda o que está sendo proposto.</p>
+
+<div class="barra">
+  <button class="ctrl" id="btTema">Tema escuro</button>
+  <button class="ctrl on" id="btEsp">Espinha ligada</button>
+  <button class="ctrl" id="btCor">Trocar a cor da família (toca "Direito Penal")</button>
+  <button class="ctrl" id="btOp">Opacidade da espinha: 30%</button>
+</div>
+
+<div class="duo">
+  <div class="col">
+    <div class="rot">Hoje</div>
+    <div class="painel" id="pHoje" data-espinha="0" data-alca="anda"></div>
+    <div class="medida" id="mHoje"></div>
+  </div>
+  <div class="col">
+    <div class="rot">Proposta — <b>espinha + alça parada + cascata</b></div>
+    <div class="painel" id="pNovo" data-espinha="1" data-alca="fixa"></div>
+    <div class="medida" id="mNovo"></div>
+  </div>
+</div>
+
+<div class="aviso">
+  <b>O que o botão "Trocar a cor" mostra:</b> à esquerda as cinco bolinhas da família viram
+  rosa no mesmo quadro — é o que o app faz hoje (medi: no primeiro <i>frame</i> depois do
+  toque já estão todas na cor final, sem transição nenhuma). À direita a cor desce pela
+  família em ondas de 26ms, saindo da bolinha que o dedo tocou, e o fio da espinha vai junto.
+</div>
+
+<h2>Contraste do fio, calculado nesta página</h2>
+<p id="contraste"></p>
+
+<script>
+const ARV = [
+  {id:'a', nome:'Faculdade', cor:'#3b82f6', n:12, filhas:[
+    {id:'a1', nome:'Direito Penal', n:5, filhas:[
+      {id:'a1a', nome:'Aulas gravadas', n:3, filhas:[
+        {id:'a1b', nome:'Notas rápidas', n:2}
+      ]}
+    ]},
+    {id:'a2', nome:'Processo Civil', n:1}
+  ]},
+  {id:'b', nome:'Trabalho', cor:'#f97316', n:8, filhas:[
+    {id:'b1', nome:'Reuniões de terça', n:4, filhas:[
+      {id:'b1a', nome:'Cliente Andrade', n:2}
+    ]}
+  ]},
+  {id:'c', nome:'Pessoal', cor:'#a78bfa', n:0, filhas:[
+    {id:'c1', nome:'Ideias soltas', n:7}
+  ]}
+];
+const MAE = {}, PLANO = [];
+(function achata(ns, mae, lvl, raiz){
+  ns.forEach(f=>{ f.lvl=lvl; f.raiz=raiz||f.id; if(mae) MAE[f.id]=mae;
+    PLANO.push(f); if(f.filhas) achata(f.filhas, f.id, lvl+1, f.raiz); });
+})(ARV, null, 0, null);
+const FAMILIA = id => { const r = PLANO.find(f=>f.id===id).raiz;
+  return PLANO.filter(f=>f.raiz===r); };
+const SALTOS = (de, ate) => {
+  const viz = x => [MAE[x], ...PLANO.filter(f=>MAE[f.id]===x).map(f=>f.id)].filter(Boolean);
+  const fila=[[de,0]], vistos=new Set([de]);
+  while(fila.length){ const [x,d]=fila.shift(); if(x===ate) return d;
+    viz(x).forEach(v=>{ if(!vistos.has(v)){ vistos.add(v); fila.push([v,d+1]); } }); }
+  return 0;
+};
+
+function linha(f, corFam){
+  const tem = f.filhas && f.filhas.length;
+  return '<div class="linha" data-id="' + f.id + '" data-lvl="' + f.lvl + '"'
+    + ' style="--lvl:' + f.lvl + ';--fcor:' + corFam + '">'
+    + '<span class="alca">⠿</span>'
+    + '<button type="button" class="alvo" aria-label="Cor da pasta">'
+    +   '<span class="pt"><span class="bola"></span></span></button>'
+    + (tem ? '<span class="seta">▶</span>' : '<span class="vaga"></span>')
+    + '<span class="nome">' + f.nome + '</span>'
+    + (f.n ? '<span class="cont">' + f.n + '</span>' : '')
+    + '</div>';
+}
+function galho(ns, corFam, lvl){
+  return '<div class="filhas" style="--lvl:' + lvl + '">' + ns.map(f=>
+    '<div class="no">' + linha(f, corFam)
+    + (f.filhas && f.filhas.length ? galho(f.filhas, corFam, lvl+1) : '')
+    + '</div>').join('') + '</div>';
+}
+function pinta(painel){
+  painel.innerHTML = ARV.map(r =>
+    '<div class="no" style="--fcor-fam:' + r.cor + '">' + linha(r, r.cor)
+    + (r.filhas ? galho(r.filhas, r.cor, 1) : '') + '</div>').join('');
+}
+pinta(document.getElementById('pHoje'));
+pinta(document.getElementById('pNovo'));
+
+// ── troca de cor da família ────────────────────────────────────────────
+const PALETA = ['#ec4899','#3b82f6','#06b6d4','#eab308'];
+let vez = 0;
+document.getElementById('btCor').onclick = () => {
+  const nova = PALETA[vez++ % PALETA.length];
+  const fam = FAMILIA('a1');
+  // ESQUERDA — como o app faz hoje: todas no mesmo quadro, sem transição
+  fam.forEach(f=>{
+    const el = document.querySelector('#pHoje .linha[data-id="' + f.id + '"]');
+    el.style.setProperty('--fcor', nova);
+    el.querySelector('.bola').style.transition = 'transform .18s cubic-bezier(.22,1,.36,1)';
+  });
+  soco(document.querySelector('#pHoje .linha[data-id="a1"] .bola'), 1.5, 0);
+  // DIREITA — cascata por distância em saltos, saindo da bolinha tocada.
+  // O atraso é transition-delay (não setTimeout): o navegador cuida do passo
+  // sozinho, e nada roda fora do compositor.
+  fam.forEach(f=>{
+    const el = document.querySelector('#pNovo .linha[data-id="' + f.id + '"]');
+    const atraso = SALTOS('a1', f.id) * 26;
+    const bola = el.querySelector('.bola');
+    bola.style.transition = 'transform .18s cubic-bezier(.22,1,.36,1),background-color .16s linear';
+    bola.style.transitionDelay = atraso + 'ms';
+    // o fio da espinha desta linha anda no mesmo passo da bolinha
+    const no = el.parentElement;
+    no.style.setProperty('--atraso', atraso + 'ms');
+    no.style.setProperty('--fcor-fam', nova);
+    el.style.setProperty('--fcor', nova);
+    soco(bola, f.id === 'a1' ? 1.5 : 1.18, atraso);
+  });
+  setTimeout(medeContraste, 300);
+};
+function soco(bola, escala, atraso){
+  if(!bola) return;
+  setTimeout(()=>{
+    bola.animate(
+      [{transform:'scale(1)'}, {transform:'scale(' + escala + ')', offset:.38}, {transform:'scale(1)'}],
+      { duration: escala > 1.3 ? 260 : 200, easing:'cubic-bezier(.22,1,.36,1)' });
+  }, atraso);
+}
+
+// ── controles ──────────────────────────────────────────────────────────
+document.getElementById('btTema').onclick = e => {
+  const esc = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', esc ? 'light' : 'dark');
+  e.target.textContent = esc ? 'Tema escuro' : 'Tema claro';
+  setTimeout(medeContraste, 60);
+};
+document.getElementById('btEsp').onclick = e => {
+  const p = document.getElementById('pNovo');
+  const on = p.dataset.espinha === '1';
+  p.dataset.espinha = on ? '0' : '1';
+  e.target.classList.toggle('on', !on);
+  e.target.textContent = on ? 'Espinha desligada' : 'Espinha ligada';
+};
+const OPS = [.30,.38,.50,.18];
+let iOp = 0;
+document.getElementById('btOp').onclick = e => {
+  iOp = (iOp + 1) % OPS.length;
+  document.documentElement.style.setProperty('--espinha-op', OPS[iOp]);
+  e.target.textContent = 'Opacidade da espinha: ' + Math.round(OPS[iOp] * 100) + '%';
+  medeContraste();
+};
+
+// ── medição ────────────────────────────────────────────────────────────
+function lum(r,g,b){
+  const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); };
+  return .2126*f(r) + .7152*f(g) + .0722*f(b);
+}
+const rgbDe = s => { const m = String(s).match(/\d+(\.\d+)?/g); return m ? m.slice(0,3).map(Number) : [255,255,255]; };
+const hexDe = h => { const n = parseInt(h.replace('#',''), 16); return [(n>>16)&255, (n>>8)&255, n&255]; };
+function medeContraste(){
+  const no = document.querySelector('#pNovo .filhas > .no');
+  const fundo = rgbDe(getComputedStyle(document.getElementById('pNovo')).backgroundColor);
+  const corFio = getComputedStyle(no).getPropertyValue('--fcor-fam').trim() || '#3b82f6';
+  const fio = corFio.startsWith('#') ? hexDe(corFio) : rgbDe(corFio);
+  const op = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--espinha-op'));
+  const mix = fio.map((c,i) => op*c + (1-op)*fundo[i]);
+  const L1 = lum(mix[0],mix[1],mix[2]), L2 = lum(fundo[0],fundo[1],fundo[2]);
+  const raz = (Math.max(L1,L2) + .05) / (Math.min(L1,L2) + .05);
+  document.getElementById('contraste').innerHTML =
+    'Fio de 2px composto sobre o painel: <code>rgb(' + mix.map(x=>Math.round(x)).join(', ') + ')</code> · '
+    + 'razão de contraste <b>' + raz.toFixed(2) + ':1</b> · '
+    + (raz < 1.3 ? '⚠️ fraco demais, não dá pra confiar'
+       : raz < 1.7 ? 'discreto, mas visível' : 'nítido');
+}
+function mede(){
+  const conta = (painel, alvo) => {
+    const p = document.getElementById(painel);
+    const base = p.getBoundingClientRect().left;
+    const xs = [...p.querySelectorAll('.alca')].map(a => Math.round(a.getBoundingClientRect().left - base));
+    const n = new Set(xs).size;
+    document.getElementById(alvo).innerHTML =
+      'Alça em <b>' + n + '</b> posição' + (n > 1 ? 'es' : '') + ' de x · '
+      + 'marcas em escada na canaleta: <b>' + (n > 1 ? 3 : 2) + '</b>';
+  };
+  conta('pHoje','mHoje'); conta('pNovo','mNovo');
+}
+mede(); medeContraste();
+</script>
+</body>
+</html>
