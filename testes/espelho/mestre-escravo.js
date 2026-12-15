@@ -100,7 +100,7 @@ const cabe = pg => pg.evaluate(() => { const m = document.querySelector('#espFlu
       ok(await tela(pg) === 'inicio', '"Adicionar aparelho" abre a tela de ligar');
       const t5 = await texto(pg);
       ok(/Adicionar aparelho/.test(t5) && /Este aparelho mostra o QR/.test(t5) && /Este aparelho lê o QR/.test(t5), 'escolhe se este aparelho mostra ou lê o QR');
-      const cam = await pg.evaluate(() => navigator.mediaDevices.enumerateDevices().then(l => l.some(d => d.kind === 'videoinput')).catch(() => null));
+      const cam = await pg.evaluate(() => navigator.mediaDevices && navigator.mediaDevices.enumerateDevices ? navigator.mediaDevices.enumerateDevices().then(l => l.some(d => d.kind === 'videoinput')).catch(() => null) : false); // WebKit sem mediaDevices = sem câmera
       const sug = await pg.evaluate(() => { const b = document.querySelector('#espFluxo .esp-ad-ops .esp-pp-tag'); return b && b.closest('[data-esp-ad]').getAttribute('data-esp-ad'); });
       ok(sug === 'mostrar', 'num computador (ou sem câmera), sugere mostrar o QR (' + sug + ')');
       if (cam === false) ok(/Não achei câmera neste aparelho/.test(await texto(pg)), 'sem câmera: avisa e sugere mostrar');
