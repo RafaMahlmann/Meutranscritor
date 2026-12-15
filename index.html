@@ -13353,7 +13353,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.14.18';
+const VOX_VERSION='2026.12.15.1';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -67120,6 +67120,13 @@ html:not(.esp-on) .esp-so{display:none!important}
       if(x.id===id&&!x.baseFixa){x.baseFixa=ag;x.mudouEm=ag}});
     _espFamiliaGravar(l);return true;
   };
+  /* 15/12: este aparelho deixa de ser a Base (a pessoa escolheu "escravo" de um mestre que ainda
+     não está na família, ex.: o computador). Ninguém fica Base até o novo mestre se ligar. */
+  R.soltarBase=function(){
+    var l=_espFamiliaLer(),eu=_espEu(),ag=Date.now(),mexeu=false;
+    l.forEach(function(x){if(x.id===eu.id&&(x.papel==='base'||x.baseFixa)){x.papel='membro';delete x.baseFixa;x.mudouEm=ag;mexeu=true}});
+    if(mexeu)_espFamiliaGravar(l);return mexeu;
+  };
   R.baseFixa=function(){var eu=_espEu(),me=_espFamiliaLer().filter(function(x){return x.id===eu.id})[0];return !!(me&&me.papel==='base'&&(me.baseFixa||me.mudouEm))};
   /* 14/12: o papel que a pessoa escolheu neste aparelho ('mestre'|'escravo'|null) */
   function _espPapelEscolhido(){var p=lsJ('vox_esp_papel',null);return p&&(p.p==='mestre'||p.p==='escravo')?p.p:null}
@@ -73128,6 +73135,11 @@ span.esp-mem-pt{cursor:default;pointer-events:none}
     var d=F&&F._dados;if(!d||!Array.isArray(d.familia))return false;
     var n=d.familia.length;d.familia=d.familia.filter(function(x){return x.id!==id});return d.familia.length<n;
   };
+  V.soltarBase=function(){
+    if(!forca()&&!V.falso&&typeof R.soltarBase==='function')return R.soltarBase();
+    var d=F&&F._dados,me=eu().id;if(!d||!Array.isArray(d.familia))return false;
+    var m=false;d.familia.forEach(function(x){if(x.id===me&&x.papel==='base'){x.papel='membro';m=true}});return m;
+  };
   function tipoAqui(){var a=(eu().tipo)||'';if(a)return a;return /iPhone|Android|Mobile/.test(navigator.userAgent||'')?'celular':'computador'}
 
   /* ── 1. a escolha do papel ── */
@@ -73169,10 +73181,12 @@ span.esp-mem-pt{cursor:default;pointer-events:none}
       return {html:h};
     }
     h='<div class="tx-title">'+E(t('Quem vai ser o mestre?'))+'</div>'+
-      '<p class="esp-fx-sub">'+E(t('Hoje este aparelho é o mestre. Escolha qual aparelho passa a mandar.'))+'</p><div class="esp-pc-lista">';
+      '<p class="esp-fx-sub">'+E(t('Hoje este aparelho é o mestre. Escolha quem passa a mandar: um aparelho da lista ou um novo.'))+'</p><div class="esp-pc-lista">';
     Q.outros.forEach(function(a){
       h+='<button type="button" class="esp-fx-op" data-esp-fx="papelnovo" data-id="'+E(a.id)+'"><span class="svgi">'+(X.I[a.tipo]||X.I.computador)+'</span><span><b>'+E(a.nome)+'</b><small>'+E(t('passa a ser o mestre'))+'</small></span></button>';
     });
+    /* 15/12 (Rafa): o mestre pode ser um aparelho que ainda não está na lista (o computador) */
+    h+='<button type="button" class="esp-fx-op" data-esp-fx="papelfora"><span class="svgi">'+I.mais+'</span><span><b>'+E(t('Um aparelho que ainda não está aqui'))+'</b><small>'+E(t('Ex.: o computador. Você liga os dois pelo QR e ele passa a ser o mestre.'))+'</small></span></button>';
     h+='</div>'+X.carteiro(E(t('Nada é apagado. Este aparelho continua com tudo o que tem; daqui para a frente, ele segue o mestre.')),'ok')+
       '<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="papelvolta">'+E(t('Voltar'))+'</button></div>';
     return {html:h};
@@ -73180,6 +73194,8 @@ span.esp-mem-pt{cursor:default;pointer-events:none}
   X.acoes.papelvolta=function(){X.tela_('papel')};
   X.acoes.papelmestresim=function(){aplicar('mestre')};
   X.acoes.papelnovo=function(b){aplicar('escravo',b.getAttribute('data-id'))};
+  /* este deixa de mandar e espera o mestre novo; a tela de pronto leva direto a ligar pelo QR */
+  X.acoes.papelfora=function(){try{V.soltarBase()}catch(e){}aplicar('escravo')};
   function aplicar(p,novoMestre){
     var Q=quem();
     try{
@@ -73352,6 +73368,9 @@ span.esp-mem-pt{cursor:default;pointer-events:none}
     'Nada é apagado. Na próxima vez que os dois se encontrarem, as notas se juntam; o que for diferente fica nos dois.':'Nothing is deleted. Next time the two meet, the notes are merged; anything different is kept on both.',
     'Sim, este é o mestre':'Yes, this is the master','Quem vai ser o mestre?':'Who will be the master?',
     'Hoje este aparelho é o mestre. Escolha qual aparelho passa a mandar.':'Today this device is the master. Choose which device will lead.',
+    'Hoje este aparelho é o mestre. Escolha quem passa a mandar: um aparelho da lista ou um novo.':'Today this device is the master. Choose who will lead: a device from the list or a new one.',
+    'Um aparelho que ainda não está aqui':'A device that isn\'t here yet',
+    'Ex.: o computador. Você liga os dois pelo QR e ele passa a ser o mestre.':'E.g. your computer. You link the two with the QR code and it becomes the master.',
     'passa a ser o mestre':'becomes the master','Nada é apagado. Este aparelho continua com tudo o que tem; daqui para a frente, ele segue o mestre.':'Nothing is deleted. This device keeps everything it has; from now on, it follows the master.',
     'Este aparelho é o mestre':'This device is the master','Este aparelho é escravo':'This device is a follower',
     'Ele guarda tudo. Os outros aparelhos seguem este.':'It keeps everything. The other devices follow this one.',

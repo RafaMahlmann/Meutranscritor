@@ -186,6 +186,26 @@ const cabe = pg => pg.evaluate(() => { const m = document.querySelector('#espFlu
       ok(pl.papel === 'escravo', 'a medida leva o papel escolhido (' + pl.papel + ')');
       ok(pl.escravoAqui === 'aCel' && pl.mestreAqui === 'aqui' && pl.semPapel === 'aqui', `planejar segue o papel (escravo aqui → base ${pl.escravoAqui}; mestre aqui → ${pl.mestreAqui}; sem papel → ${pl.semPapel})`);
       ok(pl.lim.maximo === 20, 'teto de 20 aparelhos em qualquer plano (' + pl.lim.plano + ')');
+      // ── 15/12 (Rafa): o iPhone era o mestre (com o Android); vira escravo de um aparelho que ainda não está na família (o Windows) ──
+      await pg.evaluate(() => { const me = _espFluxo.chama('eu').id; const l = JSON.parse(VOX_LS.get('vox_esp_familia')).filter(x => x.id === me); l.forEach(x => { x.papel = 'base'; x.baseFixa = Date.now(); x.mudouEm = Date.now(); }); l.push({ id: 'aAnd', nome: 'Celular Android', tipo: 'celular', papel: 'membro', jeito: 'tudo', vistoEm: Date.now(), mudouEm: Date.now() }); VOX_LS.set('vox_esp_familia', JSON.stringify(l)); VOX_LS.set('vox_esp_papel', JSON.stringify({ p: 'mestre', em: Date.now() })); _espAstro.sinc(); });
+      ok(await etiqueta(pg) === 'mestre', 'caso do Rafa: o iPhone começa como mestre do Android');
+      await pg.evaluate(() => _espAbrirPapel()); await pg.waitForTimeout(300);
+      await clica(pg, '#espFluxo [data-esp-fx="papelescravo"]'); await pg.waitForTimeout(400);
+      const ng = await pg.evaluate(() => [...document.querySelectorAll('#espFluxo .esp-pc-lista [data-esp-fx]')].map(b => b.getAttribute('data-esp-fx') + ':' + b.textContent.trim().slice(0, 40)));
+      ok(ng.some(x => /^papelnovo:Celular Android/.test(x)) && ng.some(x => /^papelfora:Um aparelho que ainda não está aqui/.test(x)), 'quem vai ser o mestre: o Android da lista OU um aparelho novo (' + ng.join(' | ') + ')');
+      await foto('1d_mestre_novo');
+      await clica(pg, '#espFluxo [data-esp-fx="papelfora"]'); await pg.waitForTimeout(400);
+      const fo = await pg.evaluate(() => ({ tela: document.querySelector('#espFluxo.on .tx-modal').getAttribute('data-esp-tela'), base: (VoxEsp.familia().find(x => x.papel === 'base') || {}).id || null, papel: _espPapel(), salvo: JSON.parse(VOX_LS.get('vox_esp_papel')).p }));
+      ok(fo.tela === 'papelpronto' && fo.base === null && fo.papel.papel === 'escravo' && fo.salvo === 'escravo', 'escolheu o aparelho novo: este deixa de ser o mestre e fica escravo, esperando (' + JSON.stringify(fo) + ')');
+      ok(await etiqueta(pg) === 'escravo', 'a etiqueta já diz "escravo"');
+      await pg.evaluate(() => _espAstro.sinc()); await pg.waitForTimeout(200);
+      ok(await pg.evaluate(() => _espPapel().papel === 'escravo' && JSON.parse(VOX_LS.get('vox_esp_papel')).p === 'escravo'), 'o papel não volta sozinho para mestre');
+      ok(/Ligar ao mestre agora/.test(await texto(pg)), 'a tela de pronto leva a "Ligar ao mestre agora"');
+      await clica(pg, '#espFluxo [data-esp-fx="ppligar"]'); await pg.waitForTimeout(500);
+      ok(await tela(pg) === 'inicio' && /Ligar ao mestre/.test(await texto(pg)) && await pg.evaluate(() => !!document.querySelector('#espFluxo [data-esp-fx="ler"]') || /lê o QR/.test(document.querySelector('#espFluxo.on .tx-modal').textContent)), 'abre "Ligar ao mestre" com a opção de ler o QR');
+      const pw = await pg.evaluate(async () => { const m = await VoxEsp.medirAqui(); return { papel: m.papel, base: VoxEsp.planejar(m, { ...m, papel: 'mestre', cotaGB: 0.1, aparelho: { id: 'aWin', tipo: 'computador' } }).baseId }; });
+      ok(pw.papel === 'escravo' && pw.base === 'aWin', 'ao ligar com o Windows (mestre), o Windows manda (' + JSON.stringify(pw) + ')');
+      await pg.evaluate(() => _espFluxo.fechar()); await pg.waitForTimeout(300);
       // inglês
       const en = await pg.evaluate(() => { const ks = ['Mestre ou escravo?', 'Este aparelho é o mestre de todos', 'Este aparelho segue o mestre (escravo)', 'Aparelhos da família', 'Trocar aparelho', 'Procurar aparelho', 'mestre', 'escravo', 'Este aparelho mostra o QR', 'Este aparelho lê o QR']; return ks.filter(k => !I18N_EN[k]); });
       ok(!en.length, 'frases novas com tradução em inglês' + (en.length ? ': faltam ' + en.join(', ') : ''));
