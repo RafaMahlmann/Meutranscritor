@@ -100,6 +100,20 @@ async function rodar(motor, url) {
   ok('nota gravada no Mural nasce sem marca', await pg.evaluate(() => { const id = addCard('teste do mural', '', 0, 'texto', '', true, null, null, [], 'Nota do mural', 'livre'); const el = typeof id === 'string' ? document.getElementById(id) : id; const r = !el.dataset.nasceu; doDelete(el.id); return r; }));
   await espera(1200);
 
+  // ── ajudantes da lente ──
+  const lente = sel => pg.evaluate(sel => {
+    const r = document.querySelector(sel + ' .lz-trilho'); if (!r) return null;
+    const on = [...r.querySelectorAll('button[aria-pressed="true"]')];
+    const ind = r.querySelector('.lz-ind').getBoundingClientRect();
+    const x0 = Math.min(...on.map(b => b.getBoundingClientRect().left)), x1 = Math.max(...on.map(b => b.getBoundingClientRect().right));
+    const box = r.closest('.lz-dio,.lz-blog,.lz-mapa');
+    return { vis: !!box && !box.hidden, on: on.map(b => b.dataset.v), fixo: [...r.querySelectorAll('.lz-fixo')].map(b => b.dataset.v), n: [...r.querySelectorAll('button b')].map(b => b.textContent),
+      frase: box && box.querySelector('.lz-p')?.textContent, indOk: Math.abs(ind.left - x0) < 3 && Math.abs(ind.right - x1) < 3, cabe: r.scrollWidth <= r.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1 };
+  }, sel);
+  const um = async (sel, v) => { await pg.locator(sel + ' .lz-trilho button[data-v="' + v + '"]').click(); await espera(700); };
+  const dois = async (sel, v) => { await pg.locator(sel + ' .lz-trilho button[data-v="' + v + '"]').dblclick(); await espera(700); };
+  const DIO4 = ['Acordei com chuva', 'Segunda pesada', 'Dia leve', 'Jantar em família'];
+
   // ── menu ──
   await abreMenu();
   ok('menu: Diário conta só o diário', /4 dias · só o diário/.test(await tile('Diário') || ''), await tile('Diário'));
@@ -107,61 +121,83 @@ async function rodar(motor, url) {
 
   // ── Diário ──
   await tocaTile('Diário');
-  let d = await dio();
-  ok('Diário abre em "Só o Diário"', d.nivel === 'so', d);
-  ok('Diário mostra só as 4 notas do diário', d.vis.length === 4 && d.vis.every(n => ['Acordei com chuva', 'Segunda pesada', 'Dia leve', 'Jantar em família'].includes(n)), d.vis);
-  ok('contas dos dias: 4 · 5 · 6', d.contas.join(',') === '4,5,6', d.contas);
+  let d = await dio(), L = await lente('#lzDio');
+  ok('Diário abre em "Diário" (Diário · Blog · Todos)', L && L.vis && L.on.join() === 'diario' && L.n.join(',') === '4,3,6', L);
+  ok('mostra só as 4 notas do diário, sem selo', d.vis.length === 4 && d.vis.every(n => DIO4.includes(n)) && d.selos.length === 0, d);
   ok('"dias falados" acompanha (4)', d.dias === '4', d.dias);
-  ok('sem selo quando é só o diário', d.selos.length === 0, d.selos);
+  ok('dica de dois toques à vista', /duas vezes/.test(L.frase), L.frase);
+  ok('cabe no celular e a bolinha está no lugar', L.cabe && L.indOk, L);
   await foto('diario-so');
-  await pg.locator('#lzDio [data-v="blog"]').click(); await espera(700);
-  d = await dio();
-  ok('+ Blog traz as 3 do blog, com selo', d.vis.length === 7 && d.selos.filter(s => s === 'Blog').length === 3, d);
-  await pg.locator('#lzDio [data-v="tudo"]').click(); await espera(700);
-  d = await dio();
-  ok('+ Mural traz tudo, com selo "Mural"', d.vis.length >= 9 && d.selos.includes('Mural'), d);
-  await foto('diario-tudo');
-  const ind = await pg.evaluate(() => { const on = document.querySelector('#lzDio [aria-checked="true"]'), i = document.querySelector('#lzDio .lz-ind'); return Math.abs(on.getBoundingClientRect().left - i.getBoundingClientRect().left) < 3 && Math.abs(on.offsetWidth - i.offsetWidth) < 2; });
-  ok('a bolinha escura fica embaixo da opção escolhida', ind);
-  const larg = await pg.evaluate(() => { const r = document.querySelector('#lzDio .lz-trilho'); return [r.scrollWidth, r.clientWidth, document.documentElement.scrollWidth, innerWidth]; });
-  ok('as três opções cabem na tela do celular', larg[0] <= larg[1] + 1 && larg[2] <= larg[3] + 1, larg);
+  await um('#lzDio', 'blog'); d = await dio(); L = await lente('#lzDio');
+  ok('um toque em Blog: só as do Blog', L.on.join() === 'blog' && d.vis.length === 3 && d.selos.every(s => s === 'Blog'), d);
+  await dois('#lzDio', 'diario'); d = await dio(); L = await lente('#lzDio');
+  ok('dois toques em Diário: fica fixo (cadeado)', L.fixo.join() === 'diario' && L.on.join() === 'diario' && d.vis.length === 4, L);
+  await um('#lzDio', 'blog'); d = await dio(); L = await lente('#lzDio');
+  ok('com Diário fixo, tocar em Blog soma: Diário + Blog', L.on.join() === 'diario,blog' && d.vis.length === 7 && L.indOk && /fixo \+ Blog/.test(L.frase), { L, vis: d.vis.length });
+  await foto('diario-fixo-mais-blog');
+  await um('#lzDio', 'blog'); L = await lente('#lzDio');
+  ok('tocar de novo em Blog tira o Blog, o Diário continua fixo', L.on.join() === 'diario' && L.fixo.join() === 'diario', L);
+  await um('#lzDio', 'todos'); d = await dio(); L = await lente('#lzDio');
+  ok('Todos mostra todas e solta o cadeado', L.on.join() === 'todos' && L.fixo.length === 0 && d.vis.length >= 9 && d.selos.includes('Mural'), { L, vis: d.vis.length });
   await pg.reload({ waitUntil: 'domcontentloaded' }); await espera(3500); await pronto();
-  d = await dio();
-  ok('o Diário lembra a escolha depois de recarregar', d.nivel === 'tudo', d.nivel);
-  await pg.locator('#lzDio [data-v="so"]').click(); await espera(700);
-  d = await dio();
-  ok('voltar para "Só o Diário"', d.nivel === 'so' && d.vis.length === 4, d.vis);
-  // gravar no Diário: a marca nasce sozinha, com selo aceso
+  L = await lente('#lzDio');
+  ok('o Diário lembra a escolha depois de recarregar', L && L.on.join() === 'todos', L);
+  await um('#lzDio', 'diario'); d = await dio();
+  ok('um toque em Diário volta só para o diário', d.vis.length === 4, d.vis);
   await pg.evaluate(() => addCard('Fim de tarde na varanda.', '', 0, 'texto', '', true, null, null, [], 'Fim de tarde', 'livre'));
   await espera(900);
   const nova = await pg.evaluate(() => { const c = [...document.querySelectorAll('#cardsList .card')].find(x => x.dataset.sessionName === 'Fim de tarde'); return { nasceu: c && c.dataset.nasceu, vis: c && c.offsetWidth > 0, selo: !!(c && c.querySelector('.lz-selo.lz-novo')), aviso: document.getElementById('lzVivo')?.textContent }; });
-  ok('nota gravada no Diário nasce marcada e aparece', nova.nasceu === 'diario' && nova.vis, nova);
-  ok('ela ganha o selo "Diário" aceso e o aviso para leitor de tela', nova.selo && nova.aviso === 'Guardada no seu Diário', nova);
+  ok('nota gravada no Diário nasce marcada, aparece e acende o selo', nova.nasceu === 'diario' && nova.vis && nova.selo && nova.aviso === 'Guardada no seu Diário', nova);
   await foto('diario-gravou');
 
   // ── Blog ──
   await abreMenu(); await tocaTile('Blog');
-  let g = await blog();
-  ok('Blog abre em "Só o Blog" com 3 posts', g.mostra && g.nivel === 'so' && g.vis.length === 3, g);
-  ok('contas: 3 · 6 · 11', g.contas.join(',') === '3,6,11', g.contas);
+  let g = await blog(); L = await lente('#bgLente');
+  ok('Blog abre em "Blog" com 3 posts', g.mostra && L.on.join() === 'blog' && g.vis.length === 3, { g, L });
+  ok('contas: Diário 5 · Blog 3 · Todos 11', L.n.join(',') === '5,3,11', L.n);
   await foto('blog-so');
-  await pg.locator('#bgLente [data-v="geral"]').click(); await espera(700);
-  g = await blog();
-  ok('+ Mural: entram as do Mural, o Diário fica de fora', g.vis.length === 6 && g.selos.every(s => s === 'Mural') && !g.vis.includes('Acordei com chuva'), g);
-  await pg.locator('#bgLente [data-v="tudo"]').click(); await espera(700);
-  g = await blog();
-  ok('+ Diário: tudo, com selo "Diário"', g.vis.length === 11 && g.selos.includes('Diário'), g);
-  await foto('blog-tudo');
-  const quebra = await pg.evaluate(() => { const r = document.querySelector('#bgLente .bg-trilho'); return [r.scrollWidth, r.clientWidth]; });
-  ok('o trilho do Blog cabe sem cortar', quebra[0] <= quebra[1] + 1, quebra);
+  await um('#bgLente', 'diario'); g = await blog();
+  ok('um toque em Diário: só as do Diário, com selo', g.vis.length === 5 && g.selos.every(s => s === 'Diário'), g);
+  await dois('#bgLente', 'blog'); await um('#bgLente', 'diario'); g = await blog(); L = await lente('#bgLente');
+  ok('Blog fixo + Diário', L.fixo.join() === 'blog' && L.on.join() === 'diario,blog' && g.vis.length === 8 && L.indOk, { L, n: g.vis.length });
+  await um('#bgLente', 'todos'); g = await blog();
+  ok('Todos no Blog: as 11', g.vis.length === 11, g.vis.length);
+  await foto('blog-todos');
+  ok('o trilho do Blog cabe sem cortar', (await lente('#bgLente')).cabe);
   await pg.evaluate(() => addCard('Post novo falado no blog.', '', 0, 'texto', '', true, null, null, [], 'Post novo', 'livre'));
   await espera(900);
   ok('nota gravada com o Blog aberto nasce do blog', await pg.evaluate(() => [...document.querySelectorAll('#cardsList .card')].find(x => x.dataset.sessionName === 'Post novo')?.dataset.nasceu === 'blog'));
   await pg.evaluate(() => fecharBlog()); await espera(600);
   await abreMenu(); await tocaTile('Blog');
-  g = await blog();
-  ok('ao reabrir, o Blog volta para "Só o Blog"', g.nivel === 'so' && g.vis.length === 4, g);
+  g = await blog(); L = await lente('#bgLente');
+  ok('ao reabrir, o Blog volta para "Blog" sem cadeado', L.on.join() === 'blog' && L.fixo.length === 0 && g.vis.length === 4, { L, n: g.vis.length });
   await pg.evaluate(() => fecharBlog()); await espera(400);
+
+  // ── Calendário, Órbita e Mapa: a mesma regra, uma escolha só ──
+  const calNotas = () => pg.evaluate(() => [...new Set([...document.querySelectorAll('#calGrade [data-cid]')].map(e => document.getElementById(e.dataset.cid)?.dataset.sessionName))].filter(Boolean));
+  await abreMenu(); await tocaTile('Calendário');
+  L = await lente('#calOverlay');
+  ok('Calendário: "Mostrar" começa em Todos (Diário 5 · Blog 4 · Todos 12)', L && L.vis && L.on.join() === 'todos' && L.n.join(',') === '5,4,12', L);
+  ok('a barra cabe no celular', L.cabe, L);
+  ok('nota do diário e do blog ganham marquinha', await pg.evaluate(() => { const e = [...document.querySelectorAll('#calGrade [data-cid]')]; return e.some(x => x.dataset.nz === 'diario') && e.some(x => x.dataset.nz === 'blog'); }));
+  await foto('cal-todos');
+  await um('#calOverlay', 'diario'); let cn = await calNotas();
+  ok('Calendário: um toque em Diário, só o diário', cn.length === 5 && cn.every(n => DIO4.concat('Fim de tarde').includes(n)), cn);
+  await um('#calOverlay', 'blog'); cn = await calNotas();
+  ok('um toque em Blog troca para só o Blog', cn.length === 4, cn);
+  await dois('#calOverlay', 'blog'); await um('#calOverlay', 'diario'); cn = await calNotas(); L = await lente('#calOverlay');
+  ok('Blog fixo + Diário no Calendário', L.on.join() === 'diario,blog' && cn.length === 9, { L, cn: cn.length });
+  await foto('cal-fixo');
+  await pg.evaluate(() => fecharCalendario()); await espera(500);
+  await abreMenu(); await tocaTile('Órbita');
+  L = await lente('#orbOverlay');
+  ok('Órbita abre com a mesma escolha', L && L.on.join() === 'diario,blog' && L.fixo.join() === 'blog' && await pg.evaluate(() => _orbCardsTodos().length) === 9, L);
+  await pg.evaluate(() => fecharOrbital()); await espera(500);
+  await abreMenu(); await tocaTile('Mapa');
+  await um('#fcOverlay', 'todos'); L = await lente('#fcOverlay');
+  ok('Mapa: Todos mostra todas e solta o cadeado', L.on.join() === 'todos' && L.fixo.length === 0 && await pg.evaluate(() => _fcCardsDaPasta(null).length) >= 12, L);
+  await foto('mapa');
+  await pg.evaluate(() => fecharFluxograma()); await espera(400);
 
   ok('sem erro na página', erros.length === 0, erros);
   await b.close();
