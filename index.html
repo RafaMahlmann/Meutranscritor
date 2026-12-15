@@ -2826,13 +2826,15 @@ body.dio-k-pele #cardsList .card .cb textarea{font-family:var(--dioK-f-serif);fo
    vazia embaixo. A demo cola o pé no texto. A página aberta para escrever (foco) mantém o piso dela. */
 body.dio-k-pele #cardsList .card:not(.focus-active) .cb textarea{min-height:0}
 /* a barra de ferramentas do card não some: recolhida, ela aparece no hover,
-   no foco ou pelo ⋯ — a página fica limpa como na demo */
-body.dio-k-pele #cardsList .card:not(.proc-card):not(.focus-active):not(.dio-k-ferron) .ch,
-body.dio-k-pele #cardsList .card:not(.proc-card):not(.focus-active):not(.dio-k-ferron) .conversa-bar,
-body.dio-k-pele #cardsList .card:not(.proc-card):not(.focus-active):not(.dio-k-ferron) .nb-rod,
-body.dio-k-pele #cardsList .card:not(.proc-card):not(.focus-active):not(.dio-k-ferron) .cf,
-body.dio-k-pele #cardsList .card:not(.proc-card):not(.focus-active):not(.dio-k-ferron) .cpanel-wrap-tags,
-body.dio-k-pele #cardsList .card:not(.proc-card):not(.focus-active):not(.dio-k-ferron) .dio-bar{display:none}
+   no foco ou pelo ⋯ — a página fica limpa como na demo.
+   15/12 (🅲): o :where() deixa o esconder mais fraco que o hover e o foco; antes ele
+   ganhava e a barra só aparecia pelo ⋯ */
+body.dio-k-pele #cardsList .card:not(.proc-card):where(:not(.focus-active):not(.dio-k-ferron)) .ch,
+body.dio-k-pele #cardsList .card:not(.proc-card):where(:not(.focus-active):not(.dio-k-ferron)) .conversa-bar,
+body.dio-k-pele #cardsList .card:not(.proc-card):where(:not(.focus-active):not(.dio-k-ferron)) .nb-rod,
+body.dio-k-pele #cardsList .card:not(.proc-card):where(:not(.focus-active):not(.dio-k-ferron)) .cf,
+body.dio-k-pele #cardsList .card:not(.proc-card):where(:not(.focus-active):not(.dio-k-ferron)) .cpanel-wrap-tags,
+body.dio-k-pele #cardsList .card:not(.proc-card):where(:not(.focus-active):not(.dio-k-ferron)) .dio-bar{display:none}
 @media (hover:hover){
 body.dio-k-pele #cardsList .card:not(.proc-card):hover .ch,
 body.dio-k-pele #cardsList .card:not(.proc-card):hover .conversa-bar,
@@ -13407,7 +13409,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.15.6';
+const VOX_VERSION='2026.12.15.7';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -16164,6 +16166,7 @@ let I18N_EN={
 "Gravar → virar texto → {l}.":"Record → turn into text → {l}.",
 "O modo {m} já está marcado lá embaixo.":"{m} mode is already selected down below.",
 "Da próxima vez, este mundo abre em {t}.":"Next time, this world opens in {t}.",
+"O Vox arrumou {x} assim: grava no modo {m} e abre em {t}.":"Vox set up {x} like this: it records in {m} mode and opens in {t}.",
 "Boas-vindas":"Welcome",
 "Abriu em {x}: é o jeito {p} deste mundo.":"Opened in {x}: that's this world's {p} way.",
 "marcado":"selected",
@@ -21147,8 +21150,12 @@ function _1aChegarNoMural(){
   const m=_1aLer();if(!m||m.etapa!=='mural')return;
   m.etapa='feita';_1aGravar(m);
   _abreMarcarUsuario();
-  if(viewMode!=='masonry')setViewMode('masonry');
   const p=m.perfil?_abrePerfil(m.perfil):null;
+  // 15/12 (🅲): se o jeito abre num jeito de ver os cards (Diário, Lista, Documento), a 1ª chegada
+  // já é nele. Antes forçava o Mural e o mundo do planeta Diário chegava no Mural com o card "Este
+  // é o seu Diário" (contra a regra do plano 39: "abre no modo Diário uma vez").
+  const ja=_1aJaAbreEm(m,p);
+  if(viewMode!==ja)setViewMode(ja);
   if(p){
     _lsPor('vox_perfil',p.id);
     _abreGravar(p.abre);_lsPor('vox_abre_do_jeito','1');_lsPor('vox_ultima_tela',null);// perfil novo: a 1ª abertura é a tela dele
@@ -21161,10 +21168,15 @@ function _1aChegarNoMural(){
     setTimeout(()=>toastDesfazer(t('Pronto: {x} grava no modo Consulta. O Painel, lá em cima, mostra quem você atende.').replace('{x}',_mundoAtual().nome),()=>_abrePerguntar(true),t('Trocar')),1100);
   }else if(p.id!=='jeito'){
     const modo=document.querySelector('.smode-btn[data-m="'+p.modo+'"]');
-    const msg=t('O Vox arrumou {x} assim: grava no modo {m}. Da próxima vez, abre em {t}.')
+    const msg=t(_1aJaAbreEm(m,p)===p.abre?'O Vox arrumou {x} assim: grava no modo {m} e abre em {t}.':'O Vox arrumou {x} assim: grava no modo {m}. Da próxima vez, abre em {t}.')
       .replace('{x}',_mundoAtual().nome).replace('{m}',modo?modo.textContent.trim():t(p.nome)).replace('{t}',t(_abreOpcao(p.abre).nome));
     setTimeout(()=>toastDesfazer(msg,()=>_abrePerguntar(true),t('Trocar')),1100);
   }
+}
+function _1aJaAbreEm(m,p){
+  if(p&&['diario','list','doc','masonry'].includes(p.abre))return p.abre;
+  try{if(_mundoEhDiario())return 'diario'}catch(e){}
+  return 'masonry';
 }
 function _1aCardBoasVindas(m,p){
   const sid=m.sug||'';
@@ -21189,7 +21201,7 @@ function _1aCardBoasVindas(m,p){
   if(p&&p.modo){
     const b=document.querySelector('.smode-btn[data-m="'+p.modo+'"]');
     txt+='\n\n'+t('O modo {m} já está marcado lá embaixo.').replace('{m}',b?b.textContent.trim():p.modo);
-    if(p.abre&&p.abre!=='last')txt+=' '+t('Da próxima vez, este mundo abre em {t}.').replace('{t}',t(_abreOpcao(p.abre).nome));
+    if(p.abre&&p.abre!=='last'&&_1aJaAbreEm(m,p)!==p.abre)txt+=' '+t('Da próxima vez, este mundo abre em {t}.').replace('{t}',t(_abreOpcao(p.abre).nome));
   }
   addCard(txt,null,0,'texto','groqwhisper',true,null,null,[t('demo')],t('Boas-vindas')+' · '+nome,(p&&p.modo)||'livre',false,'');
 }

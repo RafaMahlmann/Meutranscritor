@@ -94,7 +94,7 @@ function servidor() {
     await page.getByRole('radio', { name: 'Bom' }).click(); await page.waitForTimeout(300);
     await naVista(nota + ' .dio-segura');
     const seg = await ver(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, nota + ' .dio-segura');
-    await page.mouse.move(seg[0], seg[1]); await page.mouse.down(); await page.waitForTimeout(1100); await page.mouse.up(); await page.waitForTimeout(1500);
+    await page.mouse.move(seg[0], seg[1]); await page.mouse.down(); await page.waitForTimeout(1600); await page.mouse.up(); await page.waitForTimeout(1500);
     await foto('selado');
     ok(await ver(s => !!_dioLer(document.querySelector(s)).selado && !!document.querySelector(s + ' .dio-carimbo'), nota), 'segurar sela o dia com o carimbo');
     // 5. A coleção que só sobe e os dias
@@ -102,11 +102,14 @@ function servidor() {
     ok(/1 dia falado/.test(cole) && /1 página selada/.test(cole), 'a coleção conta o dia: ' + cole);
     ok(!/sequência/i.test(await ver(() => document.body.innerText)), 'nenhuma "sequência" para quebrar');
     await page.getByRole('button', { name: 'Ver meus dias' }).click(); await page.waitForTimeout(500);
-    ok(await ver(() => document.querySelectorAll('#dioAnoOv .dio-sem-dia').length === 7), 'a semana aparece, dia por dia');
+    // No computador o "Seus dias" já fica à mostra ao lado (o botão rola até ele); no celular abre a janela.
+    ok(await ver(() => document.querySelectorAll('#dioAnoOv .dio-sem-dia').length === 7 || document.querySelectorAll('#dioKDias .dio-k-semrow').length === 7), 'a semana aparece, dia por dia');
     await foto('semana');
     await page.keyboard.press('Escape'); await page.waitForTimeout(300);
     // 6. Meu dia: o falado arrumado, já lido
     await naVista(nota + ' .dio-meudia');
+    // A barra do card fica recolhida no Diário e aparece com o mouse em cima (ou pelo ⋯), como a pessoa faria.
+    await page.hover(nota); await page.waitForTimeout(300);
     await page.locator(nota + ' .dio-meudia').click(); await page.waitForTimeout(4000);
     const md = await ver(() => { const c = [...document.querySelectorAll('#cardsList .card')].find(x => x.dataset.origemLente === 'di_meudia'); return c && (document.getElementById('mdp-' + c.id)?.innerHTML || ''); });
     ok(md && /<strong>Como foi<\/strong>/.test(md) && !/\*\*/.test(md), 'Meu dia nasce arrumado, sem ** aparecendo');
