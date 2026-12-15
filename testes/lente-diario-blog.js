@@ -199,6 +199,42 @@ async function rodar(motor, url) {
   await foto('mapa');
   await pg.evaluate(() => fecharFluxograma()); await espera(400);
 
+  // ── Fase 1 da barra "Mostrar" (plano 44): os tipos no núcleo, sem mudar o visual ──
+  const f1 = await pg.evaluate(() => {
+    const por = n => [...document.querySelectorAll('#cardsList > .card')].find(c => c.dataset.sessionName === n);
+    const reu = por('Reunião do trimestre'), post = por('Guia: diário falado'), dia = por('Dia leve');
+    const guarda = { reu: reu.dataset.mode, post: post.dataset.mode, pin: dia.dataset.pinned, lente: localStorage.getItem('vox_lente_mapa'), painel: localStorage.getItem('vox_painel') };
+    reu.dataset.mode = 'reuniao'; post.dataset.mode = 'reuniao'; dia.dataset.pinned = 'true';
+    const com = st => { localStorage.setItem('vox_lente_mapa', JSON.stringify(st)); _lzMemoLimpa(); const e = _lzEst('mapa'); return { s: e.s, f: e.f, todos: e.todos, n: _lzMapa(_flCardsVivos()).length, frase: _lzFrase(e, 'mapa'), resumo: _lzResumo(e) }; };
+    const r = {};
+    r.tipos = Object.keys(LZ_TIPOS).length;
+    r.casa = _lzEst('mapa').q.geral;
+    r.reuniao = com({ s: ['reuniao'], f: '' });
+    r.uniao = com({ s: ['blog', 'reuniao'], f: 'blog' });
+    r.fixada = com({ s: ['fixada'], f: '' });
+    r.velho = com({ s: ['diario', 'nada'], f: 'nada' });
+    com({ s: ['diario'], f: 'diario' }); _lzToca('mapa', 'reuniao'); _lzMemoLimpa(); r.tocaSoma = _lzEst('mapa').s.slice();
+    _lzToqueEm = {}; _lzToca('mapa', 'reuniao'); _lzMemoLimpa(); r.tocaTira = _lzEst('mapa').s.slice();
+    r.bgSemFoto = !_lzChaves('bg').includes('foto') && _lzChaves('mapa').includes('foto');
+    localStorage.removeItem('vox_painel'); r.semOficio = !_lzChaves('mapa').includes('consulta');
+    localStorage.setItem('vox_painel', JSON.stringify({ oficio: 'saude' })); r.comOficio = _lzChaves('mapa').includes('consulta');
+    r.barra = [...document.querySelectorAll('.lz-trilho')].map(t => [...t.querySelectorAll('button')].map(b => b.dataset.v).join()).filter((v, i, a) => a.indexOf(v) === i);
+    r.selo = _lzSeloHtml('geral').includes('Mural');
+    reu.dataset.mode = guarda.reu || 'livre'; post.dataset.mode = guarda.post || 'livre'; if (guarda.pin) dia.dataset.pinned = guarda.pin; else delete dia.dataset.pinned;
+    if (guarda.lente) localStorage.setItem('vox_lente_mapa', guarda.lente); else localStorage.removeItem('vox_lente_mapa');
+    if (guarda.painel) localStorage.setItem('vox_painel', guarda.painel); else localStorage.removeItem('vox_painel');
+    _lzMemoLimpa();
+    return r;
+  });
+  ok('fase 1: catálogo com os 14 tipos', f1.tipos === 14, f1.tipos);
+  ok('fase 1: só Reunião mostra as 2 reuniões (Mural e Blog)', f1.reuniao.n === 2 && f1.reuniao.resumo === 'só reunião', f1.reuniao);
+  ok('fase 1: Blog fixo + Reunião soma sem contar duas vezes (4 + 1)', f1.uniao.n === 5 && f1.uniao.frase === 'Blog fixo + Reunião.', f1.uniao);
+  ok('fase 1: Fixadas lê o alfinete da nota', f1.fixada.n === 1, f1.fixada);
+  ok('fase 1: guardado de antes com chave estranha não quebra', f1.velho.s.join() === 'diario' && f1.velho.f === '', f1.velho);
+  ok('fase 1: com fixo, tocar liga e desliga da lista', f1.tocaSoma.join() === 'diario,reuniao' && f1.tocaTira.join() === 'diario', [f1.tocaSoma, f1.tocaTira]);
+  ok('fase 1: Com foto não vale no Blog; Consulta só com ofício', f1.bgSemFoto && f1.semOficio && f1.comOficio, f1);
+  ok('fase 1: a barra continua Diário · Blog · Todos, e o selo diz Mural', f1.barra.length === 1 && f1.barra[0] === 'diario,blog,todos' && f1.selo, f1.barra);
+
   ok('sem erro na página', erros.length === 0, erros);
   await b.close();
 }
