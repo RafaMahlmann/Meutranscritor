@@ -8902,6 +8902,7 @@ body.dio-k-pele #cardsList>.card.lz-fora{display:none!important}
 .est-sem-anim .est-blk{animation:none}
 .est-editando{display:flex;align-items:center;gap:8px;margin:0;padding:8px 12px;border-radius:12px;background:var(--card-chip,rgba(0,0,0,.06));color:var(--card-ink);font:600 13px var(--f-ui)}
 .est-editando svg{width:16px;height:16px;flex:none}
+.bg-ed-pe .est-apaga{margin-right:auto;background:none;border-color:transparent;opacity:.75;text-decoration:underline;text-underline-offset:3px}
 .bg-ac-ed svg{width:16px;height:16px}
 @media(max-width:400px){.bg-ov .bg-ac.bg-ac-ed{flex:0 0 auto;padding-inline:14px}.bg-ac-ed span{display:none}}
 /* ── Selo do tipo vira rótulo (plano 36, fase 6, Equipe C, 30/11/2026) ──
@@ -13406,7 +13407,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION='2026.12.15.5';
+const VOX_VERSION='2026.12.15.6';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -16819,6 +16820,11 @@ let I18N_EN={
   "Título posto. Ele também vale na nota.":"Title added. It's on the note too.",
   // Plano 34, lote 20.5: qualidade do Estúdio
   "O rascunho continua aqui. Para fechar, toque em \"{b}\".":"Your draft is still here. To close it, tap \"{b}\".",
+  "Guardar para depois":"Save for later",
+  "Apagar rascunho":"Delete draft",
+  "Rascunho apagado.":"Draft deleted.",
+  "Rascunho guardado. Ele volta quando você tocar em Escrever.":"Draft saved. It comes back when you tap Write.",
+  "Seu rascunho voltou. Continue de onde parou.":"Your draft is back. Pick up where you left off.",
   // Plano 36, Fase 1: fotos da cara do blog
   "Não consegui abrir essa foto. Tente uma em JPG ou PNG.":"I couldn't open that photo. Try a JPG or PNG.",
   // plano 36, fase 2 (🅱️): lápis no blog, foto na roda e capa
@@ -59515,6 +59521,7 @@ function abrirBlog(){
   _telaMarcar('blog');
   _bgCarregarFontes();
   _bgCfg=_bgLerCfg();_bgFiltro='tudo';_bgTag=null;_bgVistos=null;_bgPintou=false;
+  try{_estRascLer()}catch(e){}
   _lzBg=null;_lzMemoLimpa();// lente: o Blog sempre abre no Blog (o íntimo não fica à mostra por esquecimento)
   let ov=document.getElementById('blogOverlay');
   if(!ov){
@@ -59568,6 +59575,7 @@ function abrirBlog(){
 function _blogAberto(){return !!document.getElementById('blogOverlay')?.classList.contains('on')}
 function fecharBlog(opts){
   const ov=document.getElementById('blogOverlay');if(!ov)return;
+  try{_bgEscreverFecha()}catch(e){}// lote 23: o rascunho fica guardado, nunca some com a tela
   if(!(opts&&opts.manter))_telaDesmarcar('blog');
   try{_caraPilha=[];_caraUltimo='';_caraLixoLimpa()}catch(e){} // 21.12: fotos que saíram e nada mais usa
   ov.classList.remove('on');document.body.classList.remove('bg-aberto');
@@ -60945,14 +60953,15 @@ function _bgEscrever(b,editId){
         <button type="button" class="est-mini" id="estCalmo" aria-pressed="false" onclick="_estCalmo(this)">${escHtml(t('Versão calma'))}</button></div>
       <article class="est-prev bg-pc" id="estPrev" aria-live="off"></article>
     </div>
-    <div class="bg-ed-pe"><button type="button" class="bg-btn" onclick="_bgEscreverFecha()">${escHtml(nota?t('Cancelar'):t('Agora não'))}</button><button type="button" class="bg-btn bg-btn-pri" onclick="_bgPublicar(this)">${escHtml(nota?t('Salvar na nota'):t('Publicar no blog'))}</button></div>
+    <div class="bg-ed-pe">${nota?'':`<button type="button" class="bg-btn est-apaga" onclick="_estRascApagar()">${escHtml(t('Apagar rascunho'))}</button>`}<button type="button" class="bg-btn" onclick="_bgEscreverFecha(${nota?'true':''})">${escHtml(nota?t('Cancelar'):t('Guardar para depois'))}</button><button type="button" class="bg-btn bg-btn-pri" onclick="_bgPublicar(this)">${escHtml(nota?t('Salvar na nota'):t('Publicar no blog'))}</button></div>
   </div>`;
   if(nota){
     document.getElementById('bgEdTit').value=String(nota.dataset.sessionName||'');
     document.getElementById('bgEdTx').value=String(_lvTa(nota)?.value||'').replace(/\r\n?/g,'\n');
     document.getElementById('bgEdTags').value=_cardTags(editId).join(', ');
-    _estFotosDaNota(nota);
+    if(!_estFotosGuard[editId])_estFotosDaNota(nota);
   }
+  _estRascVolta(nota?editId:'');
   ed.hidden=false;_jz(ed,'bg-brota',300);_estPrevia();_estMarcaEstilo();
   if(nota)try{ed.scrollIntoView({block:'start',behavior:_voxReduzMov()?'auto':'smooth'})}catch(e){}
   setTimeout(()=>{try{const ta=document.getElementById('bgEdTx');ta.focus({preventScroll:!!nota});if(nota)ta.setSelectionRange(ta.value.length,ta.value.length)}catch(e){}},40);
@@ -60992,7 +61001,7 @@ function _estTiraFotoDaNota(c,k){
 }
 async function _estSalvarEdicao(b){
   const id=_estEditId,c=document.getElementById(id);
-  if(!c){toast(t('Essa nota não existe mais.'),true);_bgEscreverFecha();return}
+  if(!c){toast(t('Essa nota não existe mais.'),true);_bgEscreverFecha(true);return}
   const tx=String(document.getElementById('bgEdTx')?.value||'').trim();
   const tit=String(document.getElementById('bgEdTit')?.value||'').trim();
   if(!tx&&!_estFotos.length){_jz(document.getElementById('bgEdTx'),'bg-treme',320);toast(t('Escreva alguma coisa (ou ponha uma foto) antes de salvar.'),true);return}
@@ -61019,18 +61028,101 @@ async function _estSalvarEdicao(b){
   }
   if(saiu||novasF.length)try{_fichRepintarTodos()}catch(e){}
   try{saveHistory()}catch(e){}
-  _bgEscreverFecha();_bgPintar();
+  _bgEscreverFecha(true);_bgPintar();
   // o post volta para o lugar dele e acende
   const alvo=document.getElementById('bgp-'+id);
   if(alvo){try{alvo.scrollIntoView({block:'center',behavior:_voxReduzMov()?'auto':'smooth'})}catch(e){}const pc=alvo.querySelector('.bg-pc');if(pc)setTimeout(()=>{_jz(pc,'bg-brota',300);_jz(pc,'est-pisca',700)},260)}
   toast(falhou?t('Uma foto não coube neste aparelho. O resto foi salvo.'):t('Post atualizado. A nota mudou junto.'),!!falhou);
 }
-function _bgEscreverFecha(){_estFechaPop();_estEditId=null;const ed=document.getElementById('bgEditor');if(ed){ed.hidden=true;ed.innerHTML=''}
+// Lote 23 (🅲, 15/12): fechar o Estúdio NUNCA joga texto fora. Sem "descarta", o que
+// tem (texto, título, tags, fotos) fica guardado e volta no próximo "Escrever". Só
+// publicar, salvar, "Cancelar" (mudança num post que já existe) e "Apagar rascunho"
+// descartam. Devolve true quando guardou alguma coisa.
+function _bgEscreverFecha(descarta){
+  _estFechaPop();
+  const ed=document.getElementById('bgEditor'),aberto=!!ed&&!ed.hidden&&!!document.getElementById('bgEdTx');
+  const id=_estEditId||'';let guardou=false;
+  if(aberto){
+    if(descarta)_estRascSlot(id,null);
+    else{const r=_estRascAgora();_estRascSlot(id,r||null);
+      if(_estFotos.length){_estFotosGuardaSolta(id);_estFotosGuard[id]=_estFotos;_estFotos=[]}
+      guardou=!!r||!!_estFotosGuard[id]}
+  }
+  clearTimeout(_estRascT);_estEditId=null;
+  if(ed){ed.hidden=true;ed.innerHTML=''}
   // solta as fotos que não foram publicadas (com respiro: o voo do post ainda mostra a capa)
-  const vai=_estFotos;_estFotos=[];setTimeout(()=>vai.forEach(f=>{try{URL.revokeObjectURL(f.u)}catch(e){}}),1500)}
+  const vai=_estFotos;_estFotos=[];setTimeout(()=>vai.forEach(f=>{try{URL.revokeObjectURL(f.u)}catch(e){}}),1500);
+  if(guardou)toast(t('Rascunho guardado. Ele volta quando você tocar em Escrever.'));
+  return guardou;
+}
+// ── o rascunho: um por mundo (idbSet já separa por mundo e passa pelo cofre) ──
+// {novo:{tit,tx,tags,em}|null, ed:{[id da nota]:{...}}}. Fica guardado a cada pausa.
+let _estRasc=null,_estRascLido=false,_estRascMundo=null,_estRascT=0,_estFotosGuard={};
+function _estRascLer(){
+  if(_estRascMundo!==_mundoAtivo){_estRasc=null;_estRascLido=false;_estRascMundo=_mundoAtivo;
+    for(const k in _estFotosGuard)_estFotosGuardaSolta(k)}
+  if(_estRascLido)return Promise.resolve(_estRasc);
+  const m=_mundoAtivo;
+  return idbGet('vox_bg_rascunho').then(v=>{if(m===_mundoAtivo&&!_estRascLido){_estRasc=v&&typeof v==='object'?v:null;_estRascLido=true}return _estRasc})
+    .catch(()=>{if(m===_mundoAtivo)_estRascLido=true;return _estRasc});
+}
+function _estFotosGuardaSolta(id){const g=_estFotosGuard[id];if(!g)return;delete _estFotosGuard[id];g.forEach(f=>{try{URL.revokeObjectURL(f.u)}catch(e){}})}
+// O que está escrito agora (null = nada; numa nota que já existe, null também quando nada mudou).
+function _estRascAgora(){
+  const tx=document.getElementById('bgEdTx'),ti=document.getElementById('bgEdTit'),tg=document.getElementById('bgEdTags');if(!tx)return null;
+  const r={tx:String(tx.value||''),tit:String(ti?.value||''),tags:String(tg?.value||''),em:Date.now()};
+  if(!r.tx.trim()&&!r.tit.trim()&&!r.tags.trim())return null;
+  if(_estEditId){const c=document.getElementById(_estEditId);
+    if(c&&r.tx.trim()===String(_lvTa(c)?.value||'').replace(/\r\n?/g,'\n').trim()&&r.tit.trim()===String(c.dataset.sessionName||'').trim()&&_estTags().join(',')===_cardTags(_estEditId).join(','))return null}
+  return r;
+}
+function _estRascSlot(id,r){
+  if(!_estRascLido&&!r)return;// ainda não leu o guardado: não apaga o que nem viu
+  const o=_estRasc||{novo:null,ed:{}};if(!o.ed||typeof o.ed!=='object')o.ed={};
+  if(id){if(r)o.ed[id]=r;else delete o.ed[id]}else o.novo=r;
+  _estRasc=o;
+  const vazio=!o.novo&&!Object.keys(o.ed).length;
+  try{(vazio?idbDelete('vox_bg_rascunho'):idbSet('vox_bg_rascunho',o)).catch(()=>{})}catch(e){}
+}
+// A cada pausa (a prévia chama), e já quando a aba some (o iPhone pode fechar a aba sem avisar).
+function _estRascLogo(){clearTimeout(_estRascT);_estRascT=setTimeout(_estRascAgoraGuarda,500)}
+function _estRascAgoraGuarda(){
+  clearTimeout(_estRascT);
+  const ed=document.getElementById('bgEditor');if(!ed||ed.hidden||!document.getElementById('bgEdTx'))return;
+  if(!_estRascLido){_estRascLer().then(()=>_estRascLogo());return}
+  _estRascSlot(_estEditId||'',_estRascAgora());
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')try{_estRascAgoraGuarda()}catch(e){}});
+addEventListener('pagehide',()=>{try{_estRascAgoraGuarda()}catch(e){}});
+// O Estúdio abriu: o rascunho guardado (e as fotos dele) voltam para os campos.
+function _estRascVolta(id){
+  const poe=()=>{
+    if((_estEditId||'')!==id||!document.getElementById('bgEdTx'))return;
+    const g=_estFotosGuard[id];if(g){delete _estFotosGuard[id];_estFotos=g.concat(_estFotos);_estFotosPinta(0)}
+    const r=_estRasc&&(id?(_estRasc.ed||{})[id]:_estRasc.novo);
+    if(r){const tx=document.getElementById('bgEdTx'),ti=document.getElementById('bgEdTit'),tg=document.getElementById('bgEdTags');
+      // se a pessoa já começou a escrever antes do guardado chegar, o que ela escreveu vale
+      if(!id&&(tx.value.trim()||ti.value.trim()))return;
+      tx.value=String(r.tx||'');ti.value=String(r.tit||'');tg.value=String(r.tags||'')}
+    if(r||g){const est=document.querySelector('#bgEditor .est');
+      if(est&&!est.querySelector('.est-volta'))est.insertAdjacentHTML('afterbegin',`<p class="est-editando est-volta"><span aria-hidden="true">${BLOG_IC.pena}</span>${escHtml(t('Seu rascunho voltou. Continue de onde parou.'))}</p>`);
+      _estPrevia();try{_estMarcaEstilo()}catch(e){}}
+  };
+  if(_estRascLido&&_estRascMundo===_mundoAtivo)poe();else _estRascLer().then(poe);
+}
+// Apagar de verdade é um botão que diz "apagar", com desfazer.
+function _estRascApagar(){
+  const r=_estRascAgora(),fotos=_estFotos.slice();
+  if(!r&&!fotos.length){_bgEscreverFecha(true);return}
+  _estFotos=[];_bgEscreverFecha(true);
+  let volta=false;
+  toastDesfazer(t('Rascunho apagado.'),()=>{volta=true;if(r)_estRascSlot('',r);if(fotos.length)_estFotosGuard['']=fotos;_bgEscrever()});
+  setTimeout(()=>{if(!volta)fotos.forEach(f=>{try{URL.revokeObjectURL(f.u)}catch(e){}})},9000);
+}
 function _estTags(){return [...new Set(String(document.getElementById('bgEdTags')?.value||'').split(',').map(x=>x.trim().replace(/^#+/,'').slice(0,40)).filter(Boolean))]}
 // Prévia ao vivo, com um respiro para não pintar a cada letra
 function _estPrevia(){
+  _estRascLogo();
   clearTimeout(_estPrevT);
   _estPrevT=setTimeout(()=>{
     const p=document.getElementById('estPrev');if(!p)return;
@@ -61347,7 +61439,7 @@ function _estEscape(e){
   const tem=String(document.getElementById('bgEdTx')?.value||'').trim()||String(document.getElementById('bgEdTit')?.value||'').trim()||_estFotos.length;
   if(!tem&&!_estEditId){if(dentro){_bgEscreverFecha();e.preventDefault();e.stopPropagation();return true}return false}
   e.preventDefault();e.stopPropagation();
-  _jz(ed,'est-pisca',700);toast(t('O rascunho continua aqui. Para fechar, toque em "{b}".').replace('{b}',_estEditId?t('Cancelar'):t('Agora não')));
+  _jz(ed,'est-pisca',700);toast(t('O rascunho continua aqui. Para fechar, toque em "{b}".').replace('{b}',_estEditId?t('Cancelar'):t('Guardar para depois')));
   return true;
 }
 // ── Plano 36, Fase 1 (🅱️): a cara do blog com fotos — a fundação ──
@@ -62251,7 +62343,7 @@ async function _bgPublicar(b){
     try{saveHistory()}catch(e){}
     if(falhou)toast(t('Uma foto não coube neste aparelho. O texto foi publicado.'),true);
   }
-  _bgEscreverFecha();
+  _bgEscreverFecha(true);
   _bgPintar();
   if(fant){
     const alvo=feed.querySelector('.bg-pc')||feed,r2=alvo.getBoundingClientRect(),r1=fant.getBoundingClientRect();
