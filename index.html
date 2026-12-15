@@ -15384,6 +15384,16 @@ let I18N_EN={
 "só o diário":"journal only",
 "só o blog":"blog only",
 "diário + blog":"journal + blog",
+"só {t}":"only {t}",
+"Comuns":"Everyday",
+"Faladas":"Spoken",
+"Escritas":"Typed",
+"Várias vozes":"Several voices",
+"Resumos":"Summaries",
+"Com foto":"With photo",
+"Com link":"With link",
+"No calendário":"On the calendar",
+"Fixadas":"Pinned",
 "Todos":"All",
 "fixo":"pinned",
 "Solto":"Unpinned",
@@ -28519,7 +28529,7 @@ function _tvxResumo(id){
       return t('{n} este mês').replace('{n}',n);
     }
     if(id==='blog'){const q=_lzBgQ(),r=q.mostra?_lzResumo(q):'';return _tvxQtd(_bgNotas().length,'1 post','{n} posts')+(r?' · '+r:'')}
-    if(id==='diario'){const q=_lzDioEstado();if(q.mostra){const r=_lzResumo(q),n=q.todos?q.n.todos:new Set(_lzNotas('dio').filter(c=>q.s.includes(_lzOnde(c))).map(_dioDiaDe).filter(Boolean)).size;return _tvxQtd(n,'1 dia','{n} dias')+(r?' · '+r:'')}}
+    if(id==='diario'){const q=_lzDioEstado();if(q.mostra){const r=_lzResumo(q),n=q.todos?q.n.todos:new Set(_lzNotas('dio').filter(c=>_lzTem(c,q.s)).map(_dioDiaDe).filter(Boolean)).size;return _tvxQtd(n,'1 dia','{n} dias')+(r?' · '+r:'')}}
     if(id==='diario'){const n=new Set(ns.map(c=>_dioDiaDe(c)).filter(Boolean)).size;return _tvxQtd(n,'1 dia','{n} dias')}
     if(id==='painel')return t('agenda e pessoas');
     if(id==='conversa'){
@@ -59200,6 +59210,50 @@ var LZ_ICO={diario:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
   geral:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="9" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="5" rx="1.5"/><rect x="3.5" y="15.5" width="7" height="5" rx="1.5"/><rect x="13.5" y="11.5" width="7" height="9" rx="1.5"/></svg>',
   cadeado:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'};
 var LZ_COR={diario:'#e0668a',blog:'#3d8bfd'};
+// ── Fase 1 da barra "Mostrar" (plano 44, 15/12): o catálogo dos tipos ──
+// Cada tipo sabe se uma nota é dele (tem). Os três de "casa" (Diário, Blog, Comuns)
+// dividem as notas entre si; os outros cruzam (uma Reunião do Mural é Reunião e
+// Comuns). Ligados SOMAM (união): a nota aparece se for de qualquer ligado.
+// A ordem do catálogo é a ordem de fábrica; "barra" diz quem vem na barra de fábrica
+// (o resto fica na gaveta, fase 4); "fora" tira o tipo de uma turma; "so" diz quando
+// o tipo existe (Consulta só com um ofício escolhido). A barra de hoje continua só
+// Diário · Blog · Todos (_lzNaBarra): o visual muda na fase 2.
+var LZ_TIPOS={
+  diario:{nome:'Diário',cor:LZ_COR.diario,casa:1,barra:1,tem:(c,o)=>o==='diario'},
+  blog:{nome:'Blog',cor:LZ_COR.blog,casa:1,barra:1,tem:(c,o)=>o==='blog'},
+  geral:{nome:'Comuns',cor:'#8a7f72',casa:1,barra:1,tem:(c,o)=>o==='geral'},
+  reuniao:{nome:'Reunião',cor:'#2f9e8f',barra:1,tem:c=>c.dataset.mode==='reuniao'},
+  entrevista:{nome:'Entrevista',cor:'#c2793b',barra:1,tem:c=>c.dataset.mode==='entrevista'},
+  consulta:{nome:'Consulta',cor:'#5b8c5a',barra:1,so:()=>{try{return !!_oficioAtual()}catch(e){return false}},tem:c=>c.dataset.mode==='consulta'},
+  falada:{nome:'Faladas',cor:'#7a5af5',tem:c=>c.dataset.type==='gravacao'},
+  escrita:{nome:'Escritas',cor:'#6b7280',tem:c=>c.dataset.type==='texto'},
+  vozes:{nome:'Várias vozes',cor:'#d0559a',tem:c=>c.dataset.diarized==='true'},
+  resumo:{nome:'Resumos',cor:'#9a7b2f',tem:c=>!!c.dataset.origemDt},
+  foto:{nome:'Com foto',cor:'#e08a2e',fora:['bg'],tem:c=>_imagesGet(c).length>0},
+  link:{nome:'Com link',cor:'#2b7bb9',fora:['bg'],tem:c=>_linksGet(c).length>0},
+  cal:{nome:'No calendário',cor:'#c0453a',tem:c=>!!c.dataset.quando},
+  fixada:{nome:'Fixadas',cor:'#b08a1e',tem:c=>c.dataset.pinned==='true'}
+};
+(function(){const I={diario:LZ_ICO.diario,blog:LZ_ICO.blog,geral:LZ_ICO.geral,
+  reuniao:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+  entrevista:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/></svg>',
+  consulta:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3v6a6 6 0 0 0 12 0V3"/><path d="M12 15v2a4 4 0 0 0 8 0v-3"/><circle cx="20" cy="12" r="2"/></svg>',
+  falada:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4"/><path d="M8 7v10"/><path d="M12 4v16"/><path d="M16 7v10"/><path d="M20 10v4"/></svg>',
+  escrita:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+  vozes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z"/><path d="M8 9h8"/><path d="M8 13h5"/></svg>',
+  resumo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h6"/><path d="M17 15l3 3-3 3"/></svg>',
+  foto:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="2.5"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8.5 5l1.5-2h4l1.5 2"/></svg>',
+  link:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>',
+  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="16" rx="2.5"/><path d="M3.5 9.5h17"/><path d="M8 2.5v4"/><path d="M16 2.5v4"/></svg>',
+  fixada:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 3h6l-1 5 3 4H7l3-4z"/><path d="M7 12h10v2H7z"/></svg>'};
+  for(const k in LZ_TIPOS)LZ_TIPOS[k].ico=I[k]||''})();
+// A barra de hoje (fase 1): só Diário e Blog. A fase 2 troca por ordem + "Na barra".
+var LZ_BARRA_HOJE=['diario','blog'];
+function _lzNaBarra(esc){return LZ_BARRA_HOJE.filter(k=>_lzChaves(esc).includes(k))}
+// Tipos que valem numa turma (Consulta sem ofício e Com foto/link no Blog não valem).
+function _lzChaves(esc){return Object.keys(LZ_TIPOS).filter(k=>{const d=LZ_TIPOS[k];if(d.fora&&d.fora.includes(esc))return false;try{return !d.so||d.so()}catch(e){return false}})}
+// A nota é de algum destes tipos? (o "onde nasceu" sai uma vez só por nota)
+function _lzTem(c,ks){if(!ks||!ks.length)return false;let o;const on=()=>o===undefined?(o=_lzOnde(c)):o;return ks.some(k=>{const d=LZ_TIPOS[k];return !!d&&d.tem(c,d.casa?on():undefined)})}
 var _lzBg=null,_lzMemo={},_lzToqueEm={};
 function _lzMemoLimpa(){_lzMemo={}}
 function _lzNasceuAgora(){
@@ -59212,8 +59266,10 @@ function _lzOnde(c){
   try{if(_mundoEhDiario())return 'diario'}catch(e){}
   const o=c?_dioLer(c):{};return o.humor||o.selado?'diario':'geral';
 }
-function _lzNome(o){return o==='diario'?t('Diário'):o==='blog'?t('Blog'):o==='todos'?t('Todos'):t('Mural')}
-function _lzSeloHtml(o,novo){const n=_lzNome(o);return `<span class="lz-selo${novo?' lz-novo':''}" title="${escHtml(t('Nasceu no {t}').replace('{t}',n))}">${LZ_ICO[o]||''}${escHtml(n)}</span>`}
+function _lzNome(o){return o==='todos'?t('Todos'):LZ_TIPOS[o]?t(LZ_TIPOS[o].nome):t('Mural')}
+// O selo diz onde a nota NASCEU: para a de casa comum, o lugar continua sendo o Mural.
+function _lzCasaNome(o){return o==='geral'?t('Mural'):_lzNome(o)}
+function _lzSeloHtml(o,novo){const n=_lzCasaNome(o);return `<span class="lz-selo${novo?' lz-novo':''}" title="${escHtml(t('Nasceu no {t}').replace('{t}',n))}">${LZ_ICO[o]||''}${escHtml(n)}</span>`}
 function _lzAnuncia(msg){
   let v=document.getElementById('lzVivo');
   if(!v){v=document.createElement('div');v.id='lzVivo';v.className='lz-vivo';v.setAttribute('role','status');v.setAttribute('aria-live','polite');document.body.appendChild(v)}
@@ -59239,32 +59295,37 @@ function _lzGuardar(esc,st){
 // A escolha valendo agora, já com as contas (uma conta por toque: cada nota pergunta).
 function _lzEst(esc){
   if(_lzMemo[esc])return _lzMemo[esc];
-  const A=_lzNotas(esc),q={diario:0,blog:0,geral:0};A.forEach(c=>{q[_lzOnde(c)]++});
-  const mostra=Object.keys(q).filter(k=>q[k]>0).length>1;
+  const A=_lzNotas(esc),ks=_lzChaves(esc),q={};ks.forEach(k=>{q[k]=0});
+  const de=A.map(c=>{const o=_lzOnde(c),m=ks.filter(k=>{const d=LZ_TIPOS[k];try{return d.tem(c,d.casa?o:undefined)}catch(e){return false}});m.forEach(k=>{q[k]++});return m});
+  // A barra só aparece se as notas nasceram em mais de uma casa (como antes).
+  const mostra=['diario','blog','geral'].filter(k=>q[k]>0).length>1;
   // As contas da lente: no Diário são dias; no resto, notas.
-  const n={diario:0,blog:0,todos:0};
-  if(esc==='dio'){const d={diario:new Set(),blog:new Set(),todos:new Set()};A.forEach(c=>{const k=_dioDiaDe(c);if(!k)return;d.todos.add(k);const o=_lzOnde(c);if(d[o])d[o].add(k)});for(const k in d)n[k]=d[k].size}
-  else{n.diario=q.diario;n.blog=q.blog;n.todos=A.length}
+  const n={todos:0};ks.forEach(k=>{n[k]=0});
+  if(esc==='dio'){const d={todos:new Set()};ks.forEach(k=>{d[k]=new Set()});A.forEach((c,i)=>{const dia=_dioDiaDe(c);if(!dia)return;d.todos.add(dia);de[i].forEach(k=>d[k].add(dia))});for(const k in d)n[k]=d[k].size}
+  else{ks.forEach(k=>{n[k]=q[k]});n.todos=A.length}
   let st=_lzLer(esc);
   if(!st){const casa=LZ_CASA[esc];st=casa&&q[casa]>0?{s:[casa],f:''}:{todos:true}}
-  let s=st.todos?[]:(Array.isArray(st.s)?st.s:[]).filter(k=>k==='diario'||k==='blog'&&true);
+  // O guardado {s,f} de antes continua valendo; chave que não existe (ou não vale aqui) cai fora.
+  let s=st.todos?[]:(Array.isArray(st.s)?st.s:[]).filter(k=>ks.includes(k));
   s=[...new Set(s)].filter(k=>q[k]>0||k===st.f);
-  let f=st.f==='diario'||st.f==='blog'?st.f:'';if(f&&!s.includes(f))s.unshift(f);
+  let f=ks.includes(st.f)?st.f:'';if(f&&!s.includes(f))s.unshift(f);
   const todos=!mostra||!!st.todos||!s.length;
-  _lzMemo[esc]={todos,s:todos?[]:s,f:todos?'':f,mostra,n,q};
+  _lzMemo[esc]={todos,s:todos?[]:s,f:todos?'':f,mostra,n,q,ks};
   setTimeout(()=>{delete _lzMemo[esc]},0);
   return _lzMemo[esc];
 }
-function _lzInclui(esc,c){const e=_lzEst(esc);return e.todos||e.s.includes(_lzOnde(c))}
-function _lzFiltra(esc,arr){const e=_lzEst(esc);return e.todos?arr:arr.filter(c=>e.s.includes(_lzOnde(c)))}
+function _lzInclui(esc,c){const e=_lzEst(esc);return e.todos||_lzTem(c,e.s)}
+function _lzFiltra(esc,arr){const e=_lzEst(esc);return e.todos?arr:arr.filter(c=>_lzTem(c,e.s))}
 function _lzFrase(e,esc){
   if(e.todos)return esc==='bg'?t('Todas as notas, cada post com o selo de onde nasceu.'):t('Todas as notas.');
-  if(e.f){const out=e.f==='diario'?'blog':'diario';
-    return e.s.length>1?t('{a} fixo + {b}.').replace('{a}',_lzNome(e.f)).replace('{b}',_lzNome(out)):t('{a} fixo. Toque em {b} para somar.').replace('{a}',_lzNome(e.f)).replace('{b}',_lzNome(out))}
+  if(e.f){const a=_lzNome(e.f),outros=e.s.filter(k=>k!==e.f);
+    if(outros.length)return t('{a} fixo + {b}.').replace('{a}',a).replace('{b}',outros.map(_lzNome).join(' + '));
+    const out=_lzNaBarra(esc).find(k=>k!==e.f);
+    return out?t('{a} fixo. Toque em {b} para somar.').replace('{a}',a).replace('{b}',_lzNome(out)):t('{a} fixo').replace('{a}',a)+'.'}
   return t('Toque duas vezes para fixar e somar outro.');
 }
 function _lzTrilhoHtml(esc){
-  return `<div class="lz-trilho" data-esc="${esc}" role="group" aria-label="${escHtml(t('Mostrar'))}" onkeydown="_lzTecla(event)"><span class="lz-ind" aria-hidden="true"></span>${['diario','blog','todos'].map(k=>`<button type="button" data-v="${k}" aria-pressed="false" onclick="_lzToca('${esc}','${k}',this)"><span class="lz-cad" aria-hidden="true">${LZ_ICO.cadeado}</span>${escHtml(_lzNome(k))} <b>0</b></button>`).join('')}</div>`;
+  return `<div class="lz-trilho" data-esc="${esc}" role="group" aria-label="${escHtml(t('Mostrar'))}" onkeydown="_lzTecla(event)"><span class="lz-ind" aria-hidden="true"></span>${[..._lzNaBarra(esc),'todos'].map(k=>`<button type="button" data-v="${k}" aria-pressed="false" onclick="_lzToca('${esc}','${k}',this)"><span class="lz-cad" aria-hidden="true">${LZ_ICO.cadeado}</span>${escHtml(_lzNome(k))} <b>0</b></button>`).join('')}</div>`;
 }
 // O indicador cobre o que está ligado (Diário e Blog ficam lado a lado: junto, ele estica).
 function _lzInd(r,anim){
@@ -59298,12 +59359,12 @@ function _lzToca(esc,k,btn){
   let st;
   if(k==='todos')st={todos:true};
   else if(duplo)st=e.f===k?{s:[k],f:''}:{s:[k],f:k};
-  else if(e.f&&e.f!==k)st={s:e.s.includes(k)?[e.f]:[e.f,k],f:e.f};
+  else if(e.f&&e.f!==k)st={s:e.s.includes(k)?e.s.filter(x=>x!==k):[...e.s,k],f:e.f};// com fixo: liga/desliga da lista
   else if(e.f===k)st={s:e.s,f:e.f};
   else st={s:[k],f:''};
   const antes=_lzAntes(esc);
   _lzGuardar(esc,st);delete _lzMemo[esc];
-  if(btn){if(duplo&&k!=='todos'){_jz(btn,'lz-trava',380);try{_jzOnda(btn,LZ_COR[k],'999px')}catch(x){}_lzAnuncia(st.f?t('{a} fixo').replace('{a}',_lzNome(k)):t('Solto'))}
+  if(btn){if(duplo&&k!=='todos'){_jz(btn,'lz-trava',380);try{_jzOnda(btn,(LZ_TIPOS[k]||{}).cor,'999px')}catch(x){}_lzAnuncia(st.f?t('{a} fixo').replace('{a}',_lzNome(k)):t('Solto'))}
     const nb=btn.querySelector('b');if(nb)_jz(nb,'lz-mola',320)}
   document.querySelectorAll('.lz-trilho[data-esc="'+esc+'"]').forEach(r=>_lzTrilhoPintar(r,esc,true));
   _lzAplicar(esc,antes);
@@ -59332,8 +59393,12 @@ function _lzAplicar(esc,antes){
 // Resumo curto para o menu de telas ("só o diário", "diário + blog").
 function _lzResumo(e){
   if(e.todos)return '';
-  if(e.s.length>1)return t('diário + blog');
-  return e.s[0]==='diario'?t('só o diário'):t('só o blog');
+  const s=e.s,um=k=>s.length===1&&s[0]===k;
+  if(s.length===2&&s.includes('diario')&&s.includes('blog'))return t('diário + blog');
+  if(um('diario'))return t('só o diário');
+  if(um('blog'))return t('só o blog');
+  const nomes=s.map(k=>_lzNome(k).toLowerCase());
+  return s.length===1?t('só {t}').replace('{t}',nomes[0]):nomes.join(' + ');
 }
 // ── Diário ──
 function _lzDioInclui(c){return _lzInclui('dio',c)}
