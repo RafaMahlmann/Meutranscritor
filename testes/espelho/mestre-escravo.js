@@ -206,8 +206,63 @@ const cabe = pg => pg.evaluate(() => { const m = document.querySelector('#espFlu
       const pw = await pg.evaluate(async () => { const m = await VoxEsp.medirAqui(); return { papel: m.papel, base: VoxEsp.planejar(m, { ...m, papel: 'mestre', cotaGB: 0.1, aparelho: { id: 'aWin', tipo: 'computador' } }).baseId }; });
       ok(pw.papel === 'escravo' && pw.base === 'aWin', 'ao ligar com o Windows (mestre), o Windows manda (' + JSON.stringify(pw) + ')');
       await pg.evaluate(() => _espFluxo.fechar()); await pg.waitForTimeout(300);
+      // ── 15/12: a árvore inteira, como pessoa leiga ──
+      // escravo ainda sem mestre: "Receber do mestre" não pode dizer "Este aparelho é a Base"
+      await pg.evaluate(() => _espOdeSempre()); await pg.waitForTimeout(400);
+      const sm = await texto(pg);
+      ok(/Falta ligar ao mestre/.test(sm) && !/é a Base|é o mestre:/.test(sm) && await pg.evaluate(() => !!document.querySelector('#espFluxo [data-esp-fx="spligar"]')), 'escravo sem mestre: "Receber" diz que falta ligar ao mestre e tem um botão só para isso');
+      await clica(pg, '#espFluxo [data-esp-fx="spligar"]'); await pg.waitForTimeout(600);
+      ok(await tela(pg) === 'inicio', '"Ligar ao mestre" abre a tela de mostrar/ler o QR (' + await tela(pg) + ')');
+      await pg.evaluate(() => _espFluxo.fechar()); await pg.waitForTimeout(300);
+      // o menu do escravo sem mestre: um item claro, sem dois parecidos
+      await pg.evaluate(() => { _espAstro.sinc && _espAstro.sinc(); }); await pg.waitForTimeout(200);
+      const mv = await visiveis(pg);
+      ok(mv.some(x => /^Ligar ao mestre/.test(x)) && !mv.some(x => /^Receber do mestre/.test(x)), 'menu do escravo sem mestre mostra "Ligar ao mestre" e esconde "Receber" (' + mv.join(' | ') + ')');
+      // escolher "escravo" de novo não diz que "hoje este aparelho é o mestre"
+      await pg.evaluate(() => _espAbrirPapel()); await pg.waitForTimeout(300);
+      await clica(pg, '#espFluxo [data-esp-fx="papelescravo"]'); await pg.waitForTimeout(400);
+      ok(!/Hoje este aparelho é o mestre/.test(await texto(pg)), 'escravo de novo: nenhuma tela diz que este ainda é o mestre (' + await tela(pg) + ')');
+      await pg.evaluate(() => _espFluxo.fechar()); await pg.waitForTimeout(300);
+      // o mestre sozinho: "Juntar" leva a Adicionar, não a um juntar com ninguém
+      const sozinho = await pg.evaluate(async () => {
+        const fam0 = VOX_LS.get('vox_esp_familia'), pap0 = VOX_LS.get('vox_esp_papel'), me = _espFluxo.chama('eu');
+        VOX_LS.set('vox_esp_familia', JSON.stringify([{ id: me.id, nome: me.nome, tipo: me.tipo, papel: 'base', jeito: 'tudo', vistoEm: Date.now(), mudouEm: Date.now() }]));
+        VOX_LS.set('vox_esp_papel', JSON.stringify({ p: 'mestre', em: Date.now() }));
+        _espOdeSempre(); await new Promise(r => setTimeout(r, 400));
+        const r = { add: !!document.querySelector('#espFluxo [data-esp-fx="spadd"]'), juntar: !!document.querySelector('#espFluxo [data-esp-fx="spjuntar"]') };
+        _espFluxo.fechar(); VOX_LS.set('vox_esp_familia', fam0); VOX_LS.set('vox_esp_papel', pap0); return r;
+      });
+      ok(sozinho.add && !sozinho.juntar, 'mestre sozinho: o botão é "Adicionar aparelho" (' + JSON.stringify(sozinho) + ')');
+      await pg.waitForTimeout(300);
+      // planejar: quem já segue um mestre não toma o lugar dele; mesmo papel dos dois lados vira aviso
+      const pj = await pg.evaluate(async () => {
+        const m = await VoxEsp.medirAqui(), me = m.aparelho.id;
+        return {
+          segue: VoxEsp.planejar({ ...m, papel: 'escravo', mestre: 'aWin', cotaGB: 999 }, { ...m, papel: 'escravo', mestre: null, cotaGB: 0.1, aparelho: { id: 'aWin', tipo: 'computador' } }).baseId,
+          seguidoPorLa: VoxEsp.planejar({ ...m, papel: 'escravo', mestre: null, cotaGB: 0.1 }, { ...m, papel: 'escravo', mestre: me, cotaGB: 999, aparelho: { id: 'aCel2', tipo: 'celular' } }).baseId,
+          doisEscravos: VoxEsp.planejar({ ...m, papel: 'escravo', mestre: null }, { ...m, papel: 'escravo', mestre: null, aparelho: { id: 'aCel3', tipo: 'celular' } }).conflito,
+          doisMestres: VoxEsp.planejar({ ...m, papel: 'mestre', mestre: null }, { ...m, papel: 'mestre', mestre: null, aparelho: { id: 'aCel4', tipo: 'celular' } }).conflito,
+          temCampo: 'mestre' in m
+        };
+      });
+      ok(pj.temCampo && pj.segue === 'aWin' && pj.seguidoPorLa === 'aqui' && pj.doisEscravos === 'escravos' && pj.doisMestres === 'mestres', 'planejar respeita quem segue quem e avisa quando os dois têm o mesmo papel (' + JSON.stringify(pj) + ')');
+      // a família se espalha: o Android fica sabendo do mestre pelo iPhone; um estranho não põe ninguém
+      const fm = await pg.evaluate(() => {
+        if (!window._espMotor || !_espMotor._espFamiliaMisturar) return { sem: true };
+        const fam0 = VOX_LS.get('vox_esp_familia'), fora0 = VOX_LS.get('vox_esp_fora'), me = _espFluxo.chama('eu');
+        const foraAntes = fora0; VOX_LS.set('vox_esp_fora', '[]');
+        VOX_LS.set('vox_esp_familia', JSON.stringify([{ id: me.id, nome: me.nome, tipo: 'celular', papel: 'membro', jeito: 'tudo', vistoEm: 1, mudouEm: 1 }, { id: 'aIph', nome: 'iPhone', tipo: 'celular', papel: 'membro', jeito: 'tudo', vistoEm: 1, mudouEm: 1 }]));
+        const win = { id: 'aWin', nome: 'Windows', tipo: 'computador', papel: 'base', jeito: 'tudo', mudouEm: Date.now() };
+        _espMotor._espFamiliaMisturar([win, { id: 'aIph', nome: 'iPhone', tipo: 'celular', papel: 'membro', mudouEm: Date.now() }], 'zzEstranho');
+        const doEstranho = JSON.parse(VOX_LS.get('vox_esp_familia')).some(x => x.id === 'aWin');
+        _espMotor._espFamiliaMisturar([win], 'aIph');
+        const l = JSON.parse(VOX_LS.get('vox_esp_familia')), w = l.find(x => x.id === 'aWin');
+        VOX_LS.set('vox_esp_familia', fam0); if (foraAntes == null) VOX_LS.remove && VOX_LS.remove('vox_esp_fora'); else VOX_LS.set('vox_esp_fora', foraAntes);
+        return { doEstranho, doIphone: !!w, base: w && w.papel, foraAntes };
+      });
+      ok(!fm.sem && !fm.doEstranho && fm.doIphone && fm.base === 'base', 'a família se espalha: quem é da família conta do mestre novo; um estranho não (' + JSON.stringify(fm) + ')');
       // inglês
-      const en = await pg.evaluate(() => { const ks = ['Mestre ou escravo?', 'Este aparelho é o mestre de todos', 'Este aparelho segue o mestre (escravo)', 'Aparelhos da família', 'Trocar aparelho', 'Procurar aparelho', 'mestre', 'escravo', 'Este aparelho mostra o QR', 'Este aparelho lê o QR']; return ks.filter(k => !I18N_EN[k]); });
+      const en = await pg.evaluate(() => { const ks = ['Falta ligar ao mestre', 'Ligar ao mestre', 'Copiar tudo do mestre de novo', 'Mestre · manda tudo', 'A cópia parou', 'Confirmar e copiar', 'Mestre ou escravo?', 'Este aparelho é o mestre de todos', 'Este aparelho segue o mestre (escravo)', 'Aparelhos da família', 'Trocar aparelho', 'Procurar aparelho', 'mestre', 'escravo', 'Este aparelho mostra o QR', 'Este aparelho lê o QR']; return ks.filter(k => !I18N_EN[k]); });
       ok(!en.length, 'frases novas com tradução em inglês' + (en.length ? ': faltam ' + en.join(', ') : ''));
       } catch (e) {
         if (/has been closed|Target crashed|crash/i.test(String(e && e.message || e))) caiu = true;
