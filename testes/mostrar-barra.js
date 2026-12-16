@@ -131,7 +131,8 @@ async function rodar(motor, url) {
   ok('conta em notas também no Diário', B.num.diario === '4' && B.num.reuniao === '1' && B.num.blog === '4', B.num);
   ok('a alça segura o dedo; o resto deixa a barra correr', B.alcaToque === 'none', B.alcaToque);
   ok('o "+" no fim diz quantos tipos estão guardados', B.mais === '+8', B.mais);
-  await pg.evaluate(() => { const c = document.querySelector('#lzDio .lz-corre'); c.scrollLeft = c.scrollWidth; }); await espera(300);
+  const rolou = await pg.evaluate(() => new Promise(res => { const c = document.querySelector('#lzDio .lz-corre'); let n = 0; const f = () => n++; c.addEventListener('scroll', f); c.scrollLeft = c.scrollWidth; setTimeout(() => { c.removeEventListener('scroll', f); const j = c.parentElement; res({ eventos: n, sl: c.scrollLeft, max: c.scrollWidth - c.clientWidth, cw: c.clientWidth, jw: j.clientWidth, jcls: j.className }); }, 400); }));
+  console.log('  (rolagem: ' + JSON.stringify(rolou) + ')');
   B = await barra('#lzDio');
   ok('correndo até o fim, a borda esmaecida passa para a esquerda', B.ml === '34px' && B.mr === '0px', B);
   await pg.evaluate(() => { document.querySelector('#lzDio .lz-corre').scrollLeft = 0; }); await espera(200);
