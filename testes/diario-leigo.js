@@ -98,6 +98,8 @@ function servidor() {
     await foto('selado');
     ok(await ver(s => !!_dioLer(document.querySelector(s)).selado && !!document.querySelector(s + ' .dio-carimbo'), nota), 'segurar sela o dia com o carimbo');
     // 5. A coleção que só sobe e os dias
+    // O número sobe de 0 numa animação curta depois do selo: espera ela acabar (CI lenta).
+    await page.waitForFunction(() => /1 dia falado/.test(document.querySelector('#dioTopo .dio-cole')?.innerText.replace(/\s+/g, ' ') || '') && /1 página selada/.test(document.querySelector('#dioTopo .dio-cole')?.innerText.replace(/\s+/g, ' ') || ''), null, { timeout: 5000 }).catch(() => {});
     const cole = await ver(() => document.querySelector('#dioTopo .dio-cole')?.innerText.replace(/\s+/g, ' ') || '');
     ok(/1 dia falado/.test(cole) && /1 página selada/.test(cole), 'a coleção conta o dia: ' + cole);
     ok(!/sequência/i.test(await ver(() => document.body.innerText)), 'nenhuma "sequência" para quebrar');
