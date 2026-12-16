@@ -59447,10 +59447,17 @@ function _lzCorAtras(r){
   for(let i=cam.length-1;i>=0;i--){const c=cam[i];o=[0,1,2].map(k=>c[k]*c[3]+o[k]*(1-c[3]))}
   return 'rgb('+o.map(v=>Math.round(v)).join(',')+')';
 }
-function _lzBorda(r){
+// Mostra a pílula inteira e acerta a borda esmaecida sem esperar o aviso de rolagem
+// (no WebKit ele pode não vir quando quem rola é o próprio app).
+function _lzMostraPil(b){
+  try{b.scrollIntoView({block:'nearest',inline:'nearest'})}catch(e){}
+  const r=b.closest('.lz-trilho');if(!r)return;
+  requestAnimationFrame(()=>_lzBorda(r));setTimeout(()=>_lzBorda(r),400);
+}
+function _lzBorda(r,pos){
   const c=r&&r.querySelector('.lz-corre');if(!c)return;
   if(!r._lzCorOk&&r.offsetWidth){r._lzCorOk=1;try{r.style.setProperty('--lz-borda',_lzCorAtras(r))}catch(e){}}
-  const sl=c.scrollLeft,max=c.scrollWidth-c.clientWidth;
+  const sl=pos==null?c.scrollLeft:pos,max=c.scrollWidth-c.clientWidth;
   const j=c.parentElement,e=sl>2,d=sl<max-2;
   if(j&&j.classList.contains('lz-e')!==e)j.classList.toggle('lz-e',e);
   if(j&&j.classList.contains('lz-d')!==d)j.classList.toggle('lz-d',d);
@@ -59557,7 +59564,7 @@ function _lzMover(esc,k,dir){
   const nova=v.slice();nova.splice(i,1);nova.splice(j,0,k);
   _lzAplicaOrdemVisivel(nova,k);_lzRepintaTodas();
   const b=document.querySelector('.lz-trilho[data-esc="'+esc+'"] button[data-v="'+k+'"]');
-  if(b){b.focus();try{b.scrollIntoView({block:'nearest',inline:'nearest'})}catch(e){}if(!_voxReduzMov())_jz(b,'lz-tic',160)}
+  if(b){b.focus();_lzMostraPil(b);if(!_voxReduzMov())_jz(b,'lz-tic',160)}
   _lzPosAnuncia(esc,k);
 }
 function _lzDrSobe(){
@@ -59572,7 +59579,7 @@ function _lzDrSobe(){
 }
 function _lzDrMove(){
   const d=_lzDr;if(!d||!d.on)return;const me=d.sl[d.idx];
-  let dx=(d.x-d.x0)+(d.corre.scrollLeft-d.sx0);dx=Math.max(-me.l,Math.min(d.fw-me.l-me.w,dx));d.dx=dx;
+  let dx=(d.x-d.x0)+(d.v-d.sx0);dx=Math.max(-me.l,Math.min(d.fw-me.l-me.w,dx));d.dx=dx;
   d.btn.style.transform=d.red?`translateX(${dx}px)`:`translate(${dx}px,-3px) scale(1.08) rotate(-1.5deg)`;
   // Troca de lugar quando a ponta que vai na frente passa do meio da vizinha.
   const c=dx<0?me.l+dx:dx>0?me.l+me.w+dx:me.l+me.w/2;let alvo=0;d.sl.forEach((s,i)=>{if(i!==d.idx&&s.l+s.w/2<c)alvo++});
@@ -59584,7 +59591,10 @@ function _lzDrRola(){
   const d=_lzDr;if(!d||!d.on)return;
   const R=d.corre.getBoundingClientRect(),z=56;let v=0;
   if(d.x<R.left+z)v=-16*Math.pow(Math.min(1,(R.left+z-d.x)/z),2);else if(d.x>R.right-z)v=16*Math.pow(Math.min(1,(d.x-(R.right-z))/z),2);
-  if(v){const a=d.corre.scrollLeft;d.corre.scrollLeft=a+v;if(d.corre.scrollLeft!==a){_lzDrMove();_lzBorda(d.r)}}
+  // A barra corre num trilho à parte no WebKit (é o que deixa o dedo correr no iPhone): a posição
+  // lida de volta pode atrasar. O arrasto conta sozinho quanto já correu.
+  if(v){const max=Math.max(0,d.corre.scrollWidth-d.corre.clientWidth),nv=Math.max(0,Math.min(max,d.v+v));
+    if(nv!==d.v){d.v=nv;d.corre.scrollLeft=nv;_lzDrMove();_lzBorda(d.r,nv)}}
   d.raf=requestAnimationFrame(_lzDrRola);
 }
 function _lzDrSolta(cancela){
@@ -59609,7 +59619,7 @@ document.addEventListener('pointerdown',e=>{
   const btn=a.closest('button[data-v]'),r=a.closest('.lz-trilho');if(!btn||!r)return;
   e.preventDefault();
   const corre=r.querySelector('.lz-corre');
-  _lzDr={r,esc:r.dataset.esc,k:btn.dataset.v,btn,alca:a,corre,x0:e.clientX,x:e.clientX,sx0:corre.scrollLeft,pid:e.pointerId,on:false};
+  _lzDr={r,esc:r.dataset.esc,k:btn.dataset.v,btn,alca:a,corre,x0:e.clientX,x:e.clientX,sx0:corre.scrollLeft,v:corre.scrollLeft,pid:e.pointerId,on:false};
   _lzDr.t=setTimeout(_lzDrSobe,110);
   try{a.setPointerCapture(e.pointerId)}catch(x){}
 },true);
@@ -59623,9 +59633,9 @@ document.addEventListener('click',e=>{if(e.target&&e.target.closest&&e.target.cl
 document.addEventListener('scroll',e=>{const c=e.target;if(c&&c.classList&&c.classList.contains('lz-corre'))_lzBorda(c.closest('.lz-trilho'))},true);
 document.addEventListener('wheel',e=>{
   const c=e.target&&e.target.closest&&e.target.closest('.lz-corre');if(!c||c.scrollWidth<=c.clientWidth+1)return;
-  if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){const a=c.scrollLeft;c.scrollLeft+=e.deltaY;if(c.scrollLeft!==a)e.preventDefault()}
+  if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){const a=c.scrollLeft,max=c.scrollWidth-c.clientWidth,nv=Math.max(0,Math.min(max,a+e.deltaY));if(nv!==a){c.scrollLeft=nv;e.preventDefault();_lzBorda(c.closest('.lz-trilho'),nv)}}
 },{passive:false});
-document.addEventListener('focusin',e=>{const b=e.target;if(b&&b.closest&&b.closest('.lz-corre'))try{b.scrollIntoView({block:'nearest',inline:'nearest'})}catch(x){}});
+document.addEventListener('focusin',e=>{const b=e.target;if(b&&b.closest&&b.closest('.lz-corre'))_lzMostraPil(b)});
 var _lzLargW=innerWidth;addEventListener('resize',()=>{if(innerWidth===_lzLargW)return;_lzLargW=innerWidth;document.querySelectorAll('.lz-trilho').forEach(r=>{if(r.offsetWidth){_lzInd(r);_lzBorda(r)}})});
 
 // ── Plano 44, fase 4: a gaveta "+" ──
@@ -59684,7 +59694,7 @@ function _lzGavBarra(k){
   _lzGuardaBarra(b);_lzRepintaTodas();_lzGavPinta([k,'.lz-gav-na']);
   const li=document.querySelector('#lzGav li[data-k="'+k+'"]');if(li&&!_voxReduzMov())_jz(li,'lz-mola',300);
   const pil=document.querySelector('.lz-trilho[data-esc="'+(_lzGav&&_lzGav.esc)+'"] button[data-v="'+k+'"]');
-  if(on&&pil&&!pil.hidden){try{pil.scrollIntoView({block:'nearest',inline:'nearest'})}catch(e){}if(!_voxReduzMov())_jz(pil,'lz-trava',380)}
+  if(on&&pil&&!pil.hidden){_lzMostraPil(pil);if(!_voxReduzMov())_jz(pil,'lz-trava',380)}
   _lzAnuncia(on?t('{a} na barra').replace('{a}',_lzNome(k)):t('{a} guardado na gaveta').replace('{a}',_lzNome(k)));
 }
 function _lzPadrao(){
@@ -59715,7 +59725,7 @@ function _lzDicaTalvez(r){
   _lzDicaJa=true;try{localStorage.setItem('vox_lente_dica','1')}catch(e){}
   setTimeout(()=>{
     const b=vis[2];if(!b.isConnected||!b.offsetWidth||document.getElementById('lzGav'))return;
-    try{b.scrollIntoView({block:'nearest',inline:'nearest'})}catch(e){}
+    _lzMostraPil(b);
     const a=b.querySelector('.lz-alca');if(a&&!_voxReduzMov())_jz(a,'lz-balanca',900);
     const R=(a||b).getBoundingClientRect(),d=document.createElement('div');d.className='lz-dica';d.setAttribute('role','status');
     d.textContent=t('Puxe pelos pontinhos para mudar a ordem');document.body.appendChild(d);

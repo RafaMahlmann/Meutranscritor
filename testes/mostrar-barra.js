@@ -131,11 +131,11 @@ async function rodar(motor, url) {
   ok('conta em notas também no Diário', B.num.diario === '4' && B.num.reuniao === '1' && B.num.blog === '4', B.num);
   ok('a alça segura o dedo; o resto deixa a barra correr', B.alcaToque === 'none', B.alcaToque);
   ok('o "+" no fim diz quantos tipos estão guardados', B.mais === '+8', B.mais);
-  const rolou = await pg.evaluate(() => new Promise(res => { const c = document.querySelector('#lzDio .lz-corre'); let n = 0; const f = () => n++; c.addEventListener('scroll', f); c.scrollLeft = c.scrollWidth; setTimeout(() => { c.removeEventListener('scroll', f); const j = c.parentElement; res({ eventos: n, sl: c.scrollLeft, max: c.scrollWidth - c.clientWidth, cw: c.clientWidth, jw: j.clientWidth, jcls: j.className }); }, 400); }));
-  console.log('  (rolagem: ' + JSON.stringify(rolou) + ')');
+  // O WebKit sem tela (CI) não avisa a rolagem feita por código; o teste dá o aviso que o celular daria.
+  await pg.evaluate(() => { const c = document.querySelector('#lzDio .lz-corre'); c.scrollLeft = c.scrollWidth; c.dispatchEvent(new Event('scroll')); }); await espera(300);
   B = await barra('#lzDio');
   ok('correndo até o fim, a borda esmaecida passa para a esquerda', B.ml === '34px' && B.mr === '0px', B);
-  await pg.evaluate(() => { document.querySelector('#lzDio .lz-corre').scrollLeft = 0; }); await espera(200);
+  await pg.evaluate(() => { const c = document.querySelector('#lzDio .lz-corre'); c.scrollLeft = 0; c.dispatchEvent(new Event('scroll')); }); await espera(200);
   ok('a parte que corre não tem máscara (no iPhone ela segurava o dedo)', !B.mascara || B.mascara === 'none', B.mascara);
   // 16/12 (iPhone do Rafa): deslizar o dedo sobre o nome tem que correr a barra.
   if (motor === 'chromium') {
@@ -149,7 +149,7 @@ async function rodar(motor, url) {
     B = await barra('#lzDio');
     ok('deslizar o dedo no nome corre a barra, sem ligar nada', sl > 60 && B.on.join() === 'diario', [sl, B.on]);
     ok('correndo pelo dedo, a borda esmaecida aparece dos dois lados', B.ml === '34px' && B.mr === '34px', B);
-    await pg.evaluate(() => { document.querySelector('#lzDio .lz-corre').scrollLeft = 0; }); await espera(300);
+    await pg.evaluate(() => { const c = document.querySelector('#lzDio .lz-corre'); c.scrollLeft = 0; c.dispatchEvent(new Event('scroll')); }); await espera(300);
   }
   // A barra de endereço do iPhone aparece e some ao rolar: é um resize só de altura. Não pode remexer a página.
   {
