@@ -104,7 +104,7 @@ async function rodar(motor, url) {
     const pil = [...r.querySelectorAll('.lz-faixa button[data-v]')].filter(b => !b.hidden);
     return { ordem: pil.map(b => b.dataset.v), on: pil.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.v),
       num: Object.fromEntries(pil.map(b => [b.dataset.v, b.querySelector('b').textContent])), zero: pil.filter(b => b.classList.contains('lz-zero')).map(b => b.dataset.v),
-      todosFora: !!todos && !c.contains(todos), corre: c.scrollWidth > c.clientWidth + 1, mr: c.style.getPropertyValue('--lz-mr'), ml: c.style.getPropertyValue('--lz-ml'), sl: Math.round(c.scrollLeft),
+      todosFora: !!todos && !c.contains(todos), corre: c.scrollWidth > c.clientWidth + 1, mr: c.parentElement.classList.contains('lz-d') ? '34px' : '0px', ml: c.parentElement.classList.contains('lz-e') ? '34px' : '0px', mascara: getComputedStyle(c).webkitMaskImage || getComputedStyle(c).maskImage || 'none', sl: Math.round(c.scrollLeft),
       gotas: r.querySelectorAll('.lz-gota').length, ponte: !r.querySelector('.lz-ponte').hidden, mais: r.querySelector('.lz-mais')?.textContent.trim(),
       alcaToque: getComputedStyle(r.querySelector('.lz-alca')).touchAction, frase: r.parentElement.querySelector('.lz-p')?.textContent };
   }, sel);
@@ -135,6 +135,29 @@ async function rodar(motor, url) {
   B = await barra('#lzDio');
   ok('correndo até o fim, a borda esmaecida passa para a esquerda', B.ml === '34px' && B.mr === '0px', B);
   await pg.evaluate(() => { document.querySelector('#lzDio .lz-corre').scrollLeft = 0; }); await espera(200);
+  ok('a parte que corre não tem máscara (no iPhone ela segurava o dedo)', !B.mascara || B.mascara === 'none', B.mascara);
+  // 16/12 (iPhone do Rafa): deslizar o dedo sobre o nome tem que correr a barra.
+  if (motor === 'chromium') {
+    await pg.locator('#lzDio .lz-trilho').scrollIntoViewIfNeeded(); await espera(300);
+    const bx = await pg.locator(nome('#lzDio', 'blog')).boundingBox(), cdp = await ctx.newCDPSession(pg);
+    const x0 = bx.x + bx.width / 2, y = bx.y + bx.height / 2;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] });
+    for (let i = 1; i <= 10; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 - i * 18, y }] }); await espera(16); }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await espera(600);
+    const sl = await pg.evaluate(() => document.querySelector('#lzDio .lz-corre').scrollLeft);
+    B = await barra('#lzDio');
+    ok('deslizar o dedo no nome corre a barra, sem ligar nada', sl > 60 && B.on.join() === 'diario', [sl, B.on]);
+    ok('correndo pelo dedo, a borda esmaecida aparece dos dois lados', B.ml === '34px' && B.mr === '34px', B);
+    await pg.evaluate(() => { document.querySelector('#lzDio .lz-corre').scrollLeft = 0; }); await espera(300);
+  }
+  // A barra de endereço do iPhone aparece e some ao rolar: é um resize só de altura. Não pode remexer a página.
+  {
+    const vp = pg.viewportSize();
+    await pg.evaluate(() => { window.__mx = 0; window.__mo = new MutationObserver(l => { l.forEach(x => { if (x.target.closest && x.target.closest('#cardsList,.lz-trilho')) window.__mx++; }); }); window.__mo.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['style', 'class'] }); });
+    for (const h of [vp.height - 50, vp.height, vp.height - 50, vp.height]) { await pg.setViewportSize({ width: vp.width, height: h }); await espera(450); }
+    const mx = await pg.evaluate(() => { window.__mo.disconnect(); return window.__mx; });
+    ok('só a altura mudando (barra de endereço), as páginas e a barra ficam quietas', mx === 0, mx);
+  }
   await foto('barra-corre');
 
   // +N com fixo, +0 apagado, gotas
