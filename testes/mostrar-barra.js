@@ -119,7 +119,10 @@ async function rodar(motor, url) {
     const x0 = a.x + a.width / 2, y0 = a.y + a.height / 2, x1 = c.x + 8;
     await pg.mouse.move(x0, y0); await pg.mouse.down(); await espera(60);
     for (let i = 1; i <= 12; i++) { await pg.mouse.move(x0 + (x1 - x0) * i / 12, y0); await espera(30); }
-    await espera(1400); await pg.mouse.move(x1 - 2, y0); await espera(200); await pg.mouse.up(); await espera(700);
+    const sl0 = await pg.evaluate(s => Math.round(document.querySelector(s + ' .lz-corre').scrollLeft), sel);
+    await espera(1400); const sl1 = await pg.evaluate(s => Math.round(document.querySelector(s + ' .lz-corre').scrollLeft), sel);
+    await pg.mouse.move(x1 - 2, y0); await espera(200); await pg.mouse.up(); await espera(700);
+    return { rolagemAntes: sl0, rolagemNaBorda: sl1 };
   };
 
   // ── Fase 2: a barra que corre ──
@@ -178,9 +181,9 @@ async function rodar(motor, url) {
   await pg.locator('#lzDio button[data-v="blog"] .lz-alca').click(); await espera(500);
   B = await barra('#lzDio');
   ok('tocar na alça não liga nem desliga', B.on.join() === 'diario', B.on);
-  await arrastaPraFrente('#lzDio', 'reuniao');
+  const arr = await arrastaPraFrente('#lzDio', 'reuniao');
   B = await barra('#lzDio');
-  ok('pegar Reunião pelos pontinhos e levar até a frente', B.ordem[0] === 'reuniao', B.ordem);
+  ok('pegar Reunião pelos pontinhos e levar até a frente', B.ordem[0] === 'reuniao', [B.ordem, arr]);
   ok('soltar não vira toque (Reunião não ligou)', B.on.join() === 'diario', B.on);
   const guardada = await pg.evaluate(() => JSON.parse(localStorage.getItem('vox_lente_ordem') || '[]'));
   ok('a ordem fica guardada', guardada[0] === 'reuniao', guardada);
