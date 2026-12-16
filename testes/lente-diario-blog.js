@@ -101,14 +101,19 @@ async function rodar(motor, url) {
   await espera(1200);
 
   // ── ajudantes da lente ──
+  // Plano 44: Todos fica parado no começo; os tipos correm numa faixa; cada trecho de ligados tem uma gota.
+  // n = "Diário,Blog,Todos" (contas em notas); indOk = cada pílula ligada coberta por uma gota (ou Todos pintado).
   const lente = sel => pg.evaluate(sel => {
     const r = document.querySelector(sel + ' .lz-trilho'); if (!r) return null;
-    const on = [...r.querySelectorAll('button[aria-pressed="true"]')];
-    const ind = r.querySelector('.lz-ind').getBoundingClientRect();
-    const x0 = Math.min(...on.map(b => b.getBoundingClientRect().left)), x1 = Math.max(...on.map(b => b.getBoundingClientRect().right));
+    const on = [...r.querySelectorAll('button[data-v][aria-pressed="true"]')];
+    const conta = {}; r.querySelectorAll('button[data-v]').forEach(b => { conta[b.dataset.v] = b.querySelector('b')?.textContent; });
+    const gotas = [...r.querySelectorAll('.lz-gota')].map(g => g.getBoundingClientRect());
+    const todosOn = on.some(b => b.dataset.v === 'todos');
+    const indOk = todosOn ? getComputedStyle(r.querySelector('.lz-todos')).backgroundColor !== 'rgba(0, 0, 0, 0)' && gotas.length === 0
+      : on.every(b => { const q = b.getBoundingClientRect(); return gotas.some(g => g.left <= q.left + 2 && g.right >= q.right - 2); });
     const box = r.closest('.lz-dio,.lz-blog,.lz-mapa');
-    return { vis: !!box && !box.hidden, on: on.map(b => b.dataset.v), fixo: [...r.querySelectorAll('.lz-fixo')].map(b => b.dataset.v), n: [...r.querySelectorAll('button b')].map(b => b.textContent),
-      frase: box && box.querySelector('.lz-p')?.textContent, indOk: Math.abs(ind.left - x0) < 3 && Math.abs(ind.right - x1) < 3, cabe: r.scrollWidth <= r.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1 };
+    return { vis: !!box && !box.hidden, on: on.map(b => b.dataset.v).filter(v => v !== 'todos').concat(todosOn ? ['todos'] : []), fixo: [...r.querySelectorAll('.lz-fixo')].map(b => b.dataset.v), n: [conta.diario, conta.blog, conta.todos], conta,
+      frase: box && box.querySelector('.lz-p')?.textContent, indOk, cabe: r.scrollWidth <= r.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1 };
   }, sel);
   const um = async (sel, v) => { await pg.locator(sel + ' .lz-trilho button[data-v="' + v + '"]').click(); await espera(700); };
   const dois = async (sel, v) => { await pg.locator(sel + ' .lz-trilho button[data-v="' + v + '"]').dblclick(); await espera(700); };
@@ -122,7 +127,7 @@ async function rodar(motor, url) {
   // ── Diário ──
   await tocaTile('Diário');
   let d = await dio(), L = await lente('#lzDio');
-  ok('Diário abre em "Diário" (Diário · Blog · Todos)', L && L.vis && L.on.join() === 'diario' && L.n.join(',') === '4,3,6', L);
+  ok('Diário abre em "Diário" (Todos · Diário · Blog…, contas em notas)', L && L.vis && L.on.join() === 'diario' && L.n.join(',') === '4,3,9', L);
   ok('mostra só as 4 notas do diário, sem selo', d.vis.length === 4 && d.vis.every(n => DIO4.includes(n)) && d.selos.length === 0, d);
   ok('"dias falados" acompanha (4)', d.dias === '4', d.dias);
   ok('dica de dois toques à vista', /duas vezes/.test(L.frase), L.frase);
@@ -228,12 +233,12 @@ async function rodar(motor, url) {
   });
   ok('fase 1: catálogo com os 14 tipos', f1.tipos === 14, f1.tipos);
   ok('fase 1: só Reunião mostra as 2 reuniões (Mural e Blog)', f1.reuniao.n === 2 && f1.reuniao.resumo === 'só reunião', f1.reuniao);
-  ok('fase 1: Blog fixo + Reunião soma sem contar duas vezes (4 + 1)', f1.uniao.n === 5 && f1.uniao.frase === 'Blog fixo + Reunião.', f1.uniao);
+  ok('fase 1: Blog fixo + Reunião soma sem contar duas vezes (4 + 1)', f1.uniao.n === 5 && f1.uniao.frase === 'Blog fixo + Reunião: 5 notas.', f1.uniao);
   ok('fase 1: Fixadas lê o alfinete da nota', f1.fixada.n === 1, f1.fixada);
   ok('fase 1: guardado de antes com chave estranha não quebra', f1.velho.s.join() === 'diario' && f1.velho.f === '', f1.velho);
   ok('fase 1: com fixo, tocar liga e desliga da lista', f1.tocaSoma.join() === 'diario,reuniao' && f1.tocaTira.join() === 'diario', [f1.tocaSoma, f1.tocaTira]);
   ok('fase 1: Com foto não vale no Blog; Consulta só com ofício', f1.bgSemFoto && f1.semOficio && f1.comOficio, f1);
-  ok('fase 1: a barra continua Diário · Blog · Todos, e o selo diz Mural', f1.barra.length === 1 && f1.barra[0] === 'diario,blog,todos' && f1.selo, f1.barra);
+  ok('plano 44: a barra é Todos · Diário · Blog · Comuns · Reunião · Entrevista · +, e o selo diz Mural', f1.barra.length === 1 && f1.barra[0] === 'todos,diario,blog,geral,reuniao,entrevista,' && f1.selo, f1.barra);
 
   ok('sem erro na página', erros.length === 0, erros);
   await b.close();
