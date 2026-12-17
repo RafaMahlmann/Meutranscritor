@@ -765,6 +765,48 @@ async function juntarWindows({ A, B, ok }) {
   ok(ra2.ok && rb2.ok && JSON.stringify(a2.textos) === JSON.stringify(a.textos) && JSON.stringify(b2.textos) === JSON.stringify(b.textos) && JSON.stringify(a2.mundos) === JSON.stringify(a.mundos), 'atualizar de novo não muda nada (nem "(3)", nem pasta repetida)');
 }
 
+// 17/12 (pedido do Rafa): o Espelho criou "Blog (2)"; o Windows junta os dois
+// Blogs pela Galáxia. Nada se perde, e o próximo Atualizar não devolve o
+// "Blog (2)": no iPhone ele vai para a lixeira, marcado como juntado.
+async function entrarMundo(X, id) {
+  await X.ver(i => { VOX_LS.set('vox_mundo_ativo', i); return true; }, id);
+  await X.page.reload();
+  await X.page.waitForFunction(() => typeof addCard === 'function' && Array.isArray(_historyCache), null, { timeout: 30000 });
+  await X.page.waitForTimeout(1500);
+}
+async function juntarMundos({ A, B, ok }) {
+  await A.ver(() => { const e = VoxEsp.eu(); VoxEsp.tornarBase(e.id); return true; });
+  for (const [X, id] of [[A, 'mBA'], [B, 'mBB']]) await X.ver(i => { const l = _mundosLista(); l.push({ id: i, nome: 'Blog', desc: '', criado: Date.now() }); _mundosSalvar(l); return true; }, id);
+  await entrarMundo(A, 'mBA');
+  await A.semear({ pastas: [{ id: 'fIA', nome: 'Ideias' }], cards: [{ texto: 'Post do Windows\num', pasta: 'fIA' }, { texto: 'Igual\nnos dois', dt: '2026-01-05T10:00:00.000Z' }] });
+  await entrarMundo(B, 'mBB');
+  await B.semear({ pastas: [{ id: 'fIB', nome: 'Ideias' }, { id: 'fVB', nome: 'Viagem' }], cards: [{ texto: 'Ideia do iPhone', pasta: 'fIB' }, { texto: 'Roteiro\nLisboa', pasta: 'fVB' }, { texto: 'Solta do iPhone' }, { texto: 'Igual\nnos dois', dt: '2026-01-05T10:00:00.000Z' }] });
+  await entrarMundo(B, 'm1');
+  ok(await conectar(A, B), 'encontro');
+  let [ra, rb] = await Promise.all([A.ver(() => VoxEsp.atualizar()), B.ver(() => VoxEsp.atualizar())]);
+  ok(ra.ok && rb.ok, 'primeiro Atualizar');
+  const nomes = X => X.ver(() => _mundosLista().filter(m => m.id === 'mBA' || m.id === 'mBB').map(m => m.id + ':' + m.nome + (m.del ? ':lixeira' : '')).sort());
+  const nA = await nomes(A), nB = await nomes(B);
+  ok(JSON.stringify(nA) === '["mBA:Blog","mBB:Blog (2)"]' && JSON.stringify(nB) === JSON.stringify(nA), `o Espelho criou o "Blog (2)" nos dois: ${nA} | ${nB}`);
+  const jr = await A.ver(async () => { const r = await _mundoJuntar('mBB', 'mBA'); return { ok: r.ok, aqui: r.aqui, iguais: r.r && r.r.iguais, somadas: r.r && r.r.somadas }; });
+  ok(jr.ok && jr.aqui && jr.iguais === 1 && jr.somadas === 1, `juntar no Windows: ${JSON.stringify(jr)}`);
+  const blogA = await A.ver(() => { saveHistory(); return { textos: _historyCache.filter(x => !x.del).map(x => x.text.split('\n')[0]), pastas: folders.map(f => f.name).sort() }; });
+  const tudo = ['Post do Windows', 'Igual', 'Ideia do iPhone', 'Roteiro', 'Solta do iPhone'];
+  ok(tudo.every(t => blogA.textos.filter(x => x === t).length === 1) && JSON.stringify(blogA.pastas) === '["Ideias","Viagem"]', `Blog no Windows depois de juntar: ${JSON.stringify(blogA)}`);
+  ok(await conectar(A, B), 'encontro de novo');
+  [ra, rb] = await Promise.all([A.ver(() => VoxEsp.atualizar()), B.ver(() => VoxEsp.atualizar())]);
+  ok(ra.ok && rb.ok, 'Atualizar depois de juntar');
+  const mB = await B.ver(() => _mundosLista().filter(m => m.id === 'mBB')[0]);
+  ok(mB && mB.del && mB.juntadoEm === 'mBA', `no iPhone o "Blog (2)" foi para a lixeira, marcado como juntado: ${JSON.stringify(mB)}`);
+  const mA = await A.ver(() => _mundosLista().filter(m => m.id === 'mBB')[0]);
+  ok(mA && mA.del && mA.juntadoEm === 'mBA', 'no Windows ele continua na lixeira: o iPhone não devolveu');
+  const blogA2 = await A.ver(() => { saveHistory(); return _historyCache.filter(x => !x.del).map(x => x.text.split('\n')[0]); });
+  ok(tudo.every(t => blogA2.filter(x => x === t).length === 1) && blogA2.length === blogA.textos.length, `o Atualizar não duplicou nada no Blog do Windows: ${blogA2}`);
+  await entrarMundo(B, 'mBA');
+  const blogB = await B.ver(() => { saveHistory(); return _historyCache.filter(x => !x.del).map(x => x.text.split('\n')[0]); });
+  ok(tudo.every(t => blogB.filter(x => x === t).length === 1), `o Blog do iPhone ficou com tudo, sem repetir: ${blogB}`);
+}
+
 async function arquivoVox({ A, B, ok }) {
   await semearBase(A);
   const g = await fotoGrande(A, 'fEsp1', 'Planta grande.', 1200);
@@ -1165,6 +1207,7 @@ const TESTES_ESP = [
   ['M12/M13: recorte, jeito e trazer ao tocar', recorteETrazer],
   ['M15-M18: Atualizar, juntar, lixeira, rascunho', atualizarJuntar],
   ['v2 6/11: juntar do jeito do Windows', juntarWindows],
+  ['17/12: juntar mundos (o "Blog (2)" não volta)', juntarMundos],
   ['v2 9/11: a mais nova vence', maisNovaVence],
   ['v2 10/11: aparelho de confiança', confianca],
   ['v2 11/11: chaves pelo Espelho', chavesPeloEspelho],
