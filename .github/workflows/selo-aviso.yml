@@ -1,0 +1,42 @@
+# Selo de publicação (Blindagem 9/10, 17/12/2026): toda vez que a lista de
+# endereços permitidos ou a política de segurança (CSP) combinada muda na main,
+# abre um aviso (issue) para o Rafa, que chega por e-mail. Assim, mesmo quem
+# tiver acesso à conta não consegue liberar um endereço novo em silêncio.
+name: Aviso do selo
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - testes/enderecos_permitidos.txt
+      - testes/csp_combinada.txt
+      - testes/enderecos.js
+      - .github/workflows/static.yml
+      - .github/workflows/selo-aviso.yml
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  aviso:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Abrir o aviso
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Alguém mudou o selo de publicação na main (commit ${GITHUB_SHA::7})."
+            echo
+            echo "Se foi você ou uma equipe a seu pedido, pode fechar este aviso."
+            echo "Se você não pediu, isso é um alarme: abra o commit e confira."
+            echo
+            echo '```diff'
+            git diff HEAD~1 HEAD -- testes/enderecos_permitidos.txt testes/csp_combinada.txt testes/enderecos.js .github/workflows/static.yml .github/workflows/selo-aviso.yml | head -80
+            echo '```'
+          } > aviso.md
+          gh issue create --title "Selo: a lista de endereços ou a CSP mudou (${GITHUB_SHA::7})" --body-file aviso.md
