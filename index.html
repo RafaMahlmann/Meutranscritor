@@ -17867,6 +17867,19 @@ let I18N_EN={
 "Conferindo…":"Checking…",
 "Não deu: use a senha.":"Didn't work: use the password.",
 "Trancando…":"Locking…",
+"Licenciado para {e}":"Licensed to {e}",
+"Licença":"License",
+"Tirar deste aparelho":"Remove from this device",
+"Esta licença é conferida aqui mesmo, sem internet e sem passar por ninguém.":"This license is checked right here, offline, without going through anyone.",
+"Tirar a licença deste aparelho?":"Remove the license from this device?",
+"Aqui, o Vox volta pro plano grátis — suas notas, pastas e mundos continuam todos aqui. Você pode colar a mesma licença de novo quando quiser.":"Here, Vox goes back to the free plan — your notes, folders and worlds all stay here. You can paste the same license again whenever you want.",
+"Sim, tirar daqui":"Yes, remove it here",
+"Pronto: a licença saiu deste aparelho.":"Done: the license was removed from this device.",
+"Essa licença venceu em {d}.":"That license expired on {d}.",
+"Essa licença não confere: alguma letra mudou na cópia. Copie de novo, inteira, do e-mail.":"That license doesn't check out: a letter changed when it was copied. Copy it again, whole, from the e-mail.",
+"Essa licença é de uma versão mais nova do Vox. Atualize o app e tente de novo.":"That license is for a newer version of Vox. Update the app and try again.",
+"Atualize o navegador para ativar esta licença.":"Update your browser to activate this license.",
+"Essa licença está incompleta. Copie de novo, inteira, começando por VOX1.":"That license is incomplete. Copy it again, whole, starting with VOX1.",
 // [EQUIPE C] traduções novas entram ACIMA desta linha
 "Temas":"Themes",
 "Tema {n}":"Theme {n}",
@@ -20204,6 +20217,97 @@ function _proLicencaAtiva(){
 // Tudo o que o Pro libera vale com a licença OU durante o presente de Pro.
 function voxPro(){return _proLicencaAtiva()||_presenteAtivo()}
 
+// ── [EQUIPE C] SEGUNDA PORTA DE LICENÇA: "VOX1" do Cofre (blindagem, tarefa 5/10, 17/12/2026) ──
+// Estepe do Freemius: uma licença assinada pelo carimbo-mestre do Rafa
+// (Ed25519), criada no Cofre (ferramenta offline dele) e conferida AQUI, sem
+// servidor nenhum. Contrato: FORMATO_LICENCA.md da pasta 45 (repo privado).
+// Aqui mora só a chave PÚBLICA (o "desenho do carimbo"): com ela dá para
+// conferir, nunca para fabricar. Licença sk_ continua 100% pelo Freemius.
+// m1 = carimbo de produção, colado na tarefa 6/10. Vazio = a porta só abre em teste.
+// Trocar de carimbo (perdeu, vazou, pós-quântico): entra m2 ao lado; m1 sai quando ninguém mais usar.
+const VOX_CARIMBOS={m1:''};
+// Licenças canceladas no Cofre (ele mostra este trecho pronto para colar).
+const VOX_LIC_CANCELADAS=[];
+// t1: carimbo de TESTE, público de propósito (vetores do contrato). Só vale em
+// localhost/127.0.0.1 com ?licencateste=1; no app de verdade é recusado.
+const _VOX_CARIMBO_TESTE='61XHK1viAbd22MdkGv0MxQgtjqU6T4Hhk8gF1-_YP_g';
+function _licVoxCarimbos(){
+  const c=Object.assign({},VOX_CARIMBOS);
+  try{if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&new URLSearchParams(location.search).get('licencateste')==='1')c.t1=_VOX_CARIMBO_TESTE}catch(e){}
+  return c;
+}
+function _licVoxBytes(s){
+  if(!/^[A-Za-z0-9_-]*$/.test(s))throw new Error('b64u');
+  s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';
+  const t=atob(s),b=new Uint8Array(t.length);for(let i=0;i<t.length;i++)b[i]=t.charCodeAt(i);return b;
+}
+function _licVoxCargaOk(c){
+  const D=/^\d{4}-\d{2}-\d{2}$/;
+  return c.v===1&&typeof c.id==='string'&&/^L-[0-9]{6}$/.test(c.id)
+    &&typeof c.em==='string'&&c.em.length>=3&&c.em.length<=200&&c.em.includes('@')
+    &&typeof c.pl==='string'&&/^[a-z]{2,20}$/.test(c.pl)
+    &&(c.ex===null||(typeof c.ex==='string'&&D.test(c.ex)&&!isNaN(Date.parse(c.ex+'T23:59:59.999Z'))))
+    &&typeof c.dt==='string'&&D.test(c.dt);
+}
+// Confere na ordem do contrato. {ok:true,carga} ou {ok:false,motivo}.
+async function _licVoxConferir(txt,agora){
+  const s=String(txt||'').replace(/\s+/g,'');
+  if(!s.startsWith('VOX1.')||s.length>2048)return {ok:false,motivo:'formato'};
+  const p=s.split('.');
+  if(p.length!==3||!p[1]||!p[2])return {ok:false,motivo:'formato'};
+  let c;
+  try{c=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(_licVoxBytes(p[1])))}catch(e){return {ok:false,motivo:'formato'}}
+  if(!c||typeof c!=='object'||Array.isArray(c))return {ok:false,motivo:'formato'};
+  const cs=_licVoxCarimbos();
+  if(typeof c.kid!=='string'||!Object.prototype.hasOwnProperty.call(cs,c.kid)||!cs[c.kid])return {ok:false,motivo:'carimbo_desconhecido'};
+  let selo;try{selo=_licVoxBytes(p[2])}catch(e){return {ok:false,motivo:'selo'}}
+  if(selo.length!==64)return {ok:false,motivo:'selo'};
+  let bate;
+  try{
+    const k=await crypto.subtle.importKey('raw',_licVoxBytes(cs[c.kid]),{name:'Ed25519'},false,['verify']);
+    bate=await crypto.subtle.verify({name:'Ed25519'},k,selo,new TextEncoder().encode('VOX1.'+p[1]));
+  }catch(e){return {ok:false,motivo:'sem_ed25519'}} // navegador sem Ed25519 no WebCrypto
+  if(!bate)return {ok:false,motivo:'selo'};
+  if(!_licVoxCargaOk(c))return {ok:false,motivo:'formato'};
+  if(VOX_LIC_CANCELADAS.includes(c.id))return {ok:false,motivo:'cancelada'};
+  if(c.ex!==null&&(agora||Date.now())>=Date.parse(c.ex+'T23:59:59.999Z')+_PRO_FOLGA_DIAS*864e5)return {ok:false,motivo:'vencida',carga:c};
+  return {ok:true,carga:c};
+}
+async function _licVoxAtivar(txt){
+  const r=await _licVoxConferir(txt);
+  if(!r.ok){const e=new Error(r.motivo);e.motivo=r.motivo;e.carga=r.carga;throw e}
+  const c=r.carga,agora=new Date().toISOString();
+  // expira no formato do Freemius ("Y-m-d H:i:s", UTC): _proLicencaAtiva e a
+  // tela do Pro leem igual, com a mesma folga.
+  _licencaSalvar({origem:'cofre',texto:String(txt).replace(/\s+/g,''),id:c.id,email:c.em,plano:c.pl,kid:c.kid,
+    expira:c.ex?c.ex+' 23:59:59':null,cancelada:false,ativada_em:agora,conferida_em:agora});
+  return _licenca();
+}
+// Reconfere a licença do Cofre guardada (selo, carimbo, canceladas), sem rede.
+async function _licVoxReconferir(l){
+  const r=await _licVoxConferir(l.texto);
+  if(r.ok||r.motivo==='vencida'){l.cancelada=false;delete l.motivo} // vencida: quem decide é a data, com a folga
+  else if(r.motivo!=='sem_ed25519'){l.cancelada=true;l.motivo='vox1_'+r.motivo} // sem Ed25519: não pune, fica como estava
+  l.conferida_em=new Date().toISOString();_licencaSalvar(l);
+  return _licenca();
+}
+function _licVoxErroTexto(e){
+  const m=e&&e.motivo;
+  if(m==='vencida'&&e.carga)return t('Essa licença venceu em {d}.').replace('{d}',_fmtDataCurta(new Date(e.carga.ex+'T12:00:00Z')));
+  if(m==='cancelada')return t('Essa licença foi cancelada.');
+  if(m==='selo')return t('Essa licença não confere: alguma letra mudou na cópia. Copie de novo, inteira, do e-mail.');
+  if(m==='carimbo_desconhecido')return t('Essa licença é de uma versão mais nova do Vox. Atualize o app e tente de novo.');
+  if(m==='sem_ed25519')return t('Atualize o navegador para ativar esta licença.');
+  return t('Essa licença está incompleta. Copie de novo, inteira, começando por VOX1.');
+}
+function _licVoxRemoverPerguntar(){
+  const c=document.querySelector('#proOverlay .ob-body');if(!c)return;
+  c.innerHTML=`<h2 class="ob-h">${t('Tirar a licença deste aparelho?')}</h2>
+    <p class="ob-p">${t('Aqui, o Vox volta pro plano grátis — suas notas, pastas e mundos continuam todos aqui. Você pode colar a mesma licença de novo quando quiser.')}</p>
+    <button class="ob-btn" onclick="_licencaSalvar(null);_proRender('',t('Pronto: a licença saiu deste aparelho.'))">${t('Sim, tirar daqui')}</button>
+    <button class="ob-btn-ghost" onclick="_proRender('')">${t('Voltar')}</button>`;
+}
+
 // ── PRESENTE: dias de Pro pra quem começa (07/10/2026, decisão do Rafa) ──
 // Modelo "reverse trial" (o do Wispr Flow): quem começa ganha o Pro inteiro por
 // alguns dias, sem cartão; depois volta pro grátis sem perder nada. Quantos
@@ -20329,7 +20433,8 @@ async function ativarLicenca(chave,nome){
   return _licenca();
 }
 async function conferirLicenca(){
-  const l=_licenca();if(!l||!l.install_id)return l;
+  const l=_licenca();if(l&&l.origem==='cofre')return _licVoxReconferir(l); // [EQUIPE C] VOX1: confere aqui, sem Freemius
+  if(!l||!l.install_id)return l;
   const q='?uid='+encodeURIComponent(l.uid)+'&license_key='+encodeURIComponent(l.chave);
   try{
     const j=await _fs('/installs/'+encodeURIComponent(l.install_id)+'/license.json'+q);
@@ -20361,7 +20466,10 @@ async function desativarLicenca(){
 }
 // Na abertura: confere de 3 em 3 dias, ou quando o vencimento está perto.
 function _licencaTalvezConferir(){
-  const l=_licenca();if(!l||!l.install_id||l.cancelada)return;
+  const l=_licenca();
+  // [EQUIPE C] VOX1: sem rede, então confere a cada abertura (é aí que uma cancelada cai).
+  if(l&&l.origem==='cofre'){const antes=_proLicencaAtiva();_licVoxReconferir(l).then(()=>{if(antes&&!_proLicencaAtiva())toast(t('O Vox Pro não está mais ativo neste aparelho. Tudo o que você criou continua aqui.'),true)}).catch(()=>{});return}
+  if(!l||!l.install_id||l.cancelada)return;
   const ult=l.conferida_em?Date.parse(l.conferida_em):0,e=_dataFs(l.expira);
   if(Date.now()-ult<3*864e5&&!(e&&e.getTime()-Date.now()<2*864e5))return;
   const antes=_proLicencaAtiva();
@@ -20383,6 +20491,23 @@ function _proRender(contexto,aviso,avisoErro){
   const c=document.querySelector('#proOverlay .ob-body');if(!c)return;
   _proContexto=contexto||'';
   const l=_licenca(),msg=aviso?`<p class="pro-aviso${avisoErro?' erro':''}">${escHtml(aviso)}</p>`:'';
+  if(_proLicencaAtiva()&&l&&l.origem==='cofre'){ // [EQUIPE C] VOX1
+    const e=_dataFs(l.expira),ativ=l.ativada_em?new Date(l.ativada_em):null,conf=l.conferida_em?new Date(l.conferida_em):null;
+    c.innerHTML=`<h2 class="ob-h">${t('Vox Pro ativo')}</h2>
+      <p class="ob-p pro-licenciado">${escHtml(t('Licenciado para {e}').replace('{e}',l.email||''))}</p>${msg}
+      <div class="pro-ficha">
+        <div><span>${t('Plano')}</span><b>${escHtml(l.plano&&l.plano.toLowerCase()!=='pro'?('Pro · '+l.plano):'Pro')}</b></div>
+        <div><span>${t('Validade')}</span><b>${e?escHtml(t('até {d}').replace('{d}',_fmtDataCurta(e))):t('vitalício, não vence')}</b></div>
+        <div><span>${t('Licença')}</span><b>${escHtml(l.id||'')}</b></div>
+        ${ativ?`<div><span>${t('Neste aparelho desde')}</span><b>${escHtml(_fmtDataCurta(ativ))}</b></div>`:''}
+        ${conf?`<div><span>${t('Conferido em')}</span><b>${escHtml(_fmtDataCurta(conf))}</b></div>`:''}
+      </div>
+      <button class="ob-btn" onclick="fecharVoxPro()">${t('Fechar')}</button>
+      <button class="ob-btn-ghost" onclick="_proConferir()">${t('Conferir agora')}</button>
+      <button class="ob-btn-ghost" onclick="_licVoxRemoverPerguntar()">${t('Tirar deste aparelho')}</button>
+      <p class="ob-note">${t('Esta licença é conferida aqui mesmo, sem internet e sem passar por ninguém.')}</p>`;
+    return;
+  }
   if(_proLicencaAtiva()){
     const e=_dataFs(l.expira),ativ=l.ativada_em?new Date(l.ativada_em):null,conf=l.conferida_em?new Date(l.conferida_em):null;
     c.innerHTML=`<h2 class="ob-h">${t('Vox Pro ativo')}</h2>
@@ -20447,6 +20572,18 @@ async function _proAtivar(){
   const chave=(inp?.value||'').trim(),nome=(document.getElementById('proNomeAparelho')?.value||'').trim();
   if(!chave){_proRender(_proContexto,t('Cole a chave primeiro.'),true);return}
   if(btn){btn.disabled=true;btn.textContent=t('Ativando…')}
+  if(/^VOX1\./.test(chave.replace(/\s+/g,''))){ // [EQUIPE C] licença do Cofre: confere aqui, nada vai para a rede
+    try{
+      await _licVoxAtivar(chave);
+      _medir('assinou');
+      _proRender('',t('Pronto: o Vox Pro está ativo neste aparelho.'));
+      toast(t('Vox Pro ativo. Obrigado!'));
+    }catch(e){
+      _proRender(_proContexto,_licVoxErroTexto(e),true);
+      const i2=document.getElementById('proChave');if(i2)i2.value=chave;
+    }
+    return;
+  }
   try{
     await ativarLicenca(chave,nome);
     _medir('assinou');
