@@ -261,6 +261,20 @@ const cabe = pg => pg.evaluate(() => { const m = document.querySelector('#espFlu
         return { doEstranho, doIphone: !!w, base: w && w.papel, foraAntes };
       });
       ok(!fm.sem && !fm.doEstranho && fm.doIphone && fm.base === 'base', 'a família se espalha: quem é da família conta do mestre novo; um estranho não (' + JSON.stringify(fm) + ')');
+      // ── 17/12 (Rafa): primeira ligação com o escravo já cheio vai para o juntar (nos dois sentidos), não para a cópia ──
+      const pr = await pg.evaluate(async () => {
+        const m = await VoxEsp.medirAqui(), X = _espFluxo, r = {};
+        const outro = { ...m, papel: 'mestre', mestre: null, cards: 5, trancados: 0, aparelho: { id: 'aWinNovo', nome: 'Windows', tipo: 'computador' } };
+        const prova = aqui => { X.familiaAntes = []; X.outro = { id: 'aWinNovo', nome: 'Windows', tipo: 'computador' }; X.modo = null; X.medida = { aqui: { ...m, ...aqui }, outro: aqui.semPapel ? { ...outro, papel: null } : outro }; X.tela_('plano', {}); const t = X.estado().tela; const tx = (document.querySelector('#espFluxo.on .tx-modal') || {}).textContent || ''; X.fechar(); return t + (/Primeira vez entre estes dois/.test(tx) ? '+aviso' : ''); };
+        r.cheio = prova({ papel: 'escravo', mestre: null, cards: 3, trancados: 0 });
+        r.soSenha = prova({ papel: 'escravo', mestre: null, cards: 0, trancados: 1 });
+        r.vazio = prova({ papel: 'escravo', mestre: null, cards: 0, trancados: 0 });
+        r.semPapel = prova({ papel: null, mestre: null, cards: 3, trancados: 0, semPapel: true });
+        return r;
+      });
+      ok(pr.cheio === 'relatorio+aviso' && pr.soSenha === 'relatorio+aviso' && pr.vazio === 'plano' && pr.semPapel === 'plano', 'primeira ligação: escravo com notas (ou só mundo com senha) junta; vazio ou sem papel continua pela cópia (' + JSON.stringify(pr) + ')');
+      const en2 = await pg.evaluate(() => ['Primeira vez entre estes dois: o que só existe num vai para o outro. Nada é apagado.', 'Mundos com senha nos dois aparelhos ({m}) ficam como estão: sem a senha, o Vox não junta card por card.', 'Na primeira vez, os dois se juntam: o que só existe aqui vai para o mestre, e o que é do mestre vem para cá. Nada é apagado, e dá para desfazer.'].filter(k => !I18N_EN[k]));
+      ok(!en2.length, 'frases novas do juntar na primeira vez têm inglês' + (en2.length ? ': ' + en2.join(' | ') : ''));
       // inglês
       const en = await pg.evaluate(() => { const ks = ['Falta ligar ao mestre', 'Ligar ao mestre', 'Copiar tudo do mestre de novo', 'Mestre · manda tudo', 'A cópia parou', 'Confirmar e copiar', 'Mestre ou escravo?', 'Este aparelho é o mestre de todos', 'Este aparelho segue o mestre (escravo)', 'Aparelhos da família', 'Trocar aparelho', 'Procurar aparelho', 'mestre', 'escravo', 'Este aparelho mostra o QR', 'Este aparelho lê o QR']; return ks.filter(k => !I18N_EN[k]); });
       ok(!en.length, 'frases novas com tradução em inglês' + (en.length ? ': faltam ' + en.join(', ') : ''));

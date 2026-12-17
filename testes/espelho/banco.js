@@ -1082,6 +1082,75 @@ async function papelMestreEscravo({ A, B, ok }) {
   ok((await B.ver(() => VoxEsp.familia().length)) === 1, 'o aparelho tirado não voltou para a família só por se encontrar');
 }
 
+// 17/12 (Rafa): o iPhone tinha um mundo ("Arquitetura") que não foi para o Windows.
+// A primeira ligação era uma cópia de mão única (mestre → escravo). Agora, se o
+// escravo já tem notas, os dois se juntam nos dois sentidos, pelas telas; e um
+// mundo com senha que só existe num lado vai inteiro (abre com a mesma senha).
+async function primeiraLigacaoJunta({ A, B, ok }) {
+  // A = Windows, mestre, com o mundo de sempre e um mundo "Viagem"
+  await A.semear({ pastas: [{ id: 'fW1', nome: 'Trabalho' }], cards: [{ texto: 'Nota do Windows.', pasta: 'fW1' }] });
+  await A.ver(async () => {
+    const l = _mundosLista(); l.push({ id: 'mWin2', nome: 'Viagem', desc: '' }); VOX_LS.set('vox_mundos', JSON.stringify(l));
+    await _idbSetBruto('vox_history__mWin2', [{ text: 'Passagens.', dt: '2026-03-01T10:00:00.000Z', eid: 'cwinviagem000001', folder: '', tags: [] }]);
+    VoxEsp.tornarBase(VoxEsp.eu().id); VOX_LS.set('vox_esp_papel', JSON.stringify({ p: 'mestre', em: Date.now() }));
+  });
+  // B = iPhone, escravo de um mestre que ainda não está na família, com "Arquitetura" e um mundo trancado
+  await B.semear({ cards: [{ texto: 'Nota solta do iPhone.' }] });
+  await B.ver(async () => {
+    const l = _mundosLista(); l.push({ id: 'mArq', nome: 'Arquitetura', desc: '' }, { id: 'mIphT', nome: 'Cofre do iPhone', desc: '' }); VOX_LS.set('vox_mundos', JSON.stringify(l));
+    await _idbSetBruto('vox_history__mArq', [
+      { text: 'Planta da casa\nsala maior', dt: '2026-05-01T10:00:00.000Z', eid: 'carqplanta000001', folder: 'fArq1', tags: ['#obra'] },
+      { text: 'Fachada\ntijolo aparente', dt: '2026-05-02T10:00:00.000Z', eid: 'carqfachada00001', folder: '', tags: [] }]);
+    VOX_LS.set('vox_folders__mArq', JSON.stringify([{ id: 'fArq1', name: 'Projetos', parentId: null }]));
+    const dek = crypto.getRandomValues(new Uint8Array(32));
+    const cofre = { v: 1, criadoEm: Date.now(), pass: await _cofreEnvelopar(dek, 'senha-teste', 1000), code: await _cofreEnvelopar(dek, _cofreNormalizar('ABCD1234'), 1000) };
+    const k = await _cofreImportar(dek), iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, new TextEncoder().encode(JSON.stringify([{ text: 'Segredo do iPhone.', dt: '2026-04-01T10:00:00.000Z', eid: 'csegiphone000001' }]))));
+    await _idbSetBruto('vox_history__mIphT', { __cofre: 1, i: _b64uEnc(iv), c: _b64uEnc(ct) });
+    VOX_LS.set('vox_cofre__mIphT', JSON.stringify(cofre));
+    VoxEsp.soltarBase(); VOX_LS.set('vox_esp_papel', JSON.stringify({ p: 'escravo', em: Date.now() }));
+  });
+  const idA = await A.ver(() => VoxEsp.eu().id);
+  // pelas telas, como a pessoa faz
+  await ouvir(A); await ouvir(B);
+  for (const X of [A, B]) await X.ver(() => { VoxEsp.ligar(true); window._abrePerguntar = function () {}; _espAbrirEncontro(); });
+  await A.page.click('#espFluxo [data-esp-fx="mostrar"]');
+  await A.page.waitForSelector('#espFluxo [data-esp-cod]', { timeout: 20000 });
+  const cod = (await A.page.textContent('#espFluxo [data-esp-cod]')).replace(/\s/g, '');
+  await B.page.click('#espFluxo [data-esp-fx="ler"]');
+  await B.page.fill('#espFxCod', cod);
+  await B.page.click('#espFluxo [data-esp-fx="conectar"]');
+  const chegou = await esperar(async () => {
+    if ((await A.ver(() => _espFluxo.estado().tela)) === 'deixar') await A.page.click('#espFluxo [data-esp-fx="deixar"]');
+    return (await A.ver(() => document.querySelectorAll('#espFluxo .esp-rl-c').length)) > 0 && (await B.ver(() => document.querySelectorAll('#espFluxo .esp-rl-c').length)) > 0;
+  }, 60000);
+  ok(chegou, 'primeira ligação com o escravo já cheio: os dois veem o relatório de juntar, não o plano da cópia');
+  const tB = await B.ver(() => document.querySelector('#espFluxo.on .tx-modal').textContent);
+  ok(/Primeira vez entre estes dois/.test(tB) && /Cofre do iPhone/.test(tB) && !/Tudo igual/.test(tB), 'o relatório avisa que é a primeira vez e cita o mundo com senha que vai inteiro');
+  await A.page.click('#espFluxo [data-esp-fx="rlsim"]');
+  ok(await esperar(() => B.ver(() => /quer atualizar/.test((document.querySelector('#espFluxo .tx-title') || {}).textContent || '') && !!document.querySelector('#espFluxo [data-esp-fx="rlsim"]')), 30000), 'o pedido do Windows chega ao iPhone');
+  await B.page.click('#espFluxo [data-esp-fx="rlsim"]');
+  ok(await esperar(async () => (await A.ver(() => _espFluxo.estado().tela)) === 'atualizado' && (await B.ver(() => _espFluxo.estado().tela)) === 'atualizado', 90000), 'os dois terminam em "atualizado"');
+  const a = await retrato(A), b = await retrato(B);
+  ok(a.mArq && a.mArq.nome === 'Arquitetura' && a.mArq.cards.length === 2 && a.mArq.pastas.some(p => p[1] === 'Projetos'), 'o mundo Arquitetura do iPhone chegou ao Windows, com cards e pasta');
+  ok(a.mIphT && a.mIphT.trancado, 'o mundo com senha do iPhone chegou ao Windows, ainda trancado');
+  const tx = await A.ver(async () => {
+    const cofre = JSON.parse(VOX_LS.get('vox_cofre__mIphT') || 'null'); if (!cofre) return null;
+    const k = await _cofreImportar(await _cofreDesenvelopar(cofre.pass, 'senha-teste')), h = await _idbGetBruto('vox_history__mIphT');
+    return JSON.parse(new TextDecoder().decode(new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: _b64uDec(h.i) }, k, _b64uDec(h.c))))).map(it => it.text);
+  });
+  ok(tx && tx[0] === 'Segredo do iPhone.', 'no Windows, a mesma senha abre o mundo trancado');
+  ok(a.m1.cards.some(c => c[0] === 'Nota solta do iPhone.') && a.m1.cards.some(c => c[0] === 'Nota do Windows.'), 'o mundo de sempre do Windows tem as notas dos dois');
+  ok(b.mWin2 && b.mWin2.cards.length === 1 && b.m1.cards.some(c => c[0] === 'Nota do Windows.') && b.mArq && b.mArq.cards.length === 2, 'o iPhone recebeu o que é do Windows e não perdeu nada');
+  const famA = await A.ver(() => VoxEsp.familia()), famB = await B.ver(() => VoxEsp.familia());
+  ok(famA.length === 2 && famB.length === 2 && famA.find(x => x.papel === 'base').id === idA && famB.find(x => x.papel === 'base').id === idA, 'os dois viraram família, com o Windows de mestre');
+  ok((await A.ver(() => _espPapel().papel)) === 'mestre' && (await B.ver(() => _espPapel().papel)) === 'escravo', 'Windows mestre, iPhone escravo');
+  // juntar de novo: nada repete
+  for (const X of [A, B]) await X.ver(() => { try { _espFluxo.fechar(); } catch (e) {} });
+  const rel = await A.ver(() => VoxEsp.relatorio());
+  ok(rel && !rel.total.novos.aqui && !rel.total.novos.la && !(rel.total.mundosSenha.aqui + rel.total.mundosSenha.la) && (rel.trancadosFicam || []).includes('Cofre do iPhone'), 'juntar de novo: nada a mais vai nem vem; o trancado, agora dos dois lados, fica como está (' + JSON.stringify(rel && rel.total.novos) + ')');
+}
+
 const TESTES_ESP = [
   ['espelho: clone completo', cloneCompleto],
   ['espelho: Wi-Fi caindo no meio', wifiCaindo],
@@ -1091,6 +1160,7 @@ const TESTES_ESP = [
   ['espelho: plano que não cabe', naoCabe],
   ['espelho: passar do limite', passarDoLimite],
   ['papel: mestre e escravo', papelMestreEscravo],
+  ['papel: primeira ligação junta (o mundo do iPhone vai para o Windows)', primeiraLigacaoJunta],
   ['M11/M14: miniatura e medição por pasta', miniEPastas],
   ['M12/M13: recorte, jeito e trazer ao tocar', recorteETrazer],
   ['M15-M18: Atualizar, juntar, lixeira, rascunho', atualizarJuntar],

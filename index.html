@@ -13469,7 +13469,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION = '2026.12.16.2';
+const VOX_VERSION = '2026.12.17.1';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -17051,6 +17051,9 @@ let I18N_EN={
   "Na foto redonda":"As the round photo",
   "Na foto redonda e na capa":"As the round photo and the cover",
   "O de sempre":"The usual one",
+  "Mundos com senha nos dois aparelhos ({m}) ficam como estão: sem a senha, o Vox não junta card por card.":"Password-locked worlds on both devices ({m}) stay as they are: without the password, Vox can't merge them card by card.",
+  "Primeira vez entre estes dois: o que só existe num vai para o outro. Nada é apagado.":"First time between these two: whatever exists on only one goes to the other. Nothing is deleted.",
+  "Na primeira vez, os dois se juntam: o que só existe aqui vai para o mestre, e o que é do mestre vem para cá. Nada é apagado, e dá para desfazer.":"The first time, the two come together: what exists only here goes to the master, and what's on the master comes here. Nothing is deleted, and you can undo it.",
   // [EQUIPE B] traduções novas entram ACIMA desta linha
 // ── separador entre as equipes: não apagar, não escrever aqui ──
 "Falta a sua chave de transcrição. Coloque nas Configurações e toque de novo.":"Your transcription key is missing. Add it in Settings and tap again.",
@@ -69179,16 +69182,17 @@ html:not(.esp-on) .esp-so{display:none!important}
      dá para juntar card por card). */
   async function _espEstadoSinc(){
     try{if(!window._espTravado&&typeof saveHistory==='function')saveHistory()}catch(e){}
-    var mundos=[],tranc=[];
+    var mundos=[],tranc=[],trancM=[];
     var lista=_mundosLista();
     for(var i=0;i<lista.length;i++){
       var m=lista[i];
-      if(_cofreDe(m.id)){tranc.push(m.nome);continue}
+      /* 17/12: o trancado vai com o id, para o outro poder pedir o mundo inteiro (cifrado) */
+      if(_cofreDe(m.id)){tranc.push(m.nome);trancM.push({id:m.id,meta:m});continue}
       var h=await _espHist(m.id);
-      if(h!=null&&!Array.isArray(h)){tranc.push(m.nome);continue}
+      if(h!=null&&!Array.isArray(h)){tranc.push(m.nome);trancM.push({id:m.id,meta:m});continue}
       mundos.push({id:m.id,meta:m,itens:h||[],pastas:_espPastasMundo(m.id),lapides:lsJ('vox_esp_lapides__'+m.id,[])});
     }
-    return {mundos:mundos,trancados:tranc,fotos:await _espFotosListar(),minis:Array.from(_espMinisLer()),aparelho:_espEu(),recorte:_espMeuRecorte(),jeito:_espMeuJeito(),base:_espBaseInfo(),regras:_espRegrasLer()};
+    return {mundos:mundos,trancados:tranc,trancadosM:trancM,cofreV:1,fotos:await _espFotosListar(),minis:Array.from(_espMinisLer()),aparelho:_espEu(),recorte:_espMeuRecorte(),jeito:_espMeuJeito(),base:_espBaseInfo(),regras:_espRegrasLer()};
   }
   /* ── v2 · 9/11: regra da pasta "a mais nova vence" ──
      VOX_LS 'vox_esp_regras' = {mundo:{pasta:'maisNova'}}. Vai no estado do
@@ -69259,11 +69263,19 @@ html:not(.esp-on) .esp-so{display:none!important}
     var meuRec=_espMeuRecorte(),meuJeito=_espMeuJeito();
     var porId={};la.mundos.forEach(function(m){porId[m.id]=m});
     var meus={};eu.mundos.forEach(function(m){meus[m.id]=m});
-    var rel={mundos:[],total:_espVazioRel(),fotos:{vemPraCa:0,vaoPraLa:0},trancados:eu.trancados.concat(la.trancados.filter(function(n){return eu.trancados.indexOf(n)<0}))};
+    var rel={mundos:[],total:_espVazioRel(),fotos:{vemPraCa:0,vaoPraLa:0},trancados:[]};
     var plano=[],querFotos=new Map(),tenho=new Set(eu.fotos);
     var ids=Object.keys(meus).concat(Object.keys(porId).filter(function(id){return !meus[id]}));
-    var guardo=_espGuardoNome(eu,la),mundoNovoNome=_espMundosRepetidos(eu,la,guardo);
-    rel.total.somadas=0;rel.total.renomeados=0;rel.total.iguaisConteudo=0;
+    /* 17/12 (Rafa): mundo com senha também viaja. Os dois lados novos (cofreV): o trancado que só
+       existe num lado vai inteiro, cifrado, e abre do outro lado com a mesma senha (como no clone).
+       O que está trancado dos dois lados fica como está: sem a senha não dá para juntar card por card. */
+    var cofreV=!!(eu.cofreV&&la.cofreV),tmEu={},tmLa={};
+    (eu.trancadosM||[]).forEach(function(m){if(m&&m.id)tmEu[m.id]=m});(la.trancadosM||[]).forEach(function(m){if(m&&m.id)tmLa[m.id]=m});
+    var trEu=function(id,nome){return eu.trancadosM?!!tmEu[id]:eu.trancados.indexOf(nome)>=0};
+    var trLa=function(id,nome){return la.trancadosM?!!tmLa[id]:la.trancados.indexOf(nome)>=0};
+    var guardo=_espGuardoNome(eu,la),mundoNovoNome=_espMundosRepetidos({mundos:eu.mundos.concat(eu.trancadosM||[])},{mundos:la.mundos.concat(la.trancadosM||[])},guardo);
+    rel.total.somadas=0;rel.total.renomeados=0;rel.total.iguaisConteudo=0;rel.total.mundosSenha={aqui:0,la:0};
+    var vemCofre=[];rel.trancados=[];rel.trancadosFicam=[];
     for(var x=0;x<ids.length;x++){
       var id=ids[x],M=meus[id],O=porId[id];
       var r=Object.assign({id:id,nome:(M||O).meta.nome},_espVazioRel());
@@ -69278,8 +69290,8 @@ html:not(.esp-on) .esp-so{display:none!important}
       (M?M.pastas:[]).forEach(function(f){if(!f.del){var k=_espCaminho(f,porL);if(!cam[k])cam[k]=f.id}});
       if(M&&O)O.pastas.forEach(function(f){if(porL[f.id]||f.del)return;var k=_espCaminho(f,porR);if(cam[k]){mapa[f.id]=cam[k];r.somadas=(r.somadas||0)+1;p.rever.push({tipo:'pasta',nome:f.name,mundo:id,pasta:cam[k]})}});
       var chaveDe=function(fid,lado){var por=lado==='la'?porR:porL,f=por[fid];return f?_espCaminho(f,por):''};
-      if(M&&!O&&la.trancados.indexOf(M.meta.nome)>=0){rel.mundos.push(r);continue}
-      if(!M&&eu.trancados.indexOf(O.meta.nome)>=0){rel.mundos.push(r);continue}
+      if(M&&!O&&trLa(id,M.meta.nome)){rel.mundos.push(r);if(rel.trancadosFicam.indexOf(M.meta.nome)<0)rel.trancadosFicam.push(M.meta.nome);continue}
+      if(!M&&trEu(id,O.meta.nome)){rel.mundos.push(r);if(rel.trancadosFicam.indexOf(O.meta.nome)<0)rel.trancadosFicam.push(O.meta.nome);continue}
       var anc=await _espAncLer(laId,id);
       var L={},R={};(M?M.itens:[]).forEach(function(it){if(it&&it.eid)L[it.eid]=it});(O?O.itens:[]).forEach(function(it){if(it&&it.eid)R[it.eid]=it});
       var lapL=new Set((M?M.lapides:[]).map(function(z){return z.eid})),lapR=new Set((O?O.lapides:[]).map(function(z){return z.eid}));
@@ -69372,11 +69384,36 @@ html:not(.esp-on) .esp-so{display:none!important}
       rel.total.somadas+=r.somadas||0;rel.total.renomeados+=r.renomeados||0;rel.total.maisNova=(rel.total.maisNova||0)+(r.maisNova||0);
       ['novos','maisNovos','apagados'].forEach(function(k){rel.total[k].aqui+=r[k].aqui;rel.total[k].la+=r[k].la});
     }
+    /* 17/12: os mundos trancados, fora do laço (não dá para ler os cards deles) */
+    var vazioP=function(id,meta){return {mundo:id,meta:meta,novoMundo:false,itens:[],pastasNovas:[],conflitos:[],ancestrais:[],rever:[]}};
+    Object.keys(tmLa).forEach(function(id){
+      var O=tmLa[id];
+      if(meus[id]||tmEu[id]){if(rel.trancadosFicam.indexOf(O.meta.nome)<0)rel.trancadosFicam.push(O.meta.nome);return}
+      if(!cofreV)return;
+      var pm=vazioP(id,mundoNovoNome[id]?Object.assign({},O.meta,{nome:mundoNovoNome[id]}):O.meta);
+      pm.novoMundo=true;pm.cofre=true;
+      if(mundoNovoNome[id]){rel.total.renomeados++;pm.rever.push({tipo:'mundo',nome:mundoNovoNome[id],antes:O.meta.nome,mundo:id})}
+      plano.push(pm);vemCofre.push(id);rel.trancados.push(pm.meta.nome);rel.total.mundosSenha.la++;
+    });
+    Object.keys(tmEu).forEach(function(id){
+      var M=tmEu[id];
+      if(porId[id]||tmLa[id]){if(rel.trancadosFicam.indexOf(M.meta.nome)<0)rel.trancadosFicam.push(M.meta.nome);return}
+      if(!cofreV)return;
+      if(mundoNovoNome[id]){var pr=vazioP(id,M.meta);pr.renomearMeu=mundoNovoNome[id];pr.rever.push({tipo:'mundo',nome:mundoNovoNome[id],antes:M.meta.nome,mundo:id});plano.push(pr);rel.total.renomeados++}
+      rel.trancados.push(mundoNovoNome[id]||M.meta.nome);rel.total.mundosSenha.aqui++;
+    });
+    if(!cofreV)rel.trancadosFicam=rel.trancadosFicam.concat(eu.trancados,la.trancados).filter(function(n,i,l){return l.indexOf(n)===i});
+    /* as fotos de um mundo trancado não se sabem (estão cifradas): vêm as que nenhum mundo aberto de lá usa */
+    if(vemCofre.length&&meuJeito!=='texto'){
+      var conhec=new Set();
+      la.mundos.forEach(function(m){(m.itens||[]).forEach(function(it){if(!it)return;(it.images||[]).forEach(function(i){if(i&&i.k)conhec.add(i.k)});if(it.vozK)conhec.add(it.vozK)})});
+      (la.fotos||[]).forEach(function(k){if(!conhec.has(k))querFotos.set(k,'cheia')});
+    }
     var laTem=new Set(la.fotos),oferta=new Map();
     querFotos.forEach(function(modo,k){if(laTem.has(k))oferta.set(k,modo)});
     var quero=_espQueFalta(oferta,tenho);
     rel.fotos.vemPraCa=quero.length;
-    return {relatorio:rel,plano:plano,quero:quero,modos:oferta};
+    return {relatorio:rel,plano:plano,quero:quero,modos:oferta,cofres:vemCofre,cofreV:cofreV};
   }
   async function relatorio(cx){
     cx=cx||CX;if(!cx||!cx.aberta)return null;
@@ -69389,6 +69426,10 @@ html:not(.esp-on) .esp-so{display:none!important}
     cx=cx||CX;
     if(ANDANDO)throw new Error('já tem um clone andando');
     if(!cx||!cx.aberta||!cx.outro){emitir({tipo:'falhou',motivo:'rede',podeRetomar:true});return {ok:false,motivo:'rede'}}
+    /* 17/12 (Rafa): a primeira ligação também junta (nos dois sentidos). Quem ainda não é da
+       família entra no fim, como no clone, e respeita o limite. */
+    var novoNaFamilia=!_espFamiliaLer().some(function(x){return x.id===cx.outro.id});
+    if(novoNaFamilia){var lim0=R.limite();if(lim0.usados>=lim0.maximo){emitir({tipo:'falhou',motivo:'limite',podeRetomar:false});return {ok:false,motivo:'limite'}}}
     var C=ANDANDO={cx:cx,cancelado:false,sinc:true,mp:0,mt:0,fp:0,ft:0};
     _espTelaAcesa(true);
     try{
@@ -69412,9 +69453,28 @@ html:not(.esp-on) .esp-so{display:none!important}
       ]);
       cx.enviar({t:'sinc-fotos-ok'});
       await cx.esperar('sinc-fotos-ok',300000);
+      /* 17/12: os mundos trancados que só existem de um lado vão inteiros, cifrados */
+      calc.cofrePacs={};
+      if(calc.cofreV)await Promise.all([
+        (async function(){
+          var q=await cx.esperar('sinc-cofre-quero',300000),ids=Array.isArray(q.ids)?q.ids:[],lista=_mundosLista(),pacs=[];
+          for(var i=0;i<ids.length;i++){_espChecar(C);var mm=lista.filter(function(x){return x.id===ids[i]})[0];if(mm)pacs.push(await _espMundoPacote(mm))}
+          await cx.enviarGrande({t:'sinc-cofre',mundos:pacs});
+        })(),
+        (async function(){
+          await cx.enviarGrande({t:'sinc-cofre-quero',ids:calc.cofres||[]});
+          var rc=await cx.esperar('sinc-cofre',300000);
+          (rc.mundos||[]).forEach(function(p){if(p&&p.id&&(calc.cofres||[]).indexOf(p.id)>=0)calc.cofrePacs[p.id]=p});
+        })()
+      ]);
       var r=await _espSincAplicar(cx,calc);
       cx.sincEu=null;cx.sincOutro=null;
       _espFamiliaConhecerSem(cx.outro);
+      if(novoNaFamilia){
+        var pl=null;try{pl=R.planejar(cx.medidaAqui,cx.medidaOutro)}catch(e){}
+        var bId=(pl&&pl.baseAparelho)||((_espFamiliaLer().filter(function(x){return x.papel==='base'})[0])||{}).id||_espEu().id;
+        _espFamiliaConhecer(cx.outro,bId);
+      }
       emitir({tipo:'atualizado',relatorio:calc.relatorio,conflitos:r.conflitos,rascunhos:r.rascunhos});
       return {ok:true,relatorio:calc.relatorio,conflitos:r.conflitos,rascunhos:r.rascunhos};
     }catch(e){
@@ -69430,7 +69490,12 @@ html:not(.esp-on) .esp-so{display:none!important}
     var lista=_mundosLista(),mudouLista=false;
     for(var i=0;i<calc.plano.length;i++){
       var p=calc.plano[i];
-      if(p.novoMundo){lista.push(p.meta);mudouLista=true}
+      if(p.cofre){
+        var pac=(calc.cofrePacs||{})[p.mundo];
+        if(pac&&!lista.some(function(m){return m.id===p.mundo})){await _espMundoEscrever(p.mundo,pac);lista.push(p.meta);mudouLista=true}
+        else continue;
+      }
+      else if(p.novoMundo){lista.push(p.meta);mudouLista=true}
       if(p.renomearMeu){lista.forEach(function(m){if(m.id===p.mundo)m.nome=p.renomearMeu});mudouLista=true}
       if(p.guardar&&p.guardar.length){var gs9=lsJ('vox_esp_guardados',[]);if(!Array.isArray(gs9))gs9=[];var ag9=Date.now();lsS('vox_esp_guardados',p.guardar.map(function(g,i){return Object.assign({id:'mn'+ag9.toString(36)+i,regra:'maisNova',em:ag9},g)}).concat(gs9).slice(0,500))}
       if(p.rever&&p.rever.length){try{var rv=lsJ('vox_esp_rever',[]);if(!Array.isArray(rv))rv=[];var ag=Date.now();lsS('vox_esp_rever',p.rever.map(function(x){return Object.assign({id:'rv'+ag.toString(36)+Math.random().toString(36).slice(2,6),quando:ag,com:cx.outro.nome||''},x)}).concat(rv).slice(0,200))}catch(e){}}
@@ -72934,7 +72999,22 @@ span.esp-mem-pt{cursor:default;pointer-events:none}
     var o=X.estado().outro;if(!o)return X.modo==='atualizar';
     var conheco=!!(X.familiaAntes&&X.familiaAntes.indexOf(o.id)>=0);
     var meConhece=typeof V.outroMeConhece==='function'&&!V.falso?V.outroMeConhece():true;
-    return conheco&&meConhece;
+    return (conheco&&meConhece)||juntarNaPrimeira();
+  }
+  /* 17/12 (Rafa): na primeira ligação, se o aparelho que vai seguir já tem notas, os dois se juntam
+     (o do celular vai para o computador e o do computador vem para o celular) em vez de uma cópia de
+     mão única. Só quando os papéis estão claros (mestre/escravo escolhidos), para os dois aparelhos
+     chegarem à mesma conta. Aparelho vazio continua pela cópia, que é mais rápida. */
+  function juntarNaPrimeira(){
+    if(V.falso||typeof V.planejar!=='function')return false;
+    var m=X.estado().medida;if(!m||!m.aqui||!m.outro)return false;
+    var a=m.aqui,b=m.outro;
+    if(!(a.papel||b.papel||a.mestre||b.mestre))return false;
+    var p=null;try{p=V.planejar(a,b)}catch(e){}
+    if(!p||p.conflito)return false;
+    try{var lm=V.limite&&V.limite();if(lm&&lm.usados>=lm.maximo)return false}catch(e){}
+    var dest=p.destinoId==='aqui'?a:b;
+    return (+dest.cards||0)+(+dest.trancados||0)>0;
   }
   var planoOrig=X.telas.plano;
   X.telas.plano=function(d){
@@ -72956,10 +73036,12 @@ span.esp-mem-pt{cursor:default;pointer-events:none}
     /* 15/12: o escravo juntou com quem não é o mestre dele (ex.: o Android): pode, mas avisa */
     try{var fm0=V.familia()||[],me0=(X.chama('eu')||{}).id,b0=fm0.filter(function(x){return x.papel==='base'})[0],o0=X.estado().outro;
       if(b0&&o0&&b0.id!==me0&&o0.id!==b0.id)h+=X.carteiro(E(t('Este é o {o}, não o mestre ({m}). Os dois juntam o que é novo, e o {m} recebe tudo na próxima vez que você juntar com ele.').replace('{o}',o0.nome||t('Outro aparelho')).replace(/\{m\}/g,b0.nome)))}catch(e){}
+    try{var o1=X.estado().outro;if(o1&&!(X.familiaAntes&&X.familiaAntes.indexOf(o1.id)>=0))h+=X.carteiro(E(t('Primeira vez entre estes dois: o que só existe num vai para o outro. Nada é apagado.')),'ok')}catch(e){}
     var r=R.rel;
     if(!r)return {html:h+'<div class="esp-rl-bar vai"><i></i></div><p class="esp-rl-et">'+E(t('Comparando os dois aparelhos…'))+'</p><div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="rlnao">'+E(t('Agora não'))+'</button></div>'};
     var T=r.total||{},nv=T.novos||{},mn=T.maisNovos||{},ap=T.apagados||{},fo=r.fotos||{};
-    var mudou=n(nv.aqui)+n(nv.la)+n(mn.aqui)+n(mn.la)+n(T.mudaramNosDois)+n(ap.aqui)+n(ap.la)+n(fo.vemPraCa)+n(fo.vaoPraLa);
+    var ms=T.mundosSenha||{};
+    var mudou=n(nv.aqui)+n(nv.la)+n(mn.aqui)+n(mn.la)+n(T.mudaramNosDois)+n(ap.aqui)+n(ap.la)+n(fo.vemPraCa)+n(fo.vaoPraLa)+n(ms.aqui)+n(ms.la);
     if(!mudou){
       h+='<div class="esp-rl-igual"><span class="ck">'+CK+'</span><b>'+E(t('Tudo igual nos dois.'))+'</b><span>'+E(t('{n} cards conferidos. Não há nada para atualizar.').replace('{n}',n(T.iguais)))+'</span></div>';
       return {html:h+'<div class="tx-row"><button type="button" class="tx-btn primary" data-esp-fx="rlnao">'+E(t('Fechar'))+'</button></div>'};
@@ -72984,6 +73066,7 @@ span.esp-mem-pt{cursor:default;pointer-events:none}
       '<div class="esp-rl-esc" role="group" aria-label="'+E(t('Depois de juntar'))+'"><button type="button" data-esp-fx="rlpular" aria-pressed="'+(!R.analisar)+'">'+E(t('Pular tudo sem perder nada'))+'</button><button type="button" data-esp-fx="rlanalisar" aria-pressed="'+(!!R.analisar)+'">'+E(t('Analisar no fim'))+'</button></div></div>';
     if(n(fo.vemPraCa)||n(fo.vaoPraLa))h+='<p class="esp-pl-nota">'+E(t('Fotos: {a} vêm para cá e {b} vão para lá.').replace('{a}',n(fo.vemPraCa)).replace('{b}',n(fo.vaoPraLa)))+'</p>';
     if((r.trancados||[]).length)h+='<p class="esp-pl-nota">'+E(t('Mundos com senha ({m}) vão inteiros, sem abrir.').replace('{m}',r.trancados.join(', ')))+'</p>';
+    if((r.trancadosFicam||[]).length)h+='<p class="esp-pl-nota">'+E(t('Mundos com senha nos dois aparelhos ({m}) ficam como estão: sem a senha, o Vox não junta card por card.').replace('{m}',r.trancadosFicam.join(', ')))+'</p>';
     var mus=(r.mundos||[]).filter(function(m){return n(m.novos&&m.novos.aqui)+n(m.novos&&m.novos.la)+n(m.maisNovos&&m.maisNovos.aqui)+n(m.maisNovos&&m.maisNovos.la)+n(m.mudaramNosDois)+n(m.apagados&&m.apagados.aqui)+n(m.apagados&&m.apagados.la)});
     if(mus.length)h+='<details class="esp-rl-mu"><summary>'+E(t('Ver por mundo'))+'</summary><ul>'+mus.map(function(m){
       var c=n(m.novos.aqui)+n(m.novos.la),x=n(m.maisNovos.aqui)+n(m.maisNovos.la),a=n(m.apagados.aqui)+n(m.apagados.la),p=[];
@@ -74128,7 +74211,7 @@ span.esp-mem-pt{cursor:default;pointer-events:none}
       h+=X.carteiro(E(Q.outros.length?t('Embaixo do Espelho agora aparece “mestre”. Dois toques no Espelho juntam seus aparelhos.'):t('Agora ligue os outros aparelhos a este. Cada um entra uma vez, pelo QR.')),'ok');
       h+='<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="fechar">'+E(t('Depois'))+'</button><button type="button" class="tx-btn primary" data-esp-fx="'+(Q.outros.length?'ppfamilia':'ppadicionar')+'">'+E(Q.outros.length?t('Ver seus aparelhos'):t('Adicionar aparelho'))+'</button></div>';
     }else{
-      if(!mestreLa)h+=X.carteiro(E(t('Na primeira vez, o mestre manda tudo para cá. O que já existe aqui vai para uma pasta chamada “Guardado de antes”: nada é apagado, e dá para desfazer.')));
+      if(!mestreLa)h+=X.carteiro(E(t('Na primeira vez, os dois se juntam: o que só existe aqui vai para o mestre, e o que é do mestre vem para cá. Nada é apagado, e dá para desfazer.')));
       else h+=X.carteiro(E(t('Embaixo do Espelho agora aparece “escravo”. Dois toques no Espelho recebem do mestre.')),'ok');
       h+='<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="fechar">'+E(t('Depois'))+'</button><button type="button" class="tx-btn primary" data-esp-fx="'+(mestreLa?'ppreceber':'ppligar')+'">'+E(mestreLa?t('Receber do mestre agora'):t('Ligar ao mestre agora'))+'</button></div>';
     }
