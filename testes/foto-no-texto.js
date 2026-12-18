@@ -82,6 +82,8 @@ async function rodar(motor, url, larg) {
 
   // ── Blog: a foto inteira, no formato dela, sem o "+3" ──
   await pg.evaluate(() => abrirBlog()); await espera(2500); await limpa();
+  // As fotos chegam do cofre sem pressa (o WebKit demora mais): espera até 8 s
+  await pg.waitForFunction(id => { const a = document.getElementById('bgp-' + id); return a && a.querySelectorAll('.ft-toque img.ft-ok').length >= 4; }, id, { timeout: 8000 }).catch(() => {});
   const blog = await pg.evaluate(id => {
     const art = document.getElementById('bgp-' + id); if (!art) return null;
     const corpo = art.querySelector('.bg-corpo');
@@ -95,7 +97,20 @@ async function rodar(motor, url, larg) {
   ok('Blog: as 4 fotos aparecem no post', blog && blog.figs === 4, blog);
   ok('Blog: a 1ª foto fica no formato dela (4:3 = 1.33)', blog && blog.primeira === '1.33', blog);
   ok('Blog: as outras em fileira', blog && blog.fileira >= 1, blog);
+  if (!(blog && blog.carregadas === 4)) {
+    // Por que não carregou? Estado de cada foto e o que o cofre devolve
+    const diag = await pg.evaluate(async id => {
+      const a = document.getElementById('bgp-' + id);
+      const imgs = [...a.querySelectorAll('.ft-toque img')].map(i => ({ src: (i.getAttribute('src') || '').slice(0, 12), pend: i.hasAttribute('data-ft-src'), completa: i.complete, nw: i.naturalWidth, cls: i.className, vis: getComputedStyle(i).opacity }));
+      const ims = _imagesGet(document.getElementById(id)); let cofre = [];
+      for (const im of ims) { try { const b = await imgCarregar(im.k); cofre.push(b ? b.type + ':' + b.size : 'vazio'); } catch (e) { cofre.push('erro ' + e.message); } }
+      return { imgs, cofre };
+    }, id);
+    console.log('  diagnóstico das fotos: ' + JSON.stringify(diag));
+  }
   ok('Blog: as fotos carregam', blog && blog.carregadas === 4, blog);
+  const vis = await pg.evaluate(id => [...document.getElementById('bgp-' + id).querySelectorAll('.ft-toque img')].every(i => getComputedStyle(i).opacity !== '0'), id);
+  ok('Blog: nenhuma foto fica escondida esperando carregar', vis);
   ok('Blog: botão "Fotos" (Arrumar fotos) no post', blog && blog.botao, blog);
   await pg.evaluate(id => document.getElementById('bgp-' + id).scrollIntoView(), id); await espera(400);
   await foto('blog');

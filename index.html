@@ -75124,8 +75124,10 @@ span.esp-mem-pt{cursor:default;pointer-events:none}
 .ft-toque{position:absolute;inset:0;display:block;width:100%;height:100%;padding:0;margin:0;border:0;background:none;
   cursor:zoom-in;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none;color:inherit;border-radius:inherit}
 .ft-toque img{display:block;width:100%;height:100%;object-fit:cover;object-position:var(--fx,50%) var(--fy,50%);-webkit-user-drag:none;
-  opacity:0;transition:opacity 200ms var(--ft-entra)}
-.ft-toque img.ft-ok{opacity:1}
+  color:transparent}
+/* a foto nunca fica escondida esperando o "carregou" (no Safari ele pode não chegar): só aparece suave quando chega */
+.ft-toque img.ft-ok{animation:ftFotoEntra 200ms var(--ft-entra)}
+@keyframes ftFotoEntra{from{opacity:0}to{opacity:1}}
 .ft-toque:focus-visible{outline:3px solid var(--accent,#3b82f6);outline-offset:2px}
 .ft-mini .ft-toque{cursor:default}
 .ft-leg{display:flex;gap:.5em;align-items:baseline;flex-wrap:wrap;margin-top:8px;font-size:15px;line-height:1.45;opacity:.82}
@@ -75371,7 +75373,7 @@ html.ft-folha-aberta .lb{z-index:980}
 /* calmo: aparecer, sem viagem */
 @media (prefers-reduced-motion:reduce){
   .ft-caixa-f,.ft-fenda{animation:none}
-  .ft-toque img{transition:none}
+  .ft-toque img,.ft-toque img.ft-ok{transition:none;animation:none}
 }
 </style>
 <script id="ftJs">
@@ -75780,8 +75782,11 @@ FT.hidratar=function(raiz,card){
           if(im&&(!+im.w||!+im.h)){im.w=img.naturalWidth;im.h=img.naturalHeight;_ftSemRepintar=true;try{_imagesSet(card,ims)}finally{_ftSemRepintar=false}clearTimeout(FT._medT);FT._medT=setTimeout(()=>{try{saveHistory()}catch(e){}FT.repintar(card)},500)}
         }
       },{once:true});
+      img.addEventListener('error',()=>img.classList.add('ft-falhou'),{once:true});
       img.src=u;
       if(img.complete&&img.naturalWidth)img.classList.add('ft-ok');
+      // Segundo caminho para o "carregou" (o Safari às vezes não avisa o load de foto do cofre)
+      else if(img.decode)img.decode().then(()=>{if(img.naturalWidth)img.classList.add('ft-ok')},()=>{});
     });
   });
 };
