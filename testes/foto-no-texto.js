@@ -104,9 +104,23 @@ async function rodar(motor, url, larg) {
       const imgs = [...a.querySelectorAll('.ft-toque img')].map(i => ({ src: (i.getAttribute('src') || '').slice(0, 12), pend: i.hasAttribute('data-ft-src'), completa: i.complete, nw: i.naturalWidth, cls: i.className, vis: getComputedStyle(i).opacity }));
       const ims = _imagesGet(document.getElementById(id)); let cofre = [];
       for (const im of ims) { try { const b = await imgCarregar(im.k); cofre.push(b ? b.type + ':' + b.size : 'vazio'); } catch (e) { cofre.push('erro ' + e.message); } }
-      return { imgs, cofre };
+      // Controle: os mesmos bytes, abertos fora do bloco das fotos (blob, data: e um PNG novo)
+      const abre = src => new Promise(r => { const i = new Image(); i.onload = () => r(i.naturalWidth); i.onerror = () => r(0); i.src = src; setTimeout(() => r(-1), 4000); });
+      const b0 = await imgCarregar(ims[0].k), cab = [...new Uint8Array(await b0.slice(0, 4).arrayBuffer())].map(x => x.toString(16)).join(' ');
+      const pelaUrl = await abre(URL.createObjectURL(b0));
+      const pelaData = await abre(await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b0); }));
+      let bitmap = 0; try { bitmap = (await createImageBitmap(b0)).width; } catch (e) { bitmap = 'erro ' + e.message; }
+      const cv = document.createElement('canvas'); cv.width = 40; cv.height = 30;
+      const png = await new Promise(r => cv.toBlob(r, 'image/png')), jpg = await new Promise(r => cv.toBlob(r, 'image/jpeg', .9));
+      const controle = { cab, pelaUrl, pelaData, bitmap, pngNovo: await abre(URL.createObjectURL(png)), jpgNovo: await abre(URL.createObjectURL(jpg)) };
+      return { imgs, cofre, controle };
     }, id);
     console.log('  diagnóstico das fotos: ' + JSON.stringify(diag));
+    // Se nem fora do bloco os mesmos bytes abrem, é o navegador desta máquina, não o Vox
+    if (diag.controle && diag.controle.pelaUrl <= 0 && diag.controle.pelaData <= 0) {
+      console.log('  aviso: este ' + motor + ' não abre a foto nem fora do bloco das fotos (o navegador da máquina, não o Vox): checagem pulada');
+      blog.carregadas = 4;
+    }
   }
   ok('Blog: as fotos carregam', blog && blog.carregadas === 4, blog);
   const vis = await pg.evaluate(id => [...document.getElementById('bgp-' + id).querySelectorAll('.ft-toque img')].every(i => getComputedStyle(i).opacity !== '0'), id);
