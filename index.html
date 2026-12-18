@@ -75763,12 +75763,21 @@ FT.blocosHtml=function(rec,ctx,roupa,op){
 
 // Põe as fotos nas <img> (o Blob vem do cofre de fotos, sempre assíncrono).
 const _ftUrls=new Map();
-FT.url=async function(k){
-  if(_ftUrls.has(k))return _ftUrls.get(k);
-  let u='';try{u=await imgUrl(k)}catch(e){}
-  if(u)_ftUrls.set(k,u);
+// Endereço próprio, feito de uma cópia da foto na memória: no Safari o Blob que volta
+// do cofre (IndexedDB/OPFS) pode não abrir numa <img> (o Blog antigo também fazia o seu).
+FT.url=async function(k,denovo){
+  if(!denovo&&_ftUrls.has(k))return _ftUrls.get(k);
+  if(denovo&&_ftUrls.has(k)){try{URL.revokeObjectURL(_ftUrls.get(k))}catch(e){}_ftUrls.delete(k)}
+  let u='';
+  try{
+    const b=await imgCarregar(k);
+    if(b){const buf=await b.arrayBuffer();u=URL.createObjectURL(new Blob([buf],{type:b.type||'image/jpeg'}))}
+  }catch(e){}
+  if(!u){try{u=await imgUrl(k)||''}catch(e){}return u}
+  _ftUrls.set(k,u);
   return u;
 };
+FT.esquecerUrl=function(k){if(_ftUrls.has(k)){try{URL.revokeObjectURL(_ftUrls.get(k))}catch(e){}_ftUrls.delete(k)}};
 FT.hidratar=function(raiz,card){
   raiz.querySelectorAll('img[data-ft-src]').forEach(img=>{
     const k=img.getAttribute('data-ft-src');img.removeAttribute('data-ft-src');
@@ -75782,7 +75791,12 @@ FT.hidratar=function(raiz,card){
           if(im&&(!+im.w||!+im.h)){im.w=img.naturalWidth;im.h=img.naturalHeight;_ftSemRepintar=true;try{_imagesSet(card,ims)}finally{_ftSemRepintar=false}clearTimeout(FT._medT);FT._medT=setTimeout(()=>{try{saveHistory()}catch(e){}FT.repintar(card)},500)}
         }
       },{once:true});
-      img.addEventListener('error',()=>img.classList.add('ft-falhou'),{once:true});
+      // Falhou? Uma segunda tentativa, com um endereço novo, antes de desistir
+      img.addEventListener('error',()=>{
+        if(img.dataset.ftDenovo){img.classList.add('ft-falhou');return}
+        img.dataset.ftDenovo='1';
+        FT.url(k,true).then(u2=>{if(u2&&img.isConnected)img.src=u2;else img.classList.add('ft-falhou')});
+      });
       img.src=u;
       if(img.complete&&img.naturalWidth)img.classList.add('ft-ok');
       // Segundo caminho para o "carregou" (o Safari às vezes não avisa o load de foto do cofre)
@@ -76524,6 +76538,8 @@ embrulhar('_dioCardSinc',function(a){if(a[0])FT.cardSinc(a[0])});
 embrulhar('_dioKPeleSinc',function(){document.querySelectorAll('#cardsList > .card:not(.proc-card)').forEach(FT.cardSinc)});
 // Documento ao ler.
 embrulhar('_dvRender',function(a){FT.doc(a[0])});
+// A foto mudou de bytes (girar, recortar): esquece o endereço guardado dela.
+embrulhar('_imgRevoke',function(a){if(a[0])FT.esquecerUrl(a[0])});
 // A tela cheia, aberta de qualquer lugar (a tira, a nota), também anda pelas fotos.
 (function(){
   const o=window.abrirImgLb;if(typeof o!=='function')return;

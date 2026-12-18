@@ -119,6 +119,7 @@ async function rodar(motor, url, larg) {
   await pg.evaluate(id => document.querySelector('#bgp-' + id + ' .ft-toque').click(), id); await espera(900);
   let lb = await pg.evaluate(() => ({ on: document.getElementById('imgLb').classList.contains('on'), cont: document.getElementById('lbCont').textContent, prox: !document.querySelector('.ft-lb-prox').hidden }));
   ok('tocar na foto abre grande, com "1 de 4" e a seta da próxima', lb.on && lb.cont === '1 de 4' && lb.prox, lb);
+  { await espera(1200); const nw = await pg.evaluate(() => { const i = document.getElementById("lbImg"); return i ? i.naturalWidth : -1; }); console.log("  info tela grande: largura da foto carregada = " + nw); }
   await pg.evaluate(() => document.querySelector('.ft-lb-prox').click()); await espera(500);
   lb = await pg.evaluate(() => ({ cont: document.getElementById('lbCont').textContent }));
   ok('a seta leva para a 2ª foto', lb.cont === '2 de 4', lb);
