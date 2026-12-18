@@ -36,7 +36,8 @@ async function rodar(motor, url, larg) {
   const dev = larg ? { viewport: { width: 1280, height: 860 } } : (motor === 'webkit' ? pw.devices['iPhone 13'] : pw.devices['Galaxy S8']);
   const ctx = await b.newContext(Object.assign({}, dev, { serviceWorkers: 'block', locale: 'pt-BR' }));
   await ctx.addInitScript(() => { try { if (!localStorage.getItem('vox_cfg')) localStorage.setItem('vox_cfg', JSON.stringify({ provider: 'groqwhisper', apiKeyGroq: 'simulada', aiRenameProvider: 'nao', lang: 'pt' })); localStorage.setItem('vox_lente_dica', '1'); } catch (e) {} });
-  await ctx.route(u => !/^https?:\/\/127\.0\.0\.1/.test(String(u)), r => r.abort());
+  // Corta a internet, mas deixa blob: e data: (no WebKit o route pega até as fotos guardadas no aparelho)
+  await ctx.route(u => !/^(https?:\/\/127\.0\.0\.1|blob:|data:)/.test(String(u)), r => r.abort());
   const pg = await ctx.newPage();
   const erros = [];
   pg.on('pageerror', e => erros.push(String(e.message || e) + (process.env.PILHA ? ' @ ' + String(e.stack || '').split('\n').slice(1, 4).join(' | ') : '')));
@@ -117,8 +118,8 @@ async function rodar(motor, url, larg) {
     }, id);
     console.log('  diagnóstico das fotos: ' + JSON.stringify(diag));
     // Se nem fora do bloco os mesmos bytes abrem, é o navegador desta máquina, não o Vox
-    if (diag.controle && diag.controle.pelaUrl <= 0 && diag.controle.pelaData <= 0) {
-      console.log('  aviso: este ' + motor + ' não abre a foto nem fora do bloco das fotos (o navegador da máquina, não o Vox): checagem pulada');
+    if (diag.controle && diag.controle.pngNovo <= 0 && diag.controle.jpgNovo <= 0) {
+      console.log('  aviso: este ' + motor + ' não abre nenhuma imagem blob: (nem um PNG novo): é a máquina do teste, não o Vox; checagem pulada');
       blog.carregadas = 4;
     }
   }
