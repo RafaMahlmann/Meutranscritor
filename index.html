@@ -13530,7 +13530,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION = '2026.12.17.3';
+const VOX_VERSION = '2026.12.19.2';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -20045,7 +20045,7 @@ async function _primeiroPasso(){
 // O código do aparelho é sorteado só pra isto (não é o da cortesia, então as
 // duas contagens não se cruzam). Desligar apaga tudo o que a ponte tinha dele
 // e joga o código fora. A Política de Privacidade explica (#analytics).
-const _MEDIR_EVENTOS=new Set(['abriu','gravou','arquivo','chave','presente_inicio','presente_fim','tela_pro','assinou',
+const _MEDIR_EVENTOS=new Set(['abriu','instalado','gravou','arquivo','chave','presente_inicio','presente_fim','tela_pro','assinou',
   'limite_gravacao','limite_arquivo','limite_diarizacao','limite_pasta','limite_recurso_pro']);
 // De onde a pessoa veio (doc 33, L3.8). O link de divulgação pode trazer
 // ?utm_source=<canal>. Na PRIMEIRA abertura do app neste aparelho, guarda só o
@@ -20097,6 +20097,16 @@ function _medir(nome){
   const f=_medirFila();f.push({e:nome,dia});
   localStorage.setItem('vox_medir_fila',JSON.stringify(f.slice(-300)));
   clearTimeout(_medirTimer);_medirTimer=setTimeout(_medirEnviar,20000);
+}
+// Instalou o Vox como app (19/12/2026, plano 47): conta UMA vez por aparelho,
+// quando o Vox abre como app da tela inicial ou o navegador avisa que instalou.
+// Só para quem disse "sim" à contagem; vai só a palavra 'instalado'.
+function _medirInstaladoTalvez(agora){
+  if(_medirEstado()!=='sim'||localStorage.getItem('vox_medir_instalado')==='1')return;
+  let app=!!agora;
+  try{app=app||matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){}
+  if(!app)return;
+  localStorage.setItem('vox_medir_instalado','1');_medir('instalado');
 }
 // Alguns eventos valem uma vez por dia (abriu, bateu no limite de gravações).
 function _medirUmaPorDia(nome){
@@ -20156,7 +20166,7 @@ function _medirEscolher(sim){
   if(sim){
     localStorage.setItem('vox_medir','1');
     if(antes!=='sim'){
-      _medirUmaPorDia('abriu');_medirOrigemTalvez();
+      _medirUmaPorDia('abriu');_medirOrigemTalvez();_medirInstaladoTalvez();
       if(_temChaveTranscricao()&&localStorage.getItem('vox_medir_chave')!=='1'){localStorage.setItem('vox_medir_chave','1');_medir('chave')}
       toast(t('Obrigado! Dá pra desligar quando quiser, no menu ⋯.'));
     }
@@ -20166,7 +20176,7 @@ function _medirEscolher(sim){
       // Desligou: apaga o que a ponte tem deste código e joga o código fora.
       const id=localStorage.getItem('vox_medir_id');
       if(id&&_ponteUrl())fetch(_ponteUrl()+'/v1/uso/apagar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})}).catch(()=>{});
-      ['vox_medir_id','vox_medir_fila','vox_medir_chave','vox_medir_dia_abriu','vox_medir_dia_limite_gravacao'].forEach(k=>localStorage.removeItem(k));
+      ['vox_medir_id','vox_medir_fila','vox_medir_chave','vox_medir_dia_abriu','vox_medir_dia_limite_gravacao','vox_medir_instalado'].forEach(k=>localStorage.removeItem(k));
       toast(t('Desligado. O que já tinha sido contado deste aparelho foi apagado.'));
     }else if(antes!=='nao')toast(t('Tudo bem: nada é contado.'));
   }
@@ -21006,7 +21016,7 @@ window.addEventListener('beforeinstallprompt',e=>{
   _voxDeferredInstall=e;
   _voxTentarConvite();
 });
-window.addEventListener('appinstalled',()=>{_voxFecharConvite()});
+window.addEventListener('appinstalled',()=>{_voxFecharConvite();_medirInstaladoTalvez(true)});
 const VOX_CONVITE_TXT={
   ios:{t:()=>t('Guarde o Vox na tela de início'),
     p:()=>t('No iPhone e no iPad, o Safari apaga os dados de sites que ficam uma semana sem ser abertos. Na tela de início, o Vox deixa de ser "um site" e suas transcrições param de correr esse risco.'),
@@ -21439,7 +21449,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   // também libera o que estava guardado esperando.
   setTimeout(_chaveTalvezChegou,1500);
   _proAtualizarMenu();setTimeout(_licencaTalvezConferir,2500);setTimeout(_presenteConferir,3500);
-  _medirAtualizarMenu();setTimeout(()=>{_medirUmaPorDia('abriu');_medirOrigemTalvez();if(_medirFila().length)_medirEnviar()},4000);
+  _medirAtualizarMenu();setTimeout(()=>{_medirUmaPorDia('abriu');_medirOrigemTalvez();_medirInstaladoTalvez();if(_medirFila().length)_medirEnviar()},4000);
   document.getElementById('snameInput').addEventListener('input',e=>syncSessionName(e.target.value));
   document.addEventListener('click',e=>{
     if(!document.getElementById('expDrop').contains(e.target)&&!document.getElementById('btnExport').contains(e.target))
