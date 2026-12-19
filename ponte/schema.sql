@@ -119,3 +119,16 @@ CREATE TABLE IF NOT EXISTS uso_eventos (
   n INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (dia, evento)
 );
+-- Pulso (19/12/2026, plano 47): vendas por dia, sem nome, e-mail nem valor.
+-- tipo: 'nova' ou 'renovacao'. Criadas sozinhas também, se faltarem.
+CREATE TABLE IF NOT EXISTS vendas_dias (
+  dia TEXT NOT NULL,
+  tipo TEXT NOT NULL,
+  n INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (dia, tipo)
+);
+-- Avisos do Freemius já contados (para não contar duas vezes). Some em 60 dias.
+CREATE TABLE IF NOT EXISTS freemius_vistos (
+  id TEXT PRIMARY KEY,
+  dia TEXT NOT NULL
+);

@@ -108,6 +108,36 @@ conectaram a própria chave, os últimos 30 dias, e os ajustes (liga/desliga,
 cortesias por aparelho, minutos por gravação, teto do dia, limite por
 endereço). Ajuste salvo vale na hora, sem publicar nada.
 
+## Pulso (19/12/2026, plano 47)
+
+O resumo do dia do Vox, para o widget do Rafa no celular e para a telinha
+`/pulso`. Só números somados: nunca nome, e-mail, valor em dinheiro nem código
+de aparelho.
+
+- `GET /v1/pulso` → JSON público (sem senha, CORS aberto, guardado 2 minutos):
+  `{v, dia, hoje:{visitas, visitantes, quer_gratis, quer_assinar, comecaram,
+  chaves, instalaram, abriram, tela_pro, vendas, renovacoes}, semana:[7 dias],
+  vendas_total, atualizado}`. Desliga com a caixa "Pulso ligado" do painel
+  (aí responde 404).
+- `GET /pulso` → a mesma coisa como página, sem JavaScript, que se atualiza
+  sozinha a cada 2 minutos e pode ir para a tela inicial (tem ícone e manifesto).
+- `POST /freemius` → aviso de venda do Freemius (webhook). Confere a assinatura
+  `x-signature` (HMAC-SHA256 com `FREEMIUS_SECRET_KEY`); sem o segredo responde
+  503. Conta só `payment.created` com valor maior que zero, uma vez por aviso.
+  Se houver `NTFY_TOPICO`, manda o "plim" para o celular pelo app ntfy.
+- `instalaram`, `abriram` e `tela_pro` vêm só de quem disse sim à medição do app:
+  o número de verdade é maior.
+
+Segredos novos (os valores nunca entram em arquivo nem em conversa):
+
+```bash
+npx wrangler secret put FREEMIUS_SECRET_KEY   # a "Secret Key" do produto no Freemius
+npx wrangler secret put NTFY_TOPICO           # nome de tópico aleatório, 16 a 64 letras/números
+```
+
+`NTFY_URL` (opcional) troca o servidor do ntfy; sem ele, `https://ntfy.sh`.
+Teste: `node --no-warnings testes/pulso.mjs`.
+
 ## Colocar no ar
 
 ```bash
@@ -133,6 +163,7 @@ Depois, o endereço publicado (`https://vox-ponte.<conta>.workers.dev`) entra em
 - `POST /v1/uso/eventos` `{id, eventos:[{e, dia}]}` (até 50 por pedido, 400 por código por dia) → medição opcional do app.
 - `POST /v1/uso/apagar` `{id}` → apaga tudo deste código (a pessoa desligou a medição).
 - `POST /v1/sinal` → apresentação pelo Wi-Fi (passar pasta entre aparelhos, 11/12/2026). Só os endereços pra um aparelho achar o outro, nunca o conteúdo, que vai direto entre os dois (WebRTC). `{acao:"abrir"}` → `{sala, chave}` (quem recebe); `{acao:"oferta", sala, sdp}` → `{chave}` (quem manda); `{acao:"ler", sala, chave}` → `{oferta}` pro dono ou `{resposta}` pra quem mandou (lida a resposta, a sala some); `{acao:"resposta", sala, chave, sdp}` (só o dono); `{acao:"fechar", sala, chave}`. A sala vale 10 minutos. Recusa: `sala` (404, código que não existe ou venceu), `ocupada` (409), `chave` (403), `limite_ip` (429: 300 salas ou 40 erros por endereço por dia). Tabelas `sinais` e `sinais_ips`, criadas sozinhas.
+- `GET /v1/pulso`, `GET /pulso`, `POST /freemius` → ver "Pulso" acima.
 - `GET /painel` → painel (com senha).
 
 Só aceita pedidos com `Origin` do app (`ORIGENS` no `wrangler.toml`) ou de

@@ -50,6 +50,7 @@ const PADROES = {
   lentes_por_aparelho: 5, // lentes por nossa conta, por aparelho
   lentes_dia: 40,        // lentes por nossa conta por dia, todo mundo somado
   pro_dias: 14,          // dias de Pro de presente pra quem começa (0 = promoção desligada)
+  pulso_publico: 1,      // 19/12: /v1/pulso e /pulso (widget e telinha do Rafa) respondem; 0 = 404
 };
 const LIMITES = {
   ligada: [0, 1],
@@ -60,6 +61,7 @@ const LIMITES = {
   lentes_por_aparelho: [0, 30],
   lentes_dia: [0, 3000],
   pro_dias: [0, 60],
+  pulso_publico: [0, 1],
 };
 
 const CAMPOS_DIA = new Set([
@@ -80,6 +82,20 @@ export default {
         if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origem) });
         if (request.method !== 'POST') return new Response(null, { status: 405 });
         return await landingEvento(request, env, origem);
+      }
+      // 19/12 · Pulso: o widget do celular e a telinha leem daqui (GET, sem senha, só contagens).
+      if (url.pathname === '/v1/pulso') {
+        if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_PULSO });
+        if (request.method !== 'GET') return new Response(null, { status: 405, headers: CORS_PULSO });
+        return await pulsoJson(env);
+      }
+      if (url.pathname === '/pulso') return await pulsoPagina(env);
+      if (url.pathname === '/pulso.webmanifest') return pulsoManifesto();
+      if (url.pathname === '/pulso.svg') return new Response(PULSO_ICONE, { headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=86400' } });
+      // 19/12 · O Freemius avisa as vendas aqui (assinatura conferida); a ponte conta e manda o "plim".
+      if (url.pathname === '/freemius') {
+        if (request.method !== 'POST') return new Response(null, { status: 405 });
+        return await freemiusAviso(request, env);
       }
       if (url.pathname.startsWith('/v1/')) {
         if (!origemPermitida(origem, env)) return json({ ok: false, motivo: 'origem' }, 403);
@@ -347,6 +363,7 @@ const USO_EVENTOS = new Set([
   'presente_inicio',  // começou o presente de Pro
   'presente_fim',     // o presente de Pro acabou
   'tela_pro',         // abriu a tela do Pro
+  'instalado',        // 19/12: abriu como app instalado (uma vez por aparelho)
   'assinou',          // ativou uma licença Pro
   'limite_gravacao', 'limite_arquivo', 'limite_diarizacao', 'limite_pasta', 'limite_recurso_pro',
 ]);
@@ -774,6 +791,7 @@ async function painel(request, env, url) {
       lentes_por_aparelho: Number(form.get('lentes_por_aparelho')),
       lentes_dia: Number(form.get('lentes_dia')),
       pro_dias: Number(form.get('pro_dias')),
+      pulso_publico: form.get('pulso_publico') ? 1 : 0,
     };
     const stmts = [];
     for (const [chave, valor] of Object.entries(novos)) {
@@ -933,6 +951,8 @@ ${htmlUso(uso)}
       <small>O teto que protege a sua conta grátis do Groq. Uns 40 cabem folgado.</small></label>
     <label><span>Dias de Pro de presente</span><input type="number" name="pro_dias" min="0" max="60" value="${aj.pro_dias}">
       <small>Quem começa a usar ganha esses dias de Pro (conta da primeira gravação). 0 desliga a promoção pra quem chegar depois; quem já ganhou fica com os dias.</small></label>
+    <label><input type="checkbox" name="pulso_publico" value="1"${aj.pulso_publico ? ' checked' : ''}> <strong>Pulso ligado</strong>
+      <small>O widget do celular e a telinha /pulso leem só contagens do dia (visitas, começaram, instalaram, vendas), sem nome, e-mail nem dinheiro. Desligado, os dois param.</small></label>
     <button type="submit">Salvar ajustes</button>
   </form>
 </div>
@@ -962,6 +982,168 @@ ${htmlUso(uso)}
 
 <p class="leg">Nada aqui identifica ninguém. Cada aparelho é um código sorteado nele mesmo, sem nome nem e-mail. Endereços de internet entram embaralhados e são apagados todo dia. Nenhum áudio e nenhum texto ficam guardados. O uso do app só existe pra quem disse "sim", e some 90 dias depois do último uso (ou na hora, se a pessoa desligar).</p>
 </main></body></html>`;
+}
+
+// ── Pulso (19/12/2026, plano 47) ───────────────────────────────────────────
+// O Rafa quer ver no celular, de relance, se o Vox está sendo visitado, se
+// alguém começou a usar, instalou ou comprou. Um endereço só, sem senha (um
+// widget não guarda senha), que devolve SÓ contagens do dia e da semana:
+// nunca código de aparelho, nome, e-mail ou valor em dinheiro. Desliga no
+// painel (pulso_publico = 0) e então responde 404.
+const CORS_PULSO = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Max-Age': '86400' };
+const PULSO_DIAS = 7;
+
+let _tabelasVendasOk = false;
+async function garantirTabelasVendas(env) {
+  if (_tabelasVendasOk) return;
+  await env.DB.batch([
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS vendas_dias (dia TEXT NOT NULL, tipo TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (dia, tipo))`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS freemius_vistos (id TEXT PRIMARY KEY, dia TEXT NOT NULL)`),
+  ]);
+  _tabelasVendasOk = true;
+}
+
+async function pulsoDados(env) {
+  const dia = hoje(), desde = diaMenos(dia, PULSO_DIAS - 1);
+  await Promise.all([garantirTabelasUso(env), garantirTabelasVendas(env), garantirColunasPessoas(env)]);
+  const [land, cort, uso, vend, tot] = await Promise.all([
+    env.DB.prepare('SELECT dia, visitas, visitantes, pessoas_gratis, pessoas_assinar FROM landing_dias WHERE dia >= ?').bind(desde).all(),
+    env.DB.prepare('SELECT dia, aparelhos_novos, formaram FROM dias WHERE dia >= ?').bind(desde).all(),
+    env.DB.prepare("SELECT dia, evento, n FROM uso_eventos WHERE dia >= ? AND evento IN ('instalado','abriu','tela_pro')").bind(desde).all(),
+    env.DB.prepare('SELECT dia, tipo, n FROM vendas_dias WHERE dia >= ?').bind(desde).all(),
+    env.DB.prepare("SELECT COALESCE(SUM(n),0) AS n FROM vendas_dias WHERE tipo = 'nova'").first(),
+  ]);
+  const vazio = (d) => ({ dia: d, visitas: 0, visitantes: 0, quer_gratis: 0, quer_assinar: 0, comecaram: 0, chaves: 0, instalaram: 0, abriram: 0, tela_pro: 0, vendas: 0, renovacoes: 0 });
+  const porDia = {};
+  for (let i = PULSO_DIAS - 1; i >= 0; i--) { const d = diaMenos(dia, i); porDia[d] = vazio(d); }
+  const n = (x) => Math.max(0, Math.round(Number(x) || 0));
+  for (const r of land.results || []) if (porDia[r.dia]) Object.assign(porDia[r.dia], { visitas: n(r.visitas), visitantes: n(r.visitantes), quer_gratis: n(r.pessoas_gratis), quer_assinar: n(r.pessoas_assinar) });
+  for (const r of cort.results || []) if (porDia[r.dia]) Object.assign(porDia[r.dia], { comecaram: n(r.aparelhos_novos), chaves: n(r.formaram) });
+  const NOME_USO = { instalado: 'instalaram', abriu: 'abriram', tela_pro: 'tela_pro' };
+  for (const r of uso.results || []) if (porDia[r.dia] && NOME_USO[r.evento]) porDia[r.dia][NOME_USO[r.evento]] = n(r.n);
+  for (const r of vend.results || []) if (porDia[r.dia]) porDia[r.dia][r.tipo === 'renovacao' ? 'renovacoes' : 'vendas'] += n(r.n);
+  const semana = Object.values(porDia);
+  return { v: 1, dia, hoje: semana[semana.length - 1], semana, vendas_total: n(tot?.n), atualizado: new Date().toISOString() };
+}
+
+async function pulsoJson(env) {
+  const aj = await lerAjustes(env);
+  if (!aj.pulso_publico) return new Response(null, { status: 404, headers: CORS_PULSO });
+  return new Response(JSON.stringify(await pulsoDados(env)), {
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=120', ...CORS_PULSO },
+  });
+}
+
+// O Freemius assina cada aviso: x-signature = HMAC-SHA256 do corpo, em hex, com a
+// chave secreta do produto. Sem a chave (FREEMIUS_SECRET_KEY) a ponte não aceita nada.
+// Só conta: 'payment.created' de valor positivo = 1 venda (nova) ou renovação.
+// Nada do comprador é guardado nem vai no aviso do celular.
+async function hmacHex(chave, texto) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(chave), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(texto));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+async function freemiusAviso(request, env) {
+  if (!env.FREEMIUS_SECRET_KEY) return new Response(null, { status: 503 });
+  const corpo = await request.text();
+  if (corpo.length > 200000) return new Response(null, { status: 413 });
+  const dada = (request.headers.get('x-signature') || '').toLowerCase();
+  const certa = await hmacHex(env.FREEMIUS_SECRET_KEY, corpo);
+  const [a, b] = await Promise.all([dada, certa].map((x) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(x))));
+  if (!dada || !crypto.subtle.timingSafeEqual(a, b)) return new Response(null, { status: 401 });
+  let ev = null; try { ev = JSON.parse(corpo); } catch { return new Response(null, { status: 400 }); }
+  const tipoEv = String(ev?.type || '');
+  if (tipoEv !== 'payment.created') return new Response('ok', { status: 200 });   // os outros avisos: recebido, sem contar
+  const pay = ev?.objects?.payment || {};
+  const valor = Number(pay.gross ?? pay.amount ?? 0);
+  if (!(valor > 0)) return new Response('ok', { status: 200 });                     // reembolso ou zero: não é venda
+  const idEv = String(ev?.id || pay.id || '').slice(0, 64);
+  await garantirTabelasVendas(env);
+  const dia = hoje();
+  if (idEv) {
+    const ja = await env.DB.prepare('SELECT 1 AS x FROM freemius_vistos WHERE id = ?').bind(idEv).first();
+    if (ja) return new Response('ok', { status: 200 });                             // o Freemius repetiu o aviso
+  }
+  const renov = pay.is_renewal === true || pay.is_renewal === 1 || pay.is_renewal === '1' || pay.is_renewal === 'true';
+  const tipo = renov ? 'renovacao' : 'nova';
+  await env.DB.batch([
+    ...(idEv ? [env.DB.prepare('INSERT OR IGNORE INTO freemius_vistos (id, dia) VALUES (?, ?)').bind(idEv, dia)] : []),
+    env.DB.prepare('INSERT INTO vendas_dias (dia, tipo, n) VALUES (?, ?, 1) ON CONFLICT(dia, tipo) DO UPDATE SET n = n + 1').bind(dia, tipo),
+    env.DB.prepare('DELETE FROM freemius_vistos WHERE dia < ?').bind(diaMenos(dia, 60)),
+  ]);
+  await pulsoPlim(env, request, tipo).catch(() => {});
+  return new Response('ok', { status: 200 });
+}
+
+// O "plim" no celular, pelo app ntfy (grátis, sem conta, iPhone, Android e computador).
+// NTFY_TOPICO é um nome comprido e sorteado, guardado como segredo: quem souber o nome
+// recebe os avisos, por isso ele nunca entra no código. Só vai o tipo e a conta do dia.
+async function pulsoPlim(env, request, tipo) {
+  if (!env.NTFY_TOPICO || !/^[A-Za-z0-9_-]{16,64}$/.test(env.NTFY_TOPICO)) return;
+  const d = await pulsoDados(env), h = d.hoje;
+  const titulo = tipo === 'renovacao' ? 'Vox: uma renovação' : 'Vox: venda nova!';
+  const texto = `Hoje: ${h.vendas} venda${h.vendas === 1 ? '' : 's'}${h.renovacoes ? ` e ${h.renovacoes} renovaç${h.renovacoes === 1 ? 'ão' : 'ões'}` : ''} · ${h.visitantes} visita${h.visitantes === 1 ? '' : 's'} · ${h.comecaram} começaram`;
+  const base = String(env.NTFY_URL || 'https://ntfy.sh').replace(/\/+$/, '');
+  // Publica em JSON (cabeçalho HTTP não leva acento com segurança).
+  await fetch(base, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ topic: env.NTFY_TOPICO, title: titulo, message: texto, tags: [tipo === 'renovacao' ? 'repeat' : 'moneybag'], priority: tipo === 'renovacao' ? 3 : 4, click: new URL('/pulso', request.url).href }),
+  });
+}
+
+// A telinha (computador, Android, iPad; "instalar" como app pelo Chrome/Edge/Safari).
+// Sem JavaScript: a página se recarrega sozinha a cada 2 minutos.
+const PULSO_ICONE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#10231f"/><path d="M64 288h96l40-112 64 224 48-160 32 48h104" fill="none" stroke="#5eead4" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+function pulsoManifesto() {
+  return new Response(JSON.stringify({ name: 'Pulso do Vox', short_name: 'Pulso', start_url: '/pulso', display: 'standalone', background_color: '#10231f', theme_color: '#10231f',
+    icons: [{ src: '/pulso.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }] }), {
+    headers: { 'Content-Type': 'application/manifest+json', 'Cache-Control': 'public, max-age=86400' },
+  });
+}
+const PULSO_DIA_SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+function pulsoBarras(semana, campo) {
+  const max = Math.max(1, ...semana.map((x) => x[campo]));
+  return `<div class="br" aria-hidden="true">${semana.map((x, i) => `<i style="height:${Math.max(4, Math.round((x[campo] / max) * 100))}%"${i === semana.length - 1 ? ' class="hj"' : ''}></i>`).join('')}</div>`;
+}
+async function pulsoPagina(env) {
+  const aj = await lerAjustes(env);
+  if (!aj.pulso_publico) return new Response('Pulso desligado no painel.\n', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  const d = await pulsoDados(env), h = d.hoje, sem = d.semana;
+  const soma = (c) => sem.reduce((t, x) => t + x[c], 0);
+  const [ano, mes, dd] = d.dia.split('-');
+  const card = (rot, campo, extra = '') => `<section class="c${campo === 'vendas' && h.vendas ? ' venda' : ''}"><div class="k">${esc(rot)}</div><div class="n">${h[campo]}</div>${pulsoBarras(sem, campo)}<div class="s">${soma(campo)} nos 7 dias${extra}</div></section>`;
+  const linha = (rot, v) => `<li><span>${esc(rot)}</span><b>${v}</b></li>`;
+  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="refresh" content="120"><title>Pulso do Vox</title><link rel="manifest" href="/pulso.webmanifest"><link rel="icon" href="/pulso.svg">
+<meta name="theme-color" content="#10231f"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="/pulso.svg">
+<style>
+:root{--bg:#f4f7f6;--card:#fff;--ink:#0f1f1c;--ink2:#52635f;--line:#dde6e3;--acc:#0f766e;--bar:#c7dcd7;--venda:#fef3c7}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1513;--card:#132320;--ink:#ecf5f2;--ink2:#9bb1ab;--line:#22352f;--acc:#5eead4;--bar:#29433c;--venda:#3a2f0c}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:20px 16px 32px}
+main{max-width:760px;margin:0 auto}h1{font-size:28px;margin:0}header p{margin:2px 0 18px;color:var(--ink2);font-size:15px}
+.g{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}@media(min-width:640px){.g{grid-template-columns:repeat(4,1fr)}}
+.c{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 14px 12px}.c.venda{background:var(--venda)}
+.k{font-size:13px;font-weight:600;color:var(--ink2)}.n{font-size:48px;font-weight:700;line-height:1.05;margin:4px 0 8px;font-variant-numeric:tabular-nums}
+.br{display:flex;align-items:flex-end;gap:4px;height:34px}.br i{flex:1;background:var(--bar);border-radius:3px 3px 0 0}.br i.hj{background:var(--acc)}
+.s{font-size:12.5px;color:var(--ink2);margin-top:6px}
+h2{font-size:17px;margin:24px 0 8px}ul{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:18px}
+li{display:flex;justify-content:space-between;padding:12px 14px;border-top:1px solid var(--line)}li:first-child{border-top:0}li b{font-variant-numeric:tabular-nums}
+footer{margin-top:20px;font-size:12.5px;color:var(--ink2)}
+</style></head><body><main>
+<header><h1>Pulso do Vox</h1><p>Hoje, ${dd}/${mes}/${ano} · ${esc(PULSO_DIA_SEM[new Date(d.dia + 'T12:00:00Z').getUTCDay()])} · horário de Brasília</p></header>
+<div class="g">${card('Visitas', 'visitantes')}${card('Começaram a usar', 'comecaram')}${card('Instalaram', 'instalaram', ' *')}${card('Vendas', 'vendas')}</div>
+<h2>Hoje, mais de perto</h2><ul>
+${linha('Querem assinar (clicaram em Assinar na landing)', h.quer_assinar)}${linha('Abriram a tela do Pro no app *', h.tela_pro)}${linha('Clicaram em Comece grátis', h.quer_gratis)}${linha('Conectaram a própria chave', h.chaves)}${linha('Renovações', h.renovacoes)}${linha('Vendas desde o começo', d.vendas_total)}
+</ul>
+<footer>* Só de quem aceitou "Podemos contar como você usa o Vox?" no app: o número de verdade é maior. Aqui não aparece nome, e-mail nem dinheiro. Atualiza sozinho a cada 2 minutos.</footer>
+</main></body></html>`;
+  return new Response(html, {
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'",
+    },
+  });
 }
 
 // ── Utilidades ──────────────────────────────────────────────────────────────
