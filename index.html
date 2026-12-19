@@ -13546,7 +13546,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION = '2026.12.17.3';
+const VOX_VERSION = '2026.12.19.1';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -68636,7 +68636,19 @@ html:not(.esp-on) .esp-so{display:none!important}
     if(!a){a={id:outro.id,nome:String(outro.nome||'').slice(0,60)||t('Aparelho'),tipo:outro.tipo||'computador',papel:'membro',jeito:_jeitoPadrao(outro.tipo),vistoEm:Date.now(),mudouEm:0};l.push(a)}
     a.vistoEm=Date.now();
     _espFamiliaGravar(l);
-    R.tornarBase(baseId);
+    if(baseId)R.tornarBase(baseId);
+  }
+  /* 19/12 (🅲, pedido do Rafa): dois aparelhos escolhidos como escravo (ex.: iPhone e iPad, os dois
+     do mesmo Windows). Antes o Vox exigia que um virasse mestre e fazia uma cópia de mão única, e a
+     família passava a ter o escravo como Base. Agora os dois se IGUALAM: tudo vai e vem, o recorte
+     escolhido para o mestre não vale entre eles, e ninguém vira mestre. */
+  function _espIrmaos(cx){var a=cx&&cx.medidaAqui,b=cx&&cx.medidaOutro;return !!(a&&b&&a.papel==='escravo'&&b.papel==='escravo')}
+  R.irmaos=function(){return _espIrmaos(CX)};
+  /* um escravo nunca fica Base: desfaz o que a cópia de mão única de antes deixou */
+  function _espIrmaosConsertaBase(cx){
+    var l=_espFamiliaLer(),ag=Date.now(),mexeu=false,eu=_espEu();
+    l.forEach(function(x){if((x.id===cx.outro.id||x.id===eu.id)&&(x.papel==='base'||x.baseFixa)){x.papel='membro';delete x.baseFixa;x.mudouEm=ag;mexeu=true}});
+    if(mexeu)_espFamiliaGravar(l);
   }
 
   /* ── M2b · o encontro e o canal ── */
@@ -69868,7 +69880,7 @@ html:not(.esp-on) .esp-so{display:none!important}
       eu=Object.assign({},eu,{mundos:semJz(eu.mundos),trancadosM:eu.trancadosM&&semJz(eu.trancadosM)});
       la=Object.assign({},la,{mundos:semJz(la.mundos),trancadosM:la.trancadosM&&semJz(la.trancadosM)});
     }
-    var meuRec=_espMeuRecorte(),meuJeito=_espMeuJeito();
+    var meuRec=_espIrmaos(cx)?null:_espMeuRecorte(),meuJeito=_espMeuJeito();
     var porId={};la.mundos.forEach(function(m){porId[m.id]=m});
     var meus={};eu.mundos.forEach(function(m){meus[m.id]=m});
     var rel={mundos:[],total:_espVazioRel(),fotos:{vemPraCa:0,vaoPraLa:0},trancados:[]};
@@ -70078,7 +70090,8 @@ html:not(.esp-on) .esp-so{display:none!important}
       var r=await _espSincAplicar(cx,calc);
       cx.sincEu=null;cx.sincOutro=null;
       _espFamiliaConhecerSem(cx.outro);
-      if(novoNaFamilia){
+      if(_espIrmaos(cx)){if(novoNaFamilia)_espFamiliaConhecer(cx.outro,null);_espIrmaosConsertaBase(cx)}
+      else if(novoNaFamilia){
         var pl=null;try{pl=R.planejar(cx.medidaAqui,cx.medidaOutro)}catch(e){}
         var bId=(pl&&pl.baseAparelho)||((_espFamiliaLer().filter(function(x){return x.papel==='base'})[0])||{}).id||_espEu().id;
         _espFamiliaConhecer(cx.outro,bId);
@@ -70358,6 +70371,7 @@ html:not(.esp-on) .esp-so{display:none!important}
     V.trazer=trazer;                    // M13  ({eid,mundoId?}|{k}) → {ok,eids,fotos} | {ok:false,motivo:'base_fechada'}
     V.relatorio=relatorio;              // M16  () → relatório do Atualizar (sem mudar nada)
     V.atualizar=atualizar;              // M16–M18 () → {ok,relatorio,conflitos,rascunhos}
+    V.irmaos=R.irmaos;                  // 19/12: os dois deste encontro são escravos (igualar)
     V.conflitos=function(){return copia(_espConflitos()).map(function(c){return {eid:c.eid,mundoId:c.mundo,rascunho:!!c.rascunho,de:c.outro&&c.outro.nome,quando:c.quando}})};
     V.guardados=function(){return copia(lsJ('vox_esp_guardados',[]))};
     V.salvarVox=salvarVox;              // M19  (opc?) → {blob,nome,indice}
@@ -71080,6 +71094,7 @@ html:not(.esp-on) .esp-so{display:none!important}
     {k:'sempre',t:'Juntar seus aparelhos',so:'mestre',dica:'2 toques',ic:ic('<path d="M20 11a8 8 0 0 0-14.9-3.5M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3.5M20 20v-4h-4"/><circle cx="12" cy="12" r="2.2"/>'),abre:'_espOdeSempre'},
     {k:'sempre',t:'Receber do mestre',so:'escravo',dica:'2 toques',ic:ic('<path d="M12 4v12M7 11l5 5 5-5"/><path d="M5 20h14"/>'),abre:'_espOdeSempre'},
     {k:'adicionar',t:'Adicionar aparelho',so:'mestre',ic:ic('<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M12 8v6M9 11h6"/>'),abre:'_espAbrirAdicionar'},
+    {k:'igualar',t:'Igualar com outro escravo',so:'escravo',ic:ic('<path d="M4 9h12l-3-3"/><path d="M20 15H8l3 3"/>'),abre:'_espAbrirIgualar'},
     {k:'clonar',t:'Copiar tudo do mestre',so:'escravo',ic:ic('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),abre:'_espAbrirLigar'},
     {k:'familia',t:'Seus aparelhos',ic:ic('<rect x="2" y="5" width="13" height="9" rx="1.5"/><path d="M1 17h15"/><rect x="17" y="8" width="6" height="11" rx="1.5"/>'),abre:'_espAbrirFamilia'},
     {k:'comparar',t:'Comparar',ic:ic('<rect x="3" y="5" width="8" height="14" rx="1.6"/><rect x="13" y="5" width="8" height="14" rx="1.6"/>'),abre:'_espAbrirComparar'},
@@ -71093,7 +71108,7 @@ html:not(.esp-on) .esp-so{display:none!important}
     {k:'papel',t:'Mestre ou escravo?',ic:ic('<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>'),abre:'_espAbrirPapel'}
   ];
   /* coluna em arco, abrindo para a esquerda e para baixo (o planetoide mora no canto de cima à direita) */
-  var POS=[[-30,4],[-46,54],[-54,104],[-54,154],[-54,204],[-54,254],[-54,304],[-46,354],[-30,404],[-10,454]];
+  var POS=[[-30,4],[-46,54],[-54,104],[-54,154],[-54,204],[-54,254],[-54,304],[-46,354],[-30,404],[-10,454],[14,504]];
   var el=null,aberto=false;
   function E(s){return escHtml(s)}
   function reduz(){try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}}
@@ -71781,7 +71796,7 @@ html:not(.esp-on) .esp-so{display:none!important}
     var ab=p.antesDaBase||{};
     if(ab.cards>0)h+=X.carteiro(E(t('O que já existe no {n} ({c} cards) fica numa pasta chamada “Guardado de antes”. Nada é apagado, e dá para desfazer depois.').replace('{n}',de.nome).replace('{c}',ab.cards)));
     if(cabe==='nao')h+=X.carteiro(E(t('Falta espaço no {n}. Libere memória nele, ou troque: talvez o outro aparelho deva ser o mestre.').replace('{n}',de.nome)),'erro');
-    if(!P.pedido&&p.conflito)h+=X.carteiro(E(p.conflito==='mestres'?t('Os dois aparelhos foram escolhidos como mestre, e só pode haver um. Confira quem fica mestre acima; “Trocar o mestre” inverte.'):t('Os dois aparelhos foram escolhidos como escravo, e um precisa ser o mestre. Confira quem fica mestre acima; “Trocar o mestre” inverte.')));
+    if(!P.pedido&&p.conflito)h+=X.carteiro(E(p.conflito==='mestres'?t('Os dois aparelhos foram escolhidos como mestre, e só pode haver um. Confira quem fica mestre acima; “Trocar o mestre” inverte.'):t('Os dois aparelhos são escravos. Para deixar os dois iguais sem trocar o mestre, feche aqui e use Espelho → Igualar com outro escravo. Para copiar de um só lado, confira quem fica mestre acima.')));
     if(!P.pedido&&!p.conflito&&p.sugeridaId&&p.sugeridaId!==p.baseId)h+='<p class="esp-pl-nota">'+E(t('O Vox sugeriu o {n} como mestre, porque tem mais memória.').replace('{n}',lado(p.sugeridaId).nome))+'</p>';
     if(P.pedido)h+='<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="plrecusa">'+E(t('Agora não'))+'</button><button type="button" class="tx-btn primary" data-esp-fx="plconfirma"'+(cabe==='nao'?' disabled':'')+'>'+E(t('Confirmar'))+'</button></div>';
     else h+='<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="pltroca"><span class="svgi" style="display:inline-flex;width:15px;height:15px;vertical-align:-2px">'+I.troca+'</span> '+E(t('Trocar o mestre'))+'</button><button type="button" class="tx-btn primary" data-esp-fx="plconfirma"'+(cabe==='nao'?' disabled':'')+'>'+E(t('Confirmar e copiar'))+'</button></div>';
@@ -73620,11 +73635,15 @@ span.esp-mem-pt{cursor:default;pointer-events:none}
   /* ── quando mostrar o relatório no lugar do plano ── */
   X.modo=null;
   var abreOrig=window._espAbrirEncontro;
-  window._espAbrirEncontro=function(){X.modo=null;return abreOrig.apply(this,arguments)};
-  window._espAbrirAtualizar=function(){X.modo='atualizar';var r=abreOrig();if(r&&X.estado().outro&&['plano','conectado'].indexOf(X.estado().tela)>=0&&querRelatorio())X.tela_('relatorio',{});return r};
+  window._espAbrirEncontro=function(){X.modo=null;X.igualar=false;return abreOrig.apply(this,arguments)};
+  window._espAbrirAtualizar=function(){X.modo='atualizar';if(!X._igualando)X.igualar=false;var r=abreOrig();if(r&&X.estado().outro&&['plano','conectado'].indexOf(X.estado().tela)>=0&&querRelatorio())X.tela_('relatorio',{});return r};
   /* 15/12: abrir Seus aparelhos (e dali Procurar/Adicionar) não herda o "Juntar" de antes */
   var famAbre=window._espAbrirFamilia;if(famAbre)window._espAbrirFamilia=function(){X.modo=null;return famAbre.apply(this,arguments)};
-  window._espAbrirClonar=function(){X.modo='clonar';return abreOrig()};
+  window._espAbrirClonar=function(){X.modo='clonar';X.igualar=false;return abreOrig()};
+  /* 19/12 (🅲, pedido do Rafa): iPhone e iPad, os dois escravos do Windows, ficam iguais. É o mesmo
+     "juntar" (nos dois sentidos), aberto pelo QR; o motor vê que os dois são escravos (V.irmaos) e
+     não troca o mestre nem usa o recorte de cada um. */
+  window._espAbrirIgualar=function(){X.igualar=true;X._igualando=true;try{return window._espAbrirAtualizar()}finally{X._igualando=false}};
   /* 15/12: juntar (os dois lados trocam o que é novo) só entre dois aparelhos que já são da mesma
      família, e conferido dos DOIS lados. Um aparelho novo sempre entra pela cópia, que o põe na família
      e respeita o limite. Antes o "Juntar agora" juntava com qualquer um e ninguém entrava na família. */
@@ -73644,6 +73663,9 @@ span.esp-mem-pt{cursor:default;pointer-events:none}
     var m=X.estado().medida;if(!m||!m.aqui||!m.outro)return false;
     var a=m.aqui,b=m.outro;
     if(!(a.papel||b.papel||a.mestre||b.mestre))return false;
+    /* 19/12 (🅲): dois escravos se igualam nos dois sentidos, mesmo se um estiver vazio (a cópia
+       faria de um deles o mestre). O limite de aparelhos vale igual. */
+    if(a.papel==='escravo'&&b.papel==='escravo'){try{var lm0=V.limite&&V.limite();if(lm0&&lm0.usados>=lm0.maximo&&!(X.familiaAntes&&X.familiaAntes.indexOf((X.estado().outro||{}).id)>=0))return false}catch(e){}return true}
     var p=null;try{p=V.planejar(a,b)}catch(e){}
     if(!p||p.conflito)return false;
     try{var lm=V.limite&&V.limite();if(lm&&lm.usados>=lm.maximo)return false}catch(e){}
@@ -73665,8 +73687,10 @@ span.esp-mem-pt{cursor:default;pointer-events:none}
   X.telas.relatorio=function(d){
     d=d||{};
     if(d.rel)R.rel=d.rel;else if(!d.manter){R.pedido=!!d.pedido;R.rel=null;carrega()}
-    var tit=R.pedido?t('O {n} quer atualizar').replace('{n}',nomeOutro()):t('Antes de mexer em qualquer coisa');
+    var irm=false;try{irm=typeof V.irmaos==='function'&&V.irmaos()}catch(e){}
+    var tit=R.pedido?(irm?t('O {n} quer igualar com este'):t('O {n} quer atualizar')).replace('{n}',nomeOutro()):(irm?t('Igualar os dois escravos'):t('Antes de mexer em qualquer coisa'));
     var h='<div class="tx-title">'+E(tit)+'</div><p class="esp-fx-sub">'+E(t('Isto é o que muda nos dois aparelhos. Nada acontece antes de você tocar em Atualizar.'))+'</p>';
+    if(irm)h+=X.carteiro(E(t('Os dois são escravos: cada um fica com tudo o que o outro tem, todos os mundos. O mestre continua o mesmo.')),'ok');
     /* 15/12: o escravo juntou com quem não é o mestre dele (ex.: o Android): pode, mas avisa */
     try{var fm0=V.familia()||[],me0=(X.chama('eu')||{}).id,b0=fm0.filter(function(x){return x.papel==='base'})[0],o0=X.estado().outro;
       if(b0&&o0&&b0.id!==me0&&o0.id!==b0.id)h+=X.carteiro(E(t('Este é o {o}, não o mestre ({m}). Os dois juntam o que é novo, e o {m} recebe tudo na próxima vez que você juntar com ele.').replace('{o}',o0.nome||t('Outro aparelho')).replace(/\{m\}/g,b0.nome)))}catch(e){}
@@ -74876,7 +74900,7 @@ span.esp-mem-pt{cursor:default;pointer-events:none}
     var r=ini.apply(this,arguments)||{};
     var P=window._espPapel(),Q=quem(),escravo=P.papel==='escravo',sug=tipoAqui()==='computador'?'mostrar':'ler';
     if(temCamera===false)sug='mostrar';
-    var tit=X.modo==='clonar'?t('Copiar tudo do mestre'):X.modo==='atualizar'?(escravo?t('Receber do mestre'):t('Juntar seus aparelhos')):(escravo?t('Ligar ao mestre'):t('Adicionar aparelho'));
+    var tit=X.modo==='atualizar'&&X.igualar?t('Igualar com outro escravo'):X.modo==='clonar'?t('Copiar tudo do mestre'):X.modo==='atualizar'?(escravo?t('Receber do mestre'):t('Juntar seus aparelhos')):(escravo?t('Ligar ao mestre'):t('Adicionar aparelho'));
     function op(k,icone,titulo,sub){return '<button type="button" class="esp-fx-op'+(temCamera===false&&k==='ler'?' esp-ad-fraca':'')+'" data-esp-fx="'+k+'" data-esp-ad="'+k+'"><span class="svgi">'+icone+'</span><span><b>'+E(titulo)+(sug===k?'<span class="esp-pp-tag">'+E(t('sugerido'))+'</span>':'')+'</b><small>'+E(sub)+'</small></span></button>'}
     var h='<div class="tx-title">'+E(tit)+'</div><p class="esp-fx-sub">'+E(t('Os dois precisam estar com o Vox aberto e com internet. Um mostra o QR, o outro lê.'))+'</p>'+
       '<div class="esp-fx-dois esp-ad-ops">'+
@@ -74988,6 +75012,9 @@ span.esp-mem-pt{cursor:default;pointer-events:none}
   (function(o){for(var k in o)if(!(k in I18N_EN))I18N_EN[k]=o[k]})({
     'mestre':'master','escravo':'follower','agora':'now','Mestre ou escravo?':'Master or follower?',
     'Juntar seus aparelhos':'Sync your devices','Receber do mestre':'Get from the master','Copiar tudo do mestre':'Copy everything from the master',
+    'Igualar com outro escravo':'Match with another follower','Igualar os dois escravos':'Match the two followers','O {n} quer igualar com este':'{n} wants to match with this one',
+    'Os dois são escravos: cada um fica com tudo o que o outro tem, todos os mundos. O mestre continua o mesmo.':'Both are followers: each one gets everything the other has, every world. The master stays the same.',
+    'Os dois aparelhos são escravos. Para deixar os dois iguais sem trocar o mestre, feche aqui e use Espelho → Igualar com outro escravo. Para copiar de um só lado, confira quem fica mestre acima.':'Both devices are followers. To make them match without changing the master, close this and use Mirror → Match with another follower. To copy one way only, check who becomes master above.',
     'Primeiro passo: diga o papel deste aparelho. O mestre manda; o escravo fica amarrado a ele e recebe o que vem dele.':'First step: tell Vox this device’s role. The master leads; the follower is tied to it and gets what comes from it.',
     'Este aparelho é o mestre de todos':'This device is the master of all','Guarda tudo. Os outros aparelhos seguem este. Melhor num computador.':'Keeps everything. The other devices follow this one. Best on a computer.',
     'Este aparelho segue o mestre (escravo)':'This device follows the master (follower)','Recebe do mestre o que você escolher, e manda para ele o que for novo aqui.':'Gets what you choose from the master, and sends it whatever is new here.',

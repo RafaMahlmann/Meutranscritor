@@ -1193,6 +1193,62 @@ async function primeiraLigacaoJunta({ A, B, ok }) {
   ok(rel && !rel.total.novos.aqui && !rel.total.novos.la && !(rel.total.mundosSenha.aqui + rel.total.mundosSenha.la) && (rel.trancadosFicam || []).includes('Cofre do iPhone'), 'juntar de novo: nada a mais vai nem vem; o trancado, agora dos dois lados, fica como está (' + JSON.stringify(rel && rel.total.novos) + ')');
 }
 
+// 19/12 (Rafa): iPhone e iPad, os dois escravos do mesmo Windows. Antes o Vox pedia que um virasse
+// mestre e copiava num sentido só (iPad → iPhone), e o recorte do iPad (escolhido para o Windows)
+// barrava os mundos do iPhone. Agora "Igualar com outro escravo" junta nos dois sentidos, todos os
+// mundos, e o Windows continua mestre dos dois.
+async function doisEscravosIgualam({ A, B, ok }) {
+  const WIN = { id: 'aWindows00000001', nome: 'Windows', tipo: 'computador', papel: 'base', jeito: 'tudo', vistoEm: Date.now() - 864e5, mudouEm: 1 };
+  // A = iPad: escravo do Windows, com um recorte que só leva o mundo de sempre
+  await A.semear({ cards: [{ texto: 'Nota do iPad.' }] });
+  await A.ver(async w => {
+    const l = _mundosLista(); l.push({ id: 'mIpad', nome: 'Desenhos do iPad', desc: '' }); VOX_LS.set('vox_mundos', JSON.stringify(l));
+    await _idbSetBruto('vox_history__mIpad', [{ text: 'Esboço da sala.', dt: '2026-06-01T10:00:00.000Z', eid: 'cipadesboco00001', folder: '', tags: [] }]);
+    const eu = VoxEsp.eu(); VOX_LS.set('vox_esp_familia', JSON.stringify([w, { id: eu.id, nome: eu.nome, tipo: eu.tipo, papel: 'membro', jeito: 'tudo', vistoEm: Date.now(), mudouEm: 1, recorte: { mundos: { [_mundoAtivo]: 'tudo' } } }]));
+    VOX_LS.set('vox_esp_papel', JSON.stringify({ p: 'escravo', em: Date.now() }));
+  }, WIN);
+  // B = iPhone: escravo do mesmo Windows, com "Arquitetura"
+  await B.semear({ cards: [{ texto: 'Nota do iPhone.' }] });
+  await B.ver(async w => {
+    const l = _mundosLista(); l.push({ id: 'mArq', nome: 'Arquitetura', desc: '' }); VOX_LS.set('vox_mundos', JSON.stringify(l));
+    await _idbSetBruto('vox_history__mArq', [
+      { text: 'Planta da casa', dt: '2026-05-01T10:00:00.000Z', eid: 'carqplanta000001', folder: '', tags: [] },
+      { text: 'Fachada', dt: '2026-05-02T10:00:00.000Z', eid: 'carqfachada00001', folder: '', tags: [] }]);
+    const eu = VoxEsp.eu(); VOX_LS.set('vox_esp_familia', JSON.stringify([w, { id: eu.id, nome: eu.nome, tipo: eu.tipo, papel: 'membro', jeito: 'tudo', vistoEm: Date.now(), mudouEm: 1 }]));
+    VOX_LS.set('vox_esp_papel', JSON.stringify({ p: 'escravo', em: Date.now() }));
+  }, WIN);
+  ok((await A.ver(() => _espPapel().papel)) === 'escravo' && (await B.ver(() => _espPapel().papel)) === 'escravo', 'iPad e iPhone começam escravos do Windows');
+  ok(await A.ver(() => typeof window._espAbrirIgualar === 'function'), 'o Espelho tem "Igualar com outro escravo"');
+  await ouvir(A); await ouvir(B);
+  for (const X of [A, B]) await X.ver(() => { VoxEsp.ligar(true); window._abrePerguntar = function () {}; _espAbrirIgualar(); });
+  ok(/Igualar com outro escravo/.test(await A.ver(() => document.querySelector('#espFluxo .tx-title').textContent)), 'a tela do QR diz "Igualar com outro escravo"');
+  await A.page.click('#espFluxo [data-esp-fx="mostrar"]');
+  await A.page.waitForSelector('#espFluxo [data-esp-cod]', { timeout: 20000 });
+  const cod = (await A.page.textContent('#espFluxo [data-esp-cod]')).replace(/\s/g, '');
+  await B.page.click('#espFluxo [data-esp-fx="ler"]');
+  await B.page.fill('#espFxCod', cod);
+  await B.page.click('#espFluxo [data-esp-fx="conectar"]');
+  const chegou = await esperar(async () => {
+    if ((await A.ver(() => _espFluxo.estado().tela)) === 'deixar') await A.page.click('#espFluxo [data-esp-fx="deixar"]');
+    return (await A.ver(() => document.querySelectorAll('#espFluxo .esp-rl-c').length)) > 0 && (await B.ver(() => document.querySelectorAll('#espFluxo .esp-rl-c').length)) > 0;
+  }, 60000);
+  ok(chegou, 'os dois escravos veem o relatório de juntar, não o plano que pede um mestre');
+  const tA = await A.ver(() => document.querySelector('#espFluxo.on .tx-modal').textContent);
+  ok(/Igualar os dois escravos/.test(tA) && /O mestre continua o mesmo/.test(tA), 'o relatório diz que vai igualar e que o mestre não muda');
+  await A.page.click('#espFluxo [data-esp-fx="rlsim"]');
+  ok(await esperar(() => B.ver(() => /quer igualar/.test((document.querySelector('#espFluxo .tx-title') || {}).textContent || '') && !!document.querySelector('#espFluxo [data-esp-fx="rlsim"]')), 30000), 'o pedido do iPad chega ao iPhone');
+  await B.page.click('#espFluxo [data-esp-fx="rlsim"]');
+  ok(await esperar(async () => (await A.ver(() => _espFluxo.estado().tela)) === 'atualizado' && (await B.ver(() => _espFluxo.estado().tela)) === 'atualizado', 90000), 'os dois terminam em "atualizado"');
+  const a = await retrato(A), b = await retrato(B);
+  const fantA = await A.ver(async () => ((await _idbGetBruto('vox_history__mArq')) || []).filter(it => it.fantasma).length);
+  ok(a.mArq && a.mArq.cards.length === 2 && fantA === 0, 'o mundo Arquitetura do iPhone chegou INTEIRO ao iPad (o recorte do Windows não barra; fantasmas: ' + fantA + ')');
+  ok(b.mIpad && b.mIpad.cards.length === 1, 'o mundo do iPad chegou ao iPhone');
+  ok(a.m1.cards.some(c => c[0] === 'Nota do iPhone.') && b.m1.cards.some(c => c[0] === 'Nota do iPad.'), 'o mundo de sempre tem as notas dos dois, nos dois');
+  const famA = await A.ver(() => VoxEsp.familia()), famB = await B.ver(() => VoxEsp.familia());
+  ok(famA.find(x => x.papel === 'base').id === WIN.id && famB.find(x => x.papel === 'base').id === WIN.id && famA.length === 3 && famB.length === 3, 'o Windows continua mestre nos dois, e os três são família ' + JSON.stringify(famA.map(x => [x.nome, x.papel])));
+  ok((await A.ver(() => _espPapel().papel)) === 'escravo' && (await B.ver(() => _espPapel().papel)) === 'escravo', 'iPad e iPhone continuam escravos');
+}
+
 const TESTES_ESP = [
   ['espelho: clone completo', cloneCompleto],
   ['espelho: Wi-Fi caindo no meio', wifiCaindo],
@@ -1203,6 +1259,7 @@ const TESTES_ESP = [
   ['espelho: passar do limite', passarDoLimite],
   ['papel: mestre e escravo', papelMestreEscravo],
   ['papel: primeira ligação junta (o mundo do iPhone vai para o Windows)', primeiraLigacaoJunta],
+  ['19/12: dois escravos se igualam (iPad e iPhone)', doisEscravosIgualam],
   ['M11/M14: miniatura e medição por pasta', miniEPastas],
   ['M12/M13: recorte, jeito e trazer ao tocar', recorteETrazer],
   ['M15-M18: Atualizar, juntar, lixeira, rascunho', atualizarJuntar],
