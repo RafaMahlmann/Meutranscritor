@@ -2230,7 +2230,23 @@ body.dio-fechado #cardsList,body.dio-fechado .empty-state,body.dio-fechado #empt
 @media (prefers-reduced-motion:reduce){.dio-abajur.on{animation:none}.da-rec{animation:none}}
 :root{--dh0:#9aa6ae;--dh1:#6f7f9e;--dh2:#93abd8;--dh3:#c9bf9c;--dh4:#f0b24a;--dh5:#ef8a5c}
 .dio-selo{margin:4px 10px 2px;padding:10px 8px;border:1px dashed var(--border2,var(--border));border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
-.card.dio-lendo .dio-editar{float:right;margin:0 0 6px 10px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--border2,var(--border));background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer}
+/* 19/12 (🅲): convite da CNV no selo, enquanto ela está desligada */
+.dio-cnv-convite{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;width:100%;text-align:left;padding:10px 12px;border:1.5px dashed var(--dioK-line2,var(--border2,var(--border)));border-radius:14px;margin-bottom:6px}
+.dio-cnv-cv-tx{flex:1 1 220px;display:flex;flex-direction:column;gap:2px}
+.dio-cnv-cv-tx b{font-family:var(--dioK-f-serif,inherit);font-style:italic;font-size:17px;color:var(--ch-ink,var(--text))}
+.dio-cnv-cv-tx small{font-size:13px;line-height:1.4;color:var(--ch-ink2,var(--text2))}
+.dio-cnv-cv-bts{display:flex;align-items:center;gap:6px}
+.dio-cnv-cv-sim{min-height:40px;padding:0 16px;border-radius:999px;border:0;background:var(--ch-ink,#2b2118);color:var(--ch-card,#fff);font:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:transform .09s cubic-bezier(.22,1,.36,1)}
+.dio-cnv-cv-sim:active{transform:scale(.96)}
+.dio-cnv-cv-sim:focus-visible{outline:2px solid var(--dioK-acc,#c98a1c);outline-offset:2px}
+/* 19/12 (🅲): a nota de um dia que já passou se lê como no jeito Revista do Blog */
+.card.dio-lendo .md-preview{font-family:var(--dioK-f-serif,'Newsreader',Georgia,serif);font-size:17.5px;line-height:1.66;color:var(--ch-ink,var(--text));max-width:62ch;text-wrap:pretty;cursor:text}
+.card.dio-lendo .md-preview>p{margin:0 0 .85em}
+.card.dio-lendo .md-preview>p.dio-abre::first-letter{float:left;font-family:var(--dioK-f-serif,'Newsreader',Georgia,serif);font-weight:600;font-size:3.5em;line-height:.8;margin:.07em .09em 0 0;color:var(--dioK-acc,var(--acc,currentColor))}
+.card.dio-lendo .md-preview>p.dio-abre::first-line{font-variant:small-caps;letter-spacing:.045em}
+@media (max-width:560px){.card.dio-lendo .md-preview{font-size:17px}}
+.card.dio-lendo .dio-editar-pe{display:flex;justify-content:flex-end;clear:both;margin-top:2px}
+.card.dio-lendo .dio-editar{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--border2,var(--border));background:transparent;color:var(--ch-ink2,inherit);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;transition:transform .09s cubic-bezier(.22,1,.36,1)}
 .card.dio-lendo .dio-editar:active{transform:scale(.96)}
 .dio-selo.dio-depois{flex-direction:row;justify-content:space-between;flex-wrap:wrap;padding:6px 10px;gap:4px 12px}.dio-selo.dio-depois small{opacity:.75;font-size:12.5px}.dio-selo.dio-depois .dio-link{min-height:44px;font-weight:700}
 .dio-selo[hidden]{display:none}
@@ -55958,16 +55974,24 @@ function _dioCardSinc(c){
 // e um toque em "Editar" (ou no texto) volta para a edição. Antes aparecia texto cru.
 // A nota de hoje continua como estava (é onde a pessoa escreve).
 function _dioLeituraTalvez(c){
-  if(!c||c.dataset.previewOn||c.dataset.dioEditando||!_mundoEhDiario()||!_dioEhEntrada(c))return;
+  if(!c||c.dataset.previewOn||c.dataset.dioEditando||c._dioLendoPend||!_mundoEhDiario()||!_dioEhEntrada(c))return;
   const d=_dioDiaDe(c);if(!d||d===_calChave(new Date()))return;
   const ta=c.querySelector('.cb textarea');if(!ta||!ta.value.trim()||document.activeElement===ta)return;
   if(!document.getElementById('mdp-'+c.id)||!document.getElementById('cpv-'+c.id))return;
+  // 19/12 (🅲): o _dioCardSinc roda duas vezes antes de o visualizador carregar; sem a trava,
+  // eram dois "Editar" (visto no iPhone do Rafa).
+  c._dioLendoPend=1;
   toggleCardPreview(c.id).then(()=>{
+    c._dioLendoPend=0;
     document.getElementById('mdTut-'+c.id)?.remove();
     const prev=document.getElementById('mdp-'+c.id);if(!prev||!c.dataset.previewOn)return;
     c.classList.add('dio-lendo');
-    prev.insertAdjacentHTML('afterbegin',`<button type="button" class="dio-editar" onclick="_dioEditar('${escJs(c.id)}')">${escHtml(t('Editar'))}</button>`);
-  },()=>{});
+    // 19/12 (🅲): a leitura veste o jeito Revista do Blog (letra grande no começo, primeira linha em versalete).
+    const p1=[...prev.children].find(x=>x.tagName==='P'&&x.textContent.trim());
+    prev.querySelectorAll('.dio-abre').forEach(x=>x.classList.remove('dio-abre'));
+    if(p1&&p1===prev.firstElementChild&&/^[\p{L}\p{N}]/u.test(p1.textContent.trim()))p1.classList.add('dio-abre');
+    if(!prev.querySelector('.dio-editar'))prev.insertAdjacentHTML('beforeend',`<div class="dio-editar-pe"><button type="button" class="dio-editar" onclick="_dioEditar('${escJs(c.id)}')">${escHtml(t('Editar'))}</button></div>`);
+  },()=>{c._dioLendoPend=0});
 }
 function _dioEditar(id){
   const c=document.getElementById(id);if(!c)return;
@@ -56075,7 +56099,7 @@ function _dioSeloPintar(c){
   // agora com 1,2 s e o sol descendo em tempo real (_dioSeguraIni/_dioKHold*).
   box.className='dio-selo';box.hidden=false;
   const cnv=_dioCnvLigada();// plano 43 · B2–B5: palavras, frase e "Como o dia pesou?"
-  box.innerHTML=`${cnv?_dioCnvHtml(c,o):''}${cnv&&humores.length?_dioCnvPesoHtml(c,o,modo):humores.length?`<span class="dio-sk">${escHtml(t('Como foi o dia?'))}</span>
+  box.innerHTML=`${cnv?_dioCnvHtml(c,o):_dioCnvConviteHtml(c)}${cnv&&humores.length?_dioCnvPesoHtml(c,o,modo):humores.length?`<span class="dio-sk">${escHtml(t('Como foi o dia?'))}</span>
     <div class="dio-humores" role="radiogroup" aria-label="${escHtml(t('Como foi o dia?'))}">${humores.map(([v,e,r])=>`<button type="button" role="radio" aria-checked="${o.humor===v}" aria-label="${escHtml(t(r))}" title="${escHtml(t(r))}" class="${o.humor===v?'on':''}" style="--dc:${_dioHumorCor(v)}" onclick="_dioHumor('${escJs(id)}',${v})">${modo==='3'?'':e}</button>`).join('')}</div>
     <div class="dio-hum-n" aria-live="polite">${escHtml(o.humor?_dioKHumorNome(o.humor):t('Toque numa carinha'))}</div>`:''}
     <div class="dio-etq" aria-label="${escHtml(t('Do que o dia teve'))}">${etq.map(k=>`<button type="button" aria-pressed="${esc.includes(k)}" class="${esc.includes(k)?'on':sug.includes(k)?'sug':''}" onclick="_dioEtq('${escJs(id)}','${escJs(k)}')"${sug.includes(k)&&!esc.includes(k)?` title="${escHtml(t('Sugerido pelo que você falou'))}"`:''}>${escHtml(t(k))}</button>`).join('')}</div>
@@ -56183,6 +56207,21 @@ function _dioCnvChip(id,tp,f,on,sug){
   const nome=tp==='s'?(DIOCNV_W[f]&&DIOCNV_W[f].t==='s'?t('com {x}').replace('{x}',t(f)):currentLang==='pt'?_dioCnvFlex(f):t(f)):t(f);
   return `<span class="dio-cnv-c"><button type="button" class="dio-cnv-w dio-k-press${on?' on':''}${sug&&!on?' sug':''}" data-cnv="${tp}:${escHtml(f)}" aria-pressed="${on}" onclick="_dioCnvTocar('${escJs(id)}','${tp}','${escJs(f)}')">${escHtml(nome)}</button><button type="button" class="dio-cnv-qm" onclick="_dioCnvSentido(this,'${tp}','${escJs(f)}')" aria-label="${escHtml(t('O que quer dizer {x}').replace('{x}',nome))}"><span aria-hidden="true">?</span></button></span>`;
 }
+// 19/12 (🅲): o Rafa não achou a CNV (a chave mora no fim do "Só seu"). Enquanto ela está
+// desligada, o selo do dia convida uma vez, no lugar onde ela apareceria. "Agora não" some de vez.
+function _dioCnvConviteHtml(c){
+  if(_painelLer().diarioCnvConvite===0||!_dioCnvTexto(c))return '';
+  return `<div class="dio-cnv-convite" role="group" aria-label="${escHtml(t('Diário com sentimentos'))}"><span class="dio-cnv-cv-tx"><b>${escHtml(t('Quer dar nome ao que sentiu?'))}</b><small>${escHtml(t('Depois de falar, o Vox sugere palavras para o que você sentiu e o que importa para você. Sem IA.'))}</small></span><span class="dio-cnv-cv-bts"><button type="button" class="dio-cnv-cv-sim dio-k-press" onclick="_dioCnvConvite(true)">${escHtml(t('Experimentar'))}</button><button type="button" class="dio-cnv-lk" onclick="_dioCnvConvite(false)">${escHtml(t('Agora não'))}</button></span></div>`;
+}
+function _dioCnvConvite(sim){
+  _painelGravar(sim?{diarioCnv:true}:{diarioCnvConvite:0});
+  _dioEntradas().forEach(c=>{try{_dioCardSinc(c)}catch(e){}});
+  toast(sim?t('Diário com sentimentos ligado. Para desligar: Só seu, no alto do Diário.'):t('Tudo bem. Se quiser depois: Só seu → Diário com sentimentos.'));
+}
+(function(o){for(var k in o)if(!(k in I18N_EN))I18N_EN[k]=o[k]})({'Quer dar nome ao que sentiu?':'Want to name what you felt?',
+  'Depois de falar, o Vox sugere palavras para o que você sentiu e o que importa para você. Sem IA.':'After you speak, Vox suggests words for what you felt and what matters to you. No AI.',
+  'Experimentar':'Try it','Diário com sentimentos ligado. Para desligar: Só seu, no alto do Diário.':'Journal with feelings is on. To turn it off: Just yours, at the top of the Journal.',
+  'Tudo bem. Se quiser depois: Só seu → Diário com sentimentos.':'All right. If you want it later: Just yours → Journal with feelings.'});
 // O bloco dentro do selo do dia (só a nota mais nova, antes de selar).
 function _dioCnvHtml(c,o){
   const txt=_dioCnvTexto(c);if(!txt)return '';
@@ -57062,6 +57101,10 @@ function _dioSoSeuAbrir(){
       <div class="dio-seg" role="radiogroup" aria-label="${escHtml(t('Trancar sozinho'))}">${[['5',t('5 minutos')],['60',t('1 hora')],['0',t('Só no botão')]].map(([v,r])=>`<button type="button" role="radio" aria-checked="${String(_cofreLimiteMin())===v}" class="${String(_cofreLimiteMin())===v?'on':''}" data-a="tempo" data-v="${v}">${escHtml(r)}</button>`).join('')}</div></div>`:''}
     <div class="dio-linha"><span class="dio-ic" aria-hidden="true">✨</span><span class="dio-tx"><b>${escHtml(t('IA de texto no Diário'))}</b><small>${escHtml(t('Só quando você toca em Espelho, Meu dia, Gratidão ou Para amanhã. Nada vai pra IA sozinho. Desligada, o Diário continua: o texto, o humor e o calendário não usam IA.'))}</small></span>
       <button type="button" class="dio-sw${ia?' on':''}" role="switch" aria-checked="${ia}" data-a="ia" aria-label="${escHtml(t('IA de texto no Diário'))}"><i></i></button></div>
+    <div class="dio-linha"><span class="dio-ic" aria-hidden="true">🫶</span><span class="dio-tx"><b>${escHtml(t('Diário com sentimentos'))}</b><small>${escHtml(t('Depois de falar, o Vox sugere palavras para o que você sentiu e o que importa para você. As sugestões vêm de uma lista neste aparelho, sem IA.'))}</small></span>
+      <button type="button" class="dio-sw${_dioCnvLigada()?' on':''}" role="switch" aria-checked="${_dioCnvLigada()}" data-a="cnv" aria-label="${escHtml(t('Diário com sentimentos'))}"><i></i></button></div>
+    <div class="dio-linha dio-col dio-cnv-gen"${_dioCnvLigada()?'':' hidden'}><span class="dio-ic" aria-hidden="true">✍️</span><span class="dio-tx"><b>${escHtml(t('Como as palavras falam de você'))}</b><small>${escHtml(t('Para as frases saírem do seu jeito.'))}</small></span>
+      <div class="dio-seg" role="radiogroup" aria-label="${escHtml(t('Como as palavras falam de você'))}">${[['f','cansada'],['m','cansado'],['n','cansade']].map(([v,r])=>(r=currentLang==='pt'?r:{f:'she/her',m:'he/him',n:'they/them'}[v],[v,r])).map(([v,r])=>`<button type="button" role="radio" aria-checked="${_dioGenero()===v}" class="${_dioGenero()===v?'on':''}" data-a="genero" data-v="${v}">${escHtml(r)}</button>`).join('')}</div></div>
     <div class="dio-linha"><span class="dio-ic" aria-hidden="true">🙈</span><span class="dio-tx"><b>${escHtml(t('Ocultar o texto na lista'))}</b><small>${escHtml(t('As notas aparecem borradas até você tocar numa delas. Bom pra quem olha por cima do ombro.'))}</small></span>
       <button type="button" class="dio-sw${pc.diarioOcultar===true?' on':''}" role="switch" aria-checked="${pc.diarioOcultar===true}" data-a="ocultar" aria-label="${escHtml(t('Ocultar o texto na lista'))}"><i></i></button></div>
     <div class="dio-linha"><span class="dio-ic" aria-hidden="true">📋</span><span class="dio-tx"><b>${escHtml(t('Copiar sozinho ao gravar'))}</b><small>${escHtml(t('Desligado, o texto não vai pra área de transferência do celular. Pra mandar, use o botão Mandar da nota.'))}</small></span>
@@ -57073,10 +57116,6 @@ function _dioSoSeuAbrir(){
     <div class="dio-linha dio-col"><span class="dio-ic" aria-hidden="true">🗣️</span><span class="dio-tx"><b>${escHtml(t('Meus nomes e meu jeito de falar'))}</b><small>${escHtml(t('Nomes de quem aparece no seu diário e palavras que você usa, separados por vírgula. Se o Vox errar sempre uma palavra, ensine assim: pedo = Pedro.'))}</small></span>
       <textarea class="dio-nomes" rows="2" data-a="nomes" placeholder="${escHtml(t('Ex.: Pedro, Júlia, mano, aff, pedo = Pedro'))}" aria-label="${escHtml(t('Meus nomes e meu jeito de falar'))}">${escHtml(pc.diarioNomes||'')}</textarea></div>
     <div class="dio-linha"><span class="dio-ic" aria-hidden="true">🎙️</span><span class="dio-tx">${_vozLigada()?`<b>${escHtml(t('A voz fica guardada neste aparelho por 30 dias'))}</b><small>${escHtml(t('Cifrada e só aqui, para ouvir de novo e ver a frase acender no Blog. Para desligar: Blog, A cara, Mais ajustes.'))}</small>`:`<b>${escHtml(t('O áudio some quando você fecha o Vox'))}</b><small>${escHtml(t('A fala vira texto no serviço que você escolheu. Enquanto o app está aberto, dá pra ouvir a gravação na nota; ao fechar, fica só o texto, neste aparelho.'))}</small>`}</span></div>
-    <div class="dio-linha"><span class="dio-ic" aria-hidden="true">🫶</span><span class="dio-tx"><b>${escHtml(t('Diário com sentimentos'))}</b><small>${escHtml(t('Depois de falar, o Vox sugere palavras para o que você sentiu e o que importa para você. As sugestões vêm de uma lista neste aparelho, sem IA.'))}</small></span>
-      <button type="button" class="dio-sw${_dioCnvLigada()?' on':''}" role="switch" aria-checked="${_dioCnvLigada()}" data-a="cnv" aria-label="${escHtml(t('Diário com sentimentos'))}"><i></i></button></div>
-    <div class="dio-linha dio-col dio-cnv-gen"${_dioCnvLigada()?'':' hidden'}><span class="dio-ic" aria-hidden="true">✍️</span><span class="dio-tx"><b>${escHtml(t('Como as palavras falam de você'))}</b><small>${escHtml(t('Para as frases saírem do seu jeito.'))}</small></span>
-      <div class="dio-seg" role="radiogroup" aria-label="${escHtml(t('Como as palavras falam de você'))}">${[['f','cansada'],['m','cansado'],['n','cansade']].map(([v,r])=>(r=currentLang==='pt'?r:{f:'she/her',m:'he/him',n:'they/them'}[v],[v,r])).map(([v,r])=>`<button type="button" role="radio" aria-checked="${_dioGenero()===v}" class="${_dioGenero()===v?'on':''}" data-a="genero" data-v="${v}">${escHtml(r)}</button>`).join('')}</div></div>
     <div class="dio-linha dio-col"><span class="dio-ic" aria-hidden="true">🙂</span><span class="dio-tx"><b>${escHtml(t('Como marcar o dia'))}</b><small>${escHtml(t('Ao fechar o dia, um toque diz como foi. Ele colore o calendário.'))}</small></span>
       <div class="dio-seg" role="radiogroup" aria-label="${escHtml(t('Como marcar o dia'))}">${humor.map(([v,r])=>`<button type="button" role="radio" aria-checked="${v===hm}" class="${v===hm?'on':''}" data-a="humor" data-v="${v}">${escHtml(r)}</button>`).join('')}</div></div>
     <div class="dio-linha"><span class="dio-ic" aria-hidden="true">⬇️</span><span class="dio-tx"><b>${escHtml(t('Levar tudo com você'))}</b><small>${escHtml(t('Todos os dias do Diário em texto, num arquivo só. Sem assinatura.'))}</small></span>
