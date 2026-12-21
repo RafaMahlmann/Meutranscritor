@@ -7758,6 +7758,19 @@ body.kb-escrevendo .ibar:not(.rec-on) #btnRec{height:44px;box-shadow:0 6px 18px 
   box-shadow:var(--shadow-card);display:flex;gap:11px;align-items:flex-start;margin:0 0 14px}
 .convite{border-radius:16px;padding:13px 14px;max-width:430px}
 .lembrete{border-radius:14px;padding:11px 12px;max-width:470px;align-items:center;flex-wrap:wrap;gap:8px 10px}
+/* 26.3 (21/12): Primeiros passos — faixa fina acima das notas, 5 bolinhas e o próximo passo */
+.pp-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:0 0 12px;padding:9px 10px 9px 14px;border-radius:14px;background:var(--surface,#fff);border:1px solid var(--border,#e3e7ec);max-width:640px;font-size:14px}
+.pp-bar[hidden]{display:none}
+.pp-bar .pp-t{font-weight:700}
+.pp-bar .pp-pts{display:inline-flex;gap:5px;align-items:center}
+.pp-bar .pp-pts i{width:9px;height:9px;border-radius:50%;background:var(--border,#d5dbe1)}
+.pp-bar .pp-pts i.on{background:var(--accent,#0f8a8a)}
+.pp-bar .pp-prox{flex:1 1 180px;color:var(--text-soft,#566270)}
+.pp-bar .pp-prox b{color:var(--text,#101418);font-weight:600}
+.pp-bar .pp-leva{border:0;border-radius:99px;padding:7px 14px;min-height:36px;font:inherit;font-weight:700;background:var(--accent,#0f8a8a);color:#fff;cursor:pointer}
+.pp-bar .pp-x{border:0;background:none;color:var(--text-soft,#566270);font-size:20px;line-height:1;width:36px;height:36px;border-radius:50%;cursor:pointer}
+.pp-bar .pp-x:hover{background:var(--hover,rgba(0,0,0,.06))}
+.pp-bar .pp-leva:focus-visible,.pp-bar .pp-x:focus-visible{outline:2px solid var(--accent,#0f8a8a);outline-offset:2px}
 .convite .ic-b,.lembrete .ic-b{border-radius:10px;background:var(--ok-bg);color:var(--ok-txt);
   display:grid;place-items:center;flex:none;width:34px;height:34px;font-size:18px}
 .lembrete .ic-b{width:30px;height:30px;border-radius:9px;background:var(--warn-bg);color:var(--warn-txt);font-size:16px}
@@ -12163,6 +12176,7 @@ html.og-capa-boot body::after{content:'';position:fixed;inset:0;z-index:2002;bac
       <div class="convite" id="voxConvite" style="display:none"></div>
       <div class="lembrete" id="voxLembrete" style="display:none"></div>
       <aside class="dv-nav" id="dvNav" aria-label="Navegação do documento" data-i18n-aria hidden></aside>
+      <div class="pp-bar" id="ppBar" hidden></div>
       <div class="dio-topo" id="dioTopo" hidden></div>
       <div class="cards" id="cardsList" style="display:none"></div>
     </div>
@@ -14731,6 +14745,7 @@ let I18N_EN={
 "Seu Vox começa com {n} dias de Pro":"Your Vox starts with {n} days of Pro",
 "Contam a partir da sua primeira nota gravada. Tudo liberado, sem cartão:":"They start with your first recorded note. Everything unlocked, no card:",
 "Quero testar primeiro":"I'll try it first",
+"Seu Pro de presente começou hoje: vale até {d}.":"Your gift of Pro started today: it lasts until {d}.",
 "Ver o desconto":"See the discount",
 "Faltam {n} dias do seu Pro de presente":"{n} days left on your gift of Pro",
 "Tudo do Pro continua liberado até {d}. Se o Vox já está ajudando, dá pra garantir agora.":"Everything in Pro stays unlocked until {d}. If Vox is already helping, you can lock it in now.",
@@ -16195,6 +16210,16 @@ let I18N_EN={
 "Perguntando à IA…":"Asking the AI…",
 "Resposta da IA, a partir do guia do Vox. Pode errar.":"AI answer, based on the Vox guide. It may be wrong.",
 "Me leva lá":"Take me there",
+"Primeiros passos":"First steps",
+"Gravar a primeira nota":"Record your first note",
+"Escolher ou criar um mundo":"Pick or create a world",
+"Guardar uma nota numa pasta":"Put a note in a folder",
+"Ver as notas de outro jeito":"See your notes another way",
+"Escolher o jeito deste mundo":"Choose how this world works",
+"As mesmas notas, de outros jeitos: Calendário, Mapa, Órbita, Blog ou Diário. Toque em um.":"The same notes, other ways: Calendar, Map, Orbit, Blog or Journal. Tap one.",
+"Primeiros passos completos. Agora o Vox é seu.":"First steps done. Vox is all yours now.",
+"Tirar os primeiros passos":"Hide first steps",
+"Tudo bem. Os truques continuam na caderneta, em Configurações.":"No problem. The tricks stay in the notebook, in Settings.",
 "Aqui: o que ficou da última vez. A ficha está logo acima.":"Here: what was left from last time. The file is just above.",
 "Toque no nome da pessoa para abrir a ficha dela.":"Tap the person's name to open their file.",
 "Ainda não há sessão gravada aqui.":"There's no recorded session here yet.",
@@ -20786,6 +20811,12 @@ async function _presenteTalvezComecar(){
   // O aviso não abre mais logo depois da 1ª gravação (cobria os botões de
   // Conversar/Transformar do card novo): espera a primeira lente dar certo,
   // ou a próxima vez que o app abrir. O presente já vale desde agora.
+  // 26.2 (21/12): quem já viu a boas-vindas do céu não precisa da janela de novo;
+  // basta um aviso curto, sem cobrir nada, dizendo que começou e até quando.
+  if(localStorage.getItem('vox_presente_bv')==='1'){
+    setTimeout(()=>toast(t('Seu Pro de presente começou hoje: vale até {d}.').replace('{d}',_fmtDataCurta(fim))),2600);
+    return;
+  }
   localStorage.setItem('vox_presente_aviso_pendente','1');
 }
 // 26.1 (21/12, Rafa): na primeira abertura, por cima do céu, o Vox conta o
@@ -22129,7 +22160,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   // Chave que chegou por outro caminho (cofre do navegador, backup de chaves)
   // também libera o que estava guardado esperando.
   setTimeout(_chaveTalvezChegou,1500);
-  _proAtualizarMenu();setTimeout(_licencaTalvezConferir,2500);setTimeout(_presenteConferir,3500);
+  _proAtualizarMenu();setTimeout(_licencaTalvezConferir,2500);setTimeout(_presenteConferir,3500);setTimeout(()=>{try{_ppSinc()}catch(e){}},1200);
   _medirAtualizarMenu();setTimeout(()=>{_medirUmaPorDia('abriu');_medirOrigemTalvez();if(_medirFila().length)_medirEnviar()},4000);
   document.getElementById('snameInput').addEventListener('input',e=>syncSessionName(e.target.value));
   document.addEventListener('click',e=>{
@@ -22367,6 +22398,7 @@ function _abreMini(sym){return `<svg class="abre-mini" viewBox="0 0 120 80" aria
 // Grava a escolha. Escolha fixa avisa nas 3 próximas aberturas por que o Vox
 // abriu ali ("o app explica o que fez") — depois sai do caminho.
 function _abreGravar(id){
+  try{_tqMarcarQuieto('jeito')}catch(e){}
   if(id==='last'){_lsPor('vox_abre_em',null);_lsPor('vox_abre_avisos',null)}
   else{_lsPor('vox_abre_em',id);_lsPor('vox_abre_avisos','3')}
 }
@@ -50111,7 +50143,7 @@ function _truque(id){
     setTimeout(()=>{b.classList.add('out');setTimeout(()=>b.remove(),300)},3200);
   };
   setTimeout(()=>mostrar(0),700);
-  _gvTruquesSinc();
+  _gvTruquesSinc();try{_ppSinc()}catch(e){}
 }
 function _gvTruquesSinc(){const el=document.getElementById('gvTruquesN');if(el){const f=_tqFeitos();el.textContent=t('{n} de {m}').replace('{n}',TRUQUES.filter(x=>f[x.id]).length).replace('{m}',TRUQUES.length)}}
 function _truquesAbrir(){
@@ -50138,7 +50170,35 @@ function _truquesAbrir(){
   const odo=ov.querySelector('.tq-odo');
   if(odo&&n&&!_voxReduzMov()){const t0=performance.now(),dur=Math.min(600,150+n*40);const fr=ts=>{const p=Math.min(1,(ts-t0)/dur);odo.textContent=String(Math.round(n*(1-Math.pow(1-p,3))));if(p<1)requestAnimationFrame(fr)};odo.textContent='0';requestAnimationFrame(fr)}
 }
-function _tqMarcarQuieto(id){const f=_tqFeitos();if(!f[id]){f[id]=Date.now();try{VOX_LS.set(_TQ_K,JSON.stringify(f))}catch(e){}}}
+function _tqMarcarQuieto(id){const f=_tqFeitos();if(!f[id]){f[id]=Date.now();try{VOX_LS.set(_TQ_K,JSON.stringify(f))}catch(e){}}try{_ppSinc()}catch(e){}}
+// ── Primeiros passos (26.3, 21/12) ──
+// Cinco passos curtos, com progresso, que a pessoa faz quando quiser. Nunca
+// bloqueiam nada: o × tira a faixa de vez. Reusa a caderneta de truques.
+const PRIMEIROS_PASSOS=[
+  {id:'gravar',n:'Gravar a primeira nota',feito:f=>f.gravar||!!document.querySelector('#cardsList .card[data-type="gravacao"]:not([data-tags*="demo"])'),leva:()=>TRUQUES.find(x=>x.id==='gravar').leva()},
+  {id:'mundo',n:'Escolher ou criar um mundo',feito:f=>f.mundo||f.mundoVisto||(typeof _mundosLista==='function'&&_mundosLista().filter(m=>!m.del).length>1),leva:()=>{_tqMarcarQuieto('mundoVisto');abrirGalaxia()}},
+  {id:'pasta',n:'Guardar uma nota numa pasta',feito:f=>f.pasta||folders.some(x=>!x.del&&!x.exemplo&&!x.exemploMapa),leva:()=>TRUQUES.find(x=>x.id==='pasta').leva()},
+  {id:'ver',n:'Ver as notas de outro jeito',feito:f=>f.cal||f.fluxo||f.orbital||f.blog,leva:()=>{if(!document.getElementById('foldersBar')?.classList.contains('open'))toggleFolders();setTimeout(()=>_dica({id:'pp-ver',sempre:true,mao:true,alvo:()=>document.getElementById('folderVerComo'),frase:t('As mesmas notas, de outros jeitos: Calendário, Mapa, Órbita, Blog ou Diário. Toque em um.')}),350)}},
+  {id:'jeito',n:'Escolher o jeito deste mundo',feito:f=>f.jeito||!!_lsLer('vox_perfil'),leva:()=>{_tqMarcarQuieto('jeito');_abrePerguntar(true)}}
+];
+function _ppSinc(){
+  const el=document.getElementById('ppBar');if(!el)return;
+  let fora=false;try{fora=localStorage.getItem('vox_pp_fora')==='1'}catch(e){}
+  const f=_tqFeitos(),feitos=PRIMEIROS_PASSOS.map(p=>!!p.feito(f)),n=feitos.filter(Boolean).length;
+  const prox=PRIMEIROS_PASSOS[feitos.indexOf(false)];
+  if(fora||!prox||_mundoEhDiario()){
+    if(!prox&&!fora&&!el.hidden){try{localStorage.setItem('vox_pp_fora','1')}catch(e){}toast(t('Primeiros passos completos. Agora o Vox é seu.'))}
+    el.hidden=true;return;
+  }
+  el.hidden=false;
+  el.innerHTML=`<span class="pp-t">${escHtml(t('Primeiros passos'))}</span>
+    <span class="pp-pts" role="img" aria-label="${escHtml(t('{n} de {m}').replace('{n}',n).replace('{m}',PRIMEIROS_PASSOS.length))}">${feitos.map(x=>`<i class="${x?'on':''}"></i>`).join('')}</span>
+    <span class="pp-prox">${escHtml(t('{n} de {m}').replace('{n}',n).replace('{m}',PRIMEIROS_PASSOS.length))} · ${escHtml(t('O próximo:'))} <b>${escHtml(t(prox.n))}</b></span>
+    <button type="button" class="pp-leva">${escHtml(t('Me leva lá'))}</button>
+    <button type="button" class="pp-x" aria-label="${escHtml(t('Tirar os primeiros passos'))}" title="${escHtml(t('Tirar os primeiros passos'))}">×</button>`;
+  el.querySelector('.pp-leva').onclick=()=>{try{prox.leva()}catch(e){}};
+  el.querySelector('.pp-x').onclick=()=>{try{localStorage.setItem('vox_pp_fora','1')}catch(e){}el.hidden=true;toast(t('Tudo bem. Os truques continuam na caderneta, em Configurações.'))};
+}
 // ── Tela de atendimento (proposta 3) ──
 // Ao gravar uma consulta, reunião ou entrevista, o Vox vira uma tela calma e
 // escura: com quem é, o relógio, o que ajuda NAQUELE tipo de encontro (o "Da
@@ -61227,7 +61287,7 @@ function _bgPostHtml(c,i,nomeMundo){
   </article>`;
 }
 function abrirBlog(){
-  _telaMarcar('blog');_telaDica('blog');
+  _telaMarcar('blog');_telaDica('blog');try{_tqMarcarQuieto('blog')}catch(e){}
   _bgCarregarFontes();
   _bgCfg=_bgLerCfg();_bgFiltro='tudo';_bgTag=null;_bgVistos=null;_bgPintou=false;
   try{_estRascLer()}catch(e){}
