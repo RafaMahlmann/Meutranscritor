@@ -130,6 +130,9 @@ const ok = (c, m, x) => { console.log((c ? 'OK     ' : 'FALHA  ') + m + (x !== u
     await entrar(page);
     await page.evaluate(() => { _cortesiaFechar(); abrirVoxPro(); });
     await page.waitForTimeout(500);
+    // Desde 21/12 o grátis vê primeiro a tela comparativa; a chave fica em "Já assinou? Colar a chave".
+    await page.click('.pro2-chave');
+    await page.waitForTimeout(300);
     ok(await page.locator('#proNomeAparelho').isVisible(), loc + ': campo do nome do aparelho na tela do Pro');
     const ph = await page.locator('#proNomeAparelho').getAttribute('placeholder');
     ok(en ? /Name for this device/.test(ph) : /Nome deste aparelho/.test(ph), loc + ': dica do campo traduzida', ph);
