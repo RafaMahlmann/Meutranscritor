@@ -2340,6 +2340,9 @@ body.dio-fechado #cardsList,body.dio-fechado .empty-state,body.dio-fechado #empt
 .cons-r:focus-visible,.cons-link:focus-visible,.cons-x:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .cons-r-ok{background:#ff3b30;border-color:#ff3b30;color:#fff;align-items:center}
 .cons-r-pedir{border-style:dashed}
+.cons-rapida{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;min-height:48px;padding:9px 14px;border-radius:12px;border:0;background:color-mix(in srgb,var(--accent) 13%,var(--bg-card));color:var(--text);font:600 14px var(--font);cursor:pointer}
+.cons-rapida b{display:block}.cons-rapida small{font-weight:500;font-size:12px;color:var(--text2)}.cons-rapida i{font-style:normal;font-size:18px;color:var(--accent)}
+.cons-rapida:active{transform:scale(.98)}.cons-rapida:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .cons-aceite{margin:-2px 0 2px;font-size:13px;color:var(--text2);line-height:1.45}
 .cons-aceite a{color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:2px}
 .cons-aviso-forte{background:rgba(255,59,48,.14);border:1px solid rgba(255,59,48,.45);font-weight:600}
@@ -13694,7 +13697,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION = '2026.12.21.8';
+const VOX_VERSION = '2026.12.21.9';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -13718,6 +13721,8 @@ const VOX_MUNDO_KEYS=new Set(['vox_history','vox_folders','vox_folders_expanded'
   // Fluxograma. O vox_view entrou aqui também; no mundo original a chave
   // continua a mesma de sempre, então ninguém perde o jeito de ver que tinha.
   'vox_view','vox_modo','vox_ultima_tela','vox_abre_em','vox_perfil','vox_abre_avisos',
+  // Lote 26.7: "Deixar para depois" na pergunta do mundo novo.
+  'vox_mundo_depois',
   // Plano 30: as abas do Modo Conversa (rascunho por card) são de cada mundo.
   'vox_cchat_abas',
   // Mundos sob medida (15/10/2026): ofício, seu nome, pessoas, palavras do trabalho.
@@ -17001,6 +17006,20 @@ let I18N_EN={
 "Pegue a nota pelo ⠿ e solte numa pasta":"Grab the note by the ⠿ and drop it on a folder",
 "Ou o contrário: pegue a pasta pelo ⠿ e solte na nota":"Or the other way: grab the folder by the ⠿ and drop it on the note",
 "Grave uma nota e crie uma pasta: aí eu mostro o gesto.":"Record a note and create a folder: then I’ll show you the gesture.",
+"Como você quer começar em {x}?":"How do you want to start in {x}?",
+"Não tem resposta errada, e dá para trocar depois.":"There’s no wrong answer, and you can change it later.",
+"Simples":"Simple",
+"Deixar para depois":"Leave it for later",
+"Só gravar e ler. As notas ficam lado a lado, no Mural.":"Just record and read. Notes sit side by side on the Pinboard.",
+"Eu escolho para que serve: reunião, consulta, estudo, diário, blog…":"I choose what it’s for: meetings, consultations, study, journal, blog…",
+"Entrar agora. O Vox lembra você mais tarde.":"Go in now. Vox will remind you later.",
+"Combinado. Depois da primeira nota, eu lembro você.":"Deal. After your first note, I’ll remind you.",
+"Pronto: {x} é só gravar e ler.":"Done: in {x} you just record and read.",
+"Quer que {x} abra e grave do seu jeito? Você deixou para depois; agora é um toque.":"Want {x} to open and record your way? You left it for later; now it’s one tap.",
+"Só quero uma nota rápida":"I just want a quick note",
+"Só você fala. Grava agora, no modo Livre.":"Only you talk. Records now, in Free mode.",
+"Nota rápida: só a sua fala, sem separar vozes.":"Quick note: just you talking, voices not separated.",
+"Nota rápida, no modo Livre. Depois o Vox volta para o modo {m}.":"Quick note, in Free mode. Vox then goes back to {m} mode.",
 // [EQUIPE A] traduções novas entram ACIMA desta linha
 // ── separador entre as equipes: não apagar, não escrever aqui ──
 "Revisão da semana":"Weekly review",
@@ -22607,18 +22626,56 @@ function _abrePadrao(){
 // Lote 13: a tônica do Rafa ("na dúvida, só vai usando") vem PRIMEIRO, e
 // "Do meu jeito" é um cartão do mesmo tamanho das opções (era um link
 // cinza de 13 px chamado "Agora não"). Título com o nome do mundo da pessoa.
-function _abrePerguntar(forcar){
+// Lote 26.7 (🅰️): mundo novo assistido. Antes das oito opções, uma escolha de
+// três: Simples (só gravar e ler), Avançado (aí sim a lista de jeitos) ou
+// Deixar para depois (o mundo abre como está; quando já houver uma nota, uma
+// dica lembra uma vez, no nome do mundo).
+function _mundoAssistido(){
+  const nome=_mundoAtual().nome,ov=_txOverlay();
+  const linha=(id,sym,tit,desc,on)=>`<button type="button" class="abre-perfil-linha${on?' on':''}" onclick="_mundoAssistidoEscolher('${id}')">${_abreMini(sym)}<span><b>${escHtml(t(tit))}</b><small>${escHtml(t(desc))}</small></span></button>`;
+  ov.innerHTML=`<div class="tx-modal abre-esc abre-pergunta" role="dialog" aria-modal="true" aria-labelledby="mundoAssT">
+    <div class="tx-title" id="mundoAssT">${escHtml(t('Como você quer começar em {x}?').replace('{x}',nome))}</div>
+    <div class="tx-sub"><b>${escHtml(t('Não tem resposta errada, e dá para trocar depois.'))}</b></div>
+    <div class="abre-perfil-lista">
+      ${linha('simples','masonry','Simples','Só gravar e ler. As notas ficam lado a lado, no Mural.',true)}
+      ${linha('avancado','lista','Avançado','Eu escolho para que serve: reunião, consulta, estudo, diário, blog…')}
+      ${linha('depois','ultima','Deixar para depois','Entrar agora. O Vox lembra você mais tarde.')}
+    </div></div>`;
+  ov.classList.add('on');
+  setTimeout(()=>ov.querySelector('.abre-perfil-linha')?.focus({preventScroll:true}),60);
+}
+function _mundoAssistidoEscolher(id){
+  if(id==='avancado'){_abrePerguntar(true,true);return}
+  closeTxOverlay();
+  if(id==='depois'){
+    _lsPor('vox_mundo_depois','1');
+    toast(t('Combinado. Depois da primeira nota, eu lembro você.'));
+  }else{
+    _lsPor('vox_mundo_depois',null);
+    _abrePerguntaEscolher('jeito',true);
+    if(sessionMode!=='livre')setMode('livre');
+    if(viewMode!=='masonry')setViewMode('masonry');
+    toast(t('Pronto: {x} é só gravar e ler.').replace('{x}',_mundoAtual().nome));
+  }
+  setTimeout(()=>{try{_dicaPrimeiraFala()}catch(e){}},600);
+}
+function _abrePerguntar(forcar,doAssistido){
   if(_lsLer('vox_perfil')&&!forcar)return;
+  if(!forcar&&_mundoAtivo!==VOX_MUNDO_RAIZ){
+    if(_lsLer('vox_mundo_depois')!=='1')_mundoAssistido();
+    return;
+  }
   const raiz=_mundoAtivo===VOX_MUNDO_RAIZ;
   const tit=raiz?t('Como você vai usar o Vox?'):t('Como você vai usar {x}?').replace('{x}',_mundoAtual().nome);
   const atual=_lsLer('vox_perfil')||'jeito';
-  const ordem=['jeito'].concat(ABRE_PERFIS.map(p=>p.id).filter(id=>id!=='jeito'));
+  // Vindo do "Avançado", o "Do meu jeito" sai: é o mesmo que o Simples da tela anterior.
+  const ordem=(doAssistido?[]:['jeito']).concat(ABRE_PERFIS.map(p=>p.id).filter(id=>id!=='jeito'));
   const linha=id=>{const p=_abrePerfil(id);const desc=id==='jeito'?t('Na dúvida, este. Abre onde você parou e grava no último modo usado.'):t(p.desc);
     return `<button type="button" class="abre-perfil-linha${id===atual?' on':''}" onclick="_abrePerguntaEscolher('${p.id}')">${_abreMini(_abreOpcao(p.abre).sym)}<span><b>${escHtml(t(p.nome))}</b><small>${escHtml(desc)}</small></span></button>`};
   const ov=_txOverlay();
   ov.innerHTML=`<div class="tx-modal abre-esc abre-pergunta">
     <div class="tx-title">${escHtml(tit)}</div>
-    <div class="tx-sub"><b>${escHtml(t('Não tem resposta errada. Na dúvida, escolha Do meu jeito e vá usando.'))}</b></div>
+    <div class="tx-sub">${doAssistido?`<button type="button" class="cs-link" onclick="_mundoAssistido()">← ${escHtml(t('Voltar'))}</button>`:`<b>${escHtml(t('Não tem resposta errada. Na dúvida, escolha Do meu jeito e vá usando.'))}</b>`}</div>
     <div class="abre-perfil-lista">${ordem.map(linha).join('')}</div>
     <div class="abre-pergunta-pe">${escHtml(t('Dá pra trocar depois, em Configurações.'))}</div>
   </div>`;
@@ -22627,7 +22684,7 @@ function _abrePerguntar(forcar){
 function _abrePerguntaEscolher(pid,calado){
   closeTxOverlay();
   const p=_abrePerfil(pid);if(!p)return;
-  _lsPor('vox_perfil',p.id);
+  _lsPor('vox_perfil',p.id);_lsPor('vox_mundo_depois',null);
   if(p.modo&&p.modo!==sessionMode)setMode(p.modo);
   _abreGravar(p.abre);_lsPor('vox_abre_do_jeito','1');_lsPor('vox_ultima_tela',null);// perfil novo: a 1ª abertura é a tela dele
   if(calado)return;
@@ -48676,6 +48733,7 @@ async function startRec(targetCardId=null,targetTA=null){
   if(_precisaConfigurar(true))return;
   // Antes de gravar (consentimento): ver _consPrecisa. Responder no painel chama
   // startRec de novo, já liberado.
+  if(_notaRapida&&!_consOk)_notaRapidaVoltar(); // gravação nova: o modo de antes da nota rápida já vale
   if(!_consOk&&_consPrecisa(targetTA)){_consAbrir(()=>startRec(targetCardId,targetTA));return}
   _consOk=false;
   // Botão principal/atalho de espaço chegam aqui sem alvo explícito. Se existe um card
@@ -48815,7 +48873,7 @@ function stopRec(){
     try{MR.stop()}catch(e){}
     stopCapture();
     handleSegment(blob,lastSec,finishCard,true);
-    segCard=null;resetUI();
+    segCard=null;resetUI();_notaRapidaVoltar();
   }else{
     // Gravação curta: fluxo normal (cria card ou insere no textarea ativo)
     try{MR.stop()}catch(e){}stopCapture();
@@ -48893,7 +48951,7 @@ function cancelRec(){
   try{MR.stop()}catch(e){}stopCapture();clearInterval(recTimer);stopVU();chunks=[];
   if(segCard!==null){const c=document.getElementById(segCard);if(c)c.remove();segCard=null;saveHistory()}
   document.querySelectorAll('.recording-this').forEach(b=>b.classList.remove('recording-this'));
-  resetUI();activeTA=null;activeTACard=null;recTargetTA=null;recTargetCard=null;toast(t('🚫 Gravação cancelada.'));
+  resetUI();_notaRapidaVoltar();activeTA=null;activeTACard=null;recTargetTA=null;recTargetCard=null;toast(t('🚫 Gravação cancelada.'));
 }
 function resetUI(){
   _gravLimiteDesarmar();_gravBlocoNesta=false;
@@ -48968,7 +49026,7 @@ async function processAudio(file,durSec,fromRec){
   _gravNaFilaId=id||null;_gravJaAvisada=false;
   if(id)_pendOcupadas.add(id);
   try{ok=await _processAudio(file,durSec,fromRec)}
-  finally{_gravNaFilaId=null}
+  finally{_gravNaFilaId=null;_notaRapidaVoltar()}
   if(!id)return ok;
   try{if(ok===true)await _pendenteTirar(id)}
   finally{_pendOcupadas.delete(id)}
@@ -49910,6 +49968,12 @@ function _comecoDicas(){clearTimeout(_comecoT);_comecoT=setTimeout(()=>{try{_com
 function _comecoDicaDaVez(){
   if(!_dicaLigadas()||!_temNotaDaPessoa()||_blogAberto())return;
   const vistas=_dicaVistas(),falta=id=>!vistas.includes(id);
+  // "Deixar para depois" no mundo novo: a lembrança prometida, uma vez, já com nota.
+  if(_lsLer('vox_mundo_depois')==='1'&&!_lsLer('vox_perfil')){
+    const id='mundo-depois-'+_mundoAtivo;
+    if(falta(id)){_dica({id,alvo:()=>document.getElementById('wcNome'),frase:t('Quer que {x} abra e grave do seu jeito? Você deixou para depois; agora é um toque.').replace('{x}',_mundoAtual().nome),
+      acao:{rot:t('Escolher'),fn:()=>_abrePerguntar(true,true)}});return}
+  }
   if(TELA_NOTAS_DICA.includes(viewMode)&&falta('tela-'+viewMode)){_telaDica(viewMode);return}
   const larga=window.innerWidth>640;
   if(!document.getElementById('foldersBar')?.classList.contains('open')){
@@ -50218,6 +50282,7 @@ function _consAbrir(seguir){
   ov.innerHTML=`<div class="cons-folha" role="dialog" aria-modal="true" aria-labelledby="consT">
     <div class="cons-grab" aria-hidden="true"></div>
     <div class="cons-cab"><b id="consT">${escHtml(t('Antes de gravar'))}</b><button type="button" class="cons-x" aria-label="${escHtml(t('Agora não'))}">×</button></div>
+    ${online?'':`<button type="button" class="cons-rapida"><span><b>${escHtml(t('Só quero uma nota rápida'))}</b><small>${escHtml(t('Só você fala. Grava agora, no modo Livre.'))}</small></span><i aria-hidden="true">→</i></button>`}
     <div class="cons-chips">${chip(t('Áudio'),tx)}${vz?chip(t('vozes'),vz):''}<span class="cons-chip cons-chip-vox">${escHtml(t('Vox não recebe'))}</span></div>
     <p class="cons-p">${escHtml(_consPelaPonte()?t('Sem a sua chave, o áudio passa pela ponte do Vox (veja a Privacidade). A nota fica neste aparelho.'):t('O Vox não vê o áudio e não guarda nada. A nota fica neste aparelho.'))}</p>
     ${aviso?`<p class="cons-aviso${consulta?' cons-aviso-forte':''}">${escHtml(aviso)}${consulta?' '+escHtml(t('Em consultas, prefira um serviço que não treina com o áudio, ou desligue o treino na sua conta antes.')):''}</p>`:''}
@@ -50236,6 +50301,7 @@ function _consAbrir(seguir){
   };
   ov.addEventListener('click',e=>{
     if(e.target===ov||e.target.closest('.cons-x,.cons-nao')){_consFechar();return}
+    if(e.target.closest('.cons-rapida')){_consFechar();_notaRapidaGravar(seguir);return}
     // Online: a frase pronta pra quem está do outro lado (o Vox não entra na
     // chamada; quem avisa é a pessoa). Só copia: não grava nem manda nada.
     const cp=e.target.closest('.cons-copiar');
@@ -50259,6 +50325,29 @@ function _consAbrir(seguir){
   document.addEventListener('keydown',_consTecla,true);
   document.body.appendChild(ov);
   ov.querySelector('.cons-r')?.focus({preventScroll:true});
+}
+// Lote 26.8 (🅰️): "Só quero uma nota rápida". Grava ESTA nota no modo Livre, sem
+// separar vozes, e depois o modo volta sozinho para o que estava. Sem a volta,
+// a gravação seguinte (com um paciente, por exemplo) sairia em Livre, sem a
+// pergunta do consentimento. Nada fica salvo: fechar o app no meio também volta.
+let _notaRapida=null;
+function _notaRapidaGravar(seguir){
+  const antes={modo:sessionMode,diar:!!cfg.diarEnabled};
+  if(sessionMode!=='livre')setMode('livre');
+  try{localStorage.setItem('vox_modo',antes.modo)}catch(e){}
+  cfg.diarEnabled=false;try{updateDiarStatus()}catch(e){}
+  _notaRapida=antes;_consOk=true;
+  Promise.resolve(seguir()).then(()=>{
+    if(isRec)toast(antes.modo==='livre'?t('Nota rápida: só a sua fala, sem separar vozes.'):t('Nota rápida, no modo Livre. Depois o Vox volta para o modo {m}.').replace('{m}',t(SESSION_MODES[antes.modo]?.label||antes.modo)));
+    else _notaRapidaVoltar(); // microfone negado: nada começou
+  },_notaRapidaVoltar);
+}
+function _notaRapidaVoltar(){
+  const a=_notaRapida;if(!a||isRec)return;
+  _notaRapida=null;
+  if(a.modo!==sessionMode)setMode(a.modo,true);
+  cfg.diarEnabled=a.diar;
+  try{localStorage.setItem('vox_cfg',JSON.stringify(cfg));updateDiarStatus()}catch(e){}
 }
 // A linha vai pro card que nasce da gravação (ou pro card onde ela entra).
 function _consAplicar(id){
