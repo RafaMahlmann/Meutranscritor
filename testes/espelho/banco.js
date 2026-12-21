@@ -460,7 +460,7 @@ async function cloneCompleto({ A, B, ok }) {
   const fam0 = await A.ver(() => ({ eu: VoxEsp.eu(), fam: VoxEsp.familia(), lim: VoxEsp.limite(), falso: VoxEsp.falso }));
   ok(!fam0.falso, 'VoxEsp.falso = false: o motor de verdade está pendurado');
   ok(fam0.fam.length === 1 && fam0.fam[0].id === fam0.eu.id && fam0.fam[0].papel === 'base' && Object.keys(fam0.fam[0]).sort().join(',') === 'id,jeito,nome,papel,tipo,vistoEm', 'família começa só comigo, com os campos do contrato');
-  ok(fam0.lim.usados === 1 && fam0.lim.maximo === 20 && fam0.lim.plano === 'gratis', 'limite() grátis: 1 de 20 (teto alto desde 14/12)');
+  ok(fam0.lim.usados === 1 && fam0.lim.maximo === 2 && fam0.lim.plano === 'gratis', 'limite() grátis: 1 de 2 (21/12: grátis 2, Pro 6)');
   ok(await conectar(A, B), 'os dois se encontram pela ponte e trocam a medida');
   const ev = await eventos(A);
   const con = ev.find(e => e.tipo === 'conectado'), med = ev.filter(e => e.tipo === 'medida').pop();
@@ -593,10 +593,10 @@ async function naoCabe({ A, B, ok }) {
 
 async function passarDoLimite({ A, B, ok }) {
   await semearBase(A);
-  // 14/12: o teto subiu para 20; o destino já tem 19 outros + ele mesmo
-  await B.ver(() => VOX_LS.set('vox_esp_familia', JSON.stringify(Array.from({ length: 19 }, (_, i) => ({ id: 'aoutro' + i, nome: 'Tablet antigo ' + i, tipo: 'tablet', papel: i ? 'membro' : 'base', jeito: 'tudo', vistoEm: 1, mudouEm: 1 })))));
+  // 21/12: grátis 2 aparelhos (Pro 6); o destino já tem 1 outro + ele mesmo
+  await B.ver(() => VOX_LS.set('vox_esp_familia', JSON.stringify(Array.from({ length: 1 }, (_, i) => ({ id: 'aoutro' + i, nome: 'Tablet antigo ' + i, tipo: 'tablet', papel: i ? 'membro' : 'base', jeito: 'tudo', vistoEm: 1, mudouEm: 1 })))));
   const lim = await B.ver(() => VoxEsp.limite());
-  ok(lim.usados === 20 && lim.maximo === 20, 'o destino já está com 20 de 20');
+  ok(lim.usados === 2 && lim.maximo === 2, 'o destino já está com 2 de 2');
   const antes = await retrato(B);
   ok(await conectar(A, B), 'encontro');
   const r = await clonar(A, B);

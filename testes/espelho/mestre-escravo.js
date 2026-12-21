@@ -122,7 +122,7 @@ const cabe = pg => pg.evaluate(() => { const m = document.querySelector('#espFlu
       const f4 = await pg.evaluate(() => { const r = document.getElementById('espFluxo'); return { grupo: !!r.querySelector('.esp-fam-grupo'), bts: [...r.querySelectorAll('.esp-fam-ac3 button')].map(b => b.textContent.trim()), pp: (r.querySelector('.esp-fam-pp') || {}).textContent, lim: (r.querySelector('.esp-lim-t b') || {}).textContent }; });
       ok(f4.grupo && f4.bts.join('|') === 'Adicionar aparelho|Trocar aparelho|Procurar aparelho', 'Aparelhos da família: ' + f4.bts.join(', '));
       ok(f4.pp === 'mestre', 'este aparelho aparece como mestre na lista');
-      ok(f4.lim === '1 de 20', 'teto de aparelhos: ' + f4.lim);
+      ok(f4.lim === '1 de 2', 'teto de aparelhos: ' + f4.lim);
       ok(await cabe(pg), 'Seus aparelhos cabe na largura');
       await foto('4_familia');
       await clica(pg, '#espFluxo [data-esp-fx="famtroca"]'); await pg.waitForTimeout(400);
@@ -171,7 +171,7 @@ const cabe = pg => pg.evaluate(() => { const m = document.querySelector('#espFlu
       ok(/Ligar ao mestre/.test(await texto(pg)), 'no escravo, a tela se chama "Ligar ao mestre"');
       await pg.evaluate(() => _espFluxo.fechar());
 
-      // ── 3. motor: o papel decide quem copia; o teto é 20 ──
+      // ── 3. motor: o papel decide quem copia; o teto é 2 no grátis, 6 no Pro ──
       const pl = await pg.evaluate(async () => {
         const m = await VoxEsp.medirAqui();
         const outro = { ...m, cotaGB: 1, usadoGB: 0, aparelho: { id: 'aCel', tipo: 'celular' } };
@@ -185,7 +185,7 @@ const cabe = pg => pg.evaluate(() => { const m = document.querySelector('#espFlu
       });
       ok(pl.papel === 'escravo', 'a medida leva o papel escolhido (' + pl.papel + ')');
       ok(pl.escravoAqui === 'aCel' && pl.mestreAqui === 'aqui' && pl.semPapel === 'aqui', `planejar segue o papel (escravo aqui → base ${pl.escravoAqui}; mestre aqui → ${pl.mestreAqui}; sem papel → ${pl.semPapel})`);
-      ok(pl.lim.maximo === 20, 'teto de 20 aparelhos em qualquer plano (' + pl.lim.plano + ')');
+      ok(pl.lim.maximo === (pl.lim.plano === 'gratis' ? 2 : 6), 'teto de aparelhos: ' + pl.lim.maximo + ' (' + pl.lim.plano + ')');
       // ── 15/12 (Rafa): o iPhone era o mestre (com o Android); vira escravo de um aparelho que ainda não está na família (o Windows) ──
       await pg.evaluate(() => { const me = _espFluxo.chama('eu').id; const l = JSON.parse(VOX_LS.get('vox_esp_familia')).filter(x => x.id === me); l.forEach(x => { x.papel = 'base'; x.baseFixa = Date.now(); x.mudouEm = Date.now(); }); l.push({ id: 'aAnd', nome: 'Celular Android', tipo: 'celular', papel: 'membro', jeito: 'tudo', vistoEm: Date.now(), mudouEm: Date.now() }); VOX_LS.set('vox_esp_familia', JSON.stringify(l)); VOX_LS.set('vox_esp_papel', JSON.stringify({ p: 'mestre', em: Date.now() })); _espAstro.sinc(); });
       ok(await etiqueta(pg) === 'mestre', 'caso do Rafa: o iPhone começa como mestre do Android');
@@ -246,6 +246,8 @@ const cabe = pg => pg.evaluate(() => { const m = document.querySelector('#espFlu
         };
       });
       ok(pj.temCampo && pj.segue === 'aWin' && pj.seguidoPorLa === 'aqui' && pj.doisEscravos === 'escravos' && pj.doisMestres === 'mestres', 'planejar respeita quem segue quem e avisa quando os dois têm o mesmo papel (' + JSON.stringify(pj) + ')');
+      // 21/12: família de 3 aparelhos só no Pro (grátis: 2). Os dois trechos abaixo simulam um Pro.
+      await pg.evaluate(() => localStorage.setItem('vox_presente_pro', JSON.stringify({ ini: new Date().toISOString(), fim: new Date(Date.now() + 864e5).toISOString(), dias: 14 })));
       // a família se espalha: o Android fica sabendo do mestre pelo iPhone; um estranho não põe ninguém
       const fm = await pg.evaluate(() => {
         if (!window._espMotor || !_espMotor._espFamiliaMisturar) return { sem: true };
@@ -272,6 +274,7 @@ const cabe = pg => pg.evaluate(() => { const m = document.querySelector('#espFlu
         r.semPapel = prova({ papel: null, mestre: null, cards: 3, trancados: 0, semPapel: true });
         return r;
       });
+      await pg.evaluate(() => localStorage.removeItem('vox_presente_pro'));
       ok(pr.cheio === 'relatorio+aviso' && pr.soSenha === 'relatorio+aviso' && pr.vazio === 'plano' && pr.semPapel === 'plano', 'primeira ligação: escravo com notas (ou só mundo com senha) junta; vazio ou sem papel continua pela cópia (' + JSON.stringify(pr) + ')');
       const en2 = await pg.evaluate(() => ['Primeira vez entre estes dois: o que só existe num vai para o outro. Nada é apagado.', 'Mundos com senha nos dois aparelhos ({m}) ficam como estão: sem a senha, o Vox não junta card por card.', 'Na primeira vez, os dois se juntam: o que só existe aqui vai para o mestre, e o que é do mestre vem para cá. Nada é apagado, e dá para desfazer.'].filter(k => !I18N_EN[k]));
       ok(!en2.length, 'frases novas do juntar na primeira vez têm inglês' + (en2.length ? ': ' + en2.join(' | ') : ''));
