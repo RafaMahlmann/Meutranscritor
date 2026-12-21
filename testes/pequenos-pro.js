@@ -63,6 +63,8 @@ const ok = (c, m, x) => { console.log((c ? 'OK     ' : 'FALHA  ') + m + (x !== u
     await page.goto(base + '/'); await page.waitForTimeout(1500);
     try { await page.getByRole('button', { name: 'Skip', exact: true }).first().click({ timeout: 3000 }); } catch (e) {}
     await page.waitForTimeout(2500);
+    // 26.1 (21/12): no céu da 1ª abertura, a boas-vindas ao presente. O leigo escolhe testar primeiro.
+    try { await page.getByRole('button', { name: "I'll try it first", exact: true }).click({ timeout: 4000 }); } catch (e) {}
     try { await page.locator('button:has(.d1a-seta)').first().click({ timeout: 3000 }); } catch (e) {}
     await page.waitForTimeout(3000);
     for (let k = 0; k < 2; k++) for (const tx of ['Not now', 'Got it']) { const l = page.getByRole('button', { name: tx, exact: true }); if (await l.count()) try { await l.first().click({ timeout: 1500 }); } catch (e) {} }

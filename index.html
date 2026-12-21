@@ -13691,7 +13691,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION = '2026.12.21.4';
+const VOX_VERSION = '2026.12.21.5';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -14720,6 +14720,10 @@ let I18N_EN={
 "Durante o presente":"During your gift",
 "Assinar a US$ 5 por mês":"Subscribe at US$ 5 a month",
 "Ver os planos":"See the plans",
+"Seu Vox começa com {n} dias de Pro":"Your Vox starts with {n} days of Pro",
+"Contam a partir da sua primeira nota gravada. Tudo liberado, sem cartão:":"They start with your first recorded note. Everything unlocked, no card:",
+"Quero testar primeiro":"I'll try it first",
+"Ver o desconto":"See the discount",
 "Faltam {n} dias do seu Pro de presente":"{n} days left on your gift of Pro",
 "Tudo do Pro continua liberado até {d}. Se o Vox já está ajudando, dá pra garantir agora.":"Everything in Pro stays unlocked until {d}. If Vox is already helping, you can lock it in now.",
 "Assine durante o presente e pague US$ 5 por mês em vez de 6.":"Subscribe during your gift and pay US$ 5 a month instead of 6.",
@@ -20737,6 +20741,30 @@ async function _presenteTalvezComecar(){
   // ou a próxima vez que o app abrir. O presente já vale desde agora.
   localStorage.setItem('vox_presente_aviso_pendente','1');
 }
+// 26.1 (21/12, Rafa): na primeira abertura, por cima do céu, o Vox conta o
+// presente ANTES da pessoa começar: quantos dias, o que libera e, se os cupons
+// existem, o desconto de quem assina antes. Uma vez por aparelho. Sem a ponte
+// (ou com a promoção desligada) não aparece: nunca prometer o que não vale.
+let _presenteBvOferta=false;
+async function _presenteBoasVindas(tent){
+  if(localStorage.getItem('vox_presente_bv')==='1'||_presente()||_proLicencaAtiva()||localStorage.getItem('vox_presente_nao')==='1')return;
+  if(parseInt(localStorage.getItem('vox_rec_count')||'0',10)>3)return;
+  if(!document.getElementById('galaxia')?.classList.contains('on')){if((tent|0)<10)setTimeout(()=>_presenteBoasVindas((tent|0)+1),1500);return}
+  let dias=_cortesiaEst&&typeof _cortesiaEst.pro_dias==='number'?_cortesiaEst.pro_dias:null;
+  if(dias===null){const est=await _cortesiaEstado();dias=typeof est.pro_dias==='number'?est.pro_dias:null}
+  if(!dias||dias<=0)return;
+  const ov=document.getElementById('cortesiaOverlay');if(ov&&ov.style.display==='flex')return;
+  localStorage.setItem('vox_presente_bv','1');
+  const cupom=_temCupom();
+  const lista=[_PRO_LIBERA[2],_PRO_LIBERA[5],_PRO_LIBERA[0]].map(x=>`<li>${t(x)}</li>`).join('');
+  _cortesiaModal(`<h2 class="ob-h">${escHtml(t('Seu Vox começa com {n} dias de Pro').replace('{n}',dias))}</h2>
+    <p class="ob-p">${escHtml(t('Contam a partir da sua primeira nota gravada. Tudo liberado, sem cartão:'))}</p>
+    <ul class="pro-lista">${lista}</ul>
+    ${cupom?`<p class="pro-oferta">${escHtml(_ofertaTexto())}</p>`:''}
+    <p class="ob-p">${t('Quando acabar, você volta pro plano grátis e nada do que criou é apagado.')}</p>
+    <button class="ob-btn" onclick="_cortesiaFechar()">${t('Quero testar primeiro')}</button>
+    <button class="ob-btn-ghost" onclick="_cortesiaFechar();_presenteBvOferta=true;abrirVoxPro()">${cupom?t('Ver o desconto'):t('Ver o que o Pro libera')}</button>`);
+}
 // Mostra o aviso "Você ganhou N dias de Pro" que ficou guardado, se ainda vale.
 function _presenteAvisoPendente(espera){
   if(localStorage.getItem('vox_presente_aviso_pendente')!=='1')return;
@@ -21075,7 +21103,7 @@ function _proComparativo(m,chave,contexto){
   const placar=_p2Placar(),lista=placar.filter(x=>!L||x.id!==L.item);
   const p=_presente(),fim=p&&p.fim?new Date(p.fim):null,n=_presenteDiasRestantes();
   const usados=(m==='a'||m==='b')?_p2Usados():[];
-  _p2Cupom=(m==='a'||(m==='d'&&_presenteAtivo()))&&_temCupom();
+  _p2Cupom=(m==='a'||(m==='d'&&(_presenteAtivo()||_presenteBvOferta)))&&_temCupom();_presenteBvOferta=false;
   const topo={
     a:{h:n<=1?t('Seu Pro de presente acaba amanhã'):t('Seu Pro de presente acaba em {n} dias').replace('{n}',n),sub:fim?t('Vale até {d}. Depois, você volta pro grátis e nada do que criou é apagado.').replace('{d}',_fmtDataCurta(fim)):''},
     b:{h:t('Seu Pro de presente acabou'),sub:t('Tudo o que você criou continua aqui. Você está no plano grátis, e ele é grátis pra sempre.')},
@@ -21539,7 +21567,7 @@ function closeIntroVideo(finished=false){
   localStorage.setItem('vox_intro_seen','1');
   // Primeira entrada: do preto do vídeo, o céu anoitece (lote 13).
   const _1a=_1aLer();
-  if(_1a&&_1a.etapa==='ceu'&&!introThenAbout&&!document.getElementById('galaxia').classList.contains('on'))abrirGalaxia(null,{longa:true});
+  if(_1a&&_1a.etapa==='ceu'&&!introThenAbout&&!document.getElementById('galaxia').classList.contains('on')){abrirGalaxia(null,{longa:true});setTimeout(()=>_presenteBoasVindas(),2200)}
   if(finished&&introThenAbout){
     introThenAbout=false;
     document.getElementById('aboutVer').textContent=VOX_VERSION;
@@ -22347,7 +22375,7 @@ function _abreAoIniciar(){
   const _1a=_1aLer();
   // No meio da primeira entrada: recarregou no céu → volta pro céu; chegou
   // no mundo escolhido → Mural com o jeito aplicado.
-  if(_1a&&_1a.etapa==='ceu'){setTimeout(()=>{if(!document.getElementById('galaxia').classList.contains('on'))abrirGalaxia()},400);return}
+  if(_1a&&_1a.etapa==='ceu'){setTimeout(()=>{if(!document.getElementById('galaxia').classList.contains('on'))abrirGalaxia();setTimeout(()=>_presenteBoasVindas(),1800)},400);return}
   if(_1a&&_1a.etapa==='mural'){_1aChegarNoMural();return}
   _abreMarcarUsuario();
   // Chegou por um link de transferência: ele fica na frente.
