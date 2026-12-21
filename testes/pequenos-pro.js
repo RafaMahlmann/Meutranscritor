@@ -82,18 +82,42 @@ const ok = (c, m, x) => { console.log((c ? 'OK     ' : 'FALHA  ') + m + (x !== u
     return page.evaluate(a => { const c = [...document.querySelectorAll('#cardsList .card:not(.proc-card)')].find(c => !a.includes(c.id)); return c ? c.id : ''; }, antes);
   };
 
-  // ── 1. O aviso do presente espera a primeira lente ──
-  console.log('\n── presente: espera a primeira lente ──');
+  // ── 1. Quem viu a boas-vindas no céu (26.1): a 1ª gravação só avisa, sem janela (26.2) ──
+  console.log('\n── presente: viu a boas-vindas, recebe só um aviso curto ──');
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'en-US', permissions: ['microphone'] });
     const { page, erros } = await abrir(ctx);
     await entrar(page);
+    ok(await page.evaluate(() => localStorage.getItem('vox_presente_bv')) === '1', 'a boas-vindas ao presente apareceu no céu');
+    await page.evaluate(() => { window.__toasts = []; const m = document.getElementById('toastMsg'); new MutationObserver(() => __toasts.push(m.textContent)).observe(m, { childList: true, characterData: true, subtree: true }); });
+    const id = await gravar(page);
+    ok(!!id, 'a gravação virou um card novo');
+    await page.waitForTimeout(4000);
+    const st = await page.evaluate(() => ({ ativo: _presenteAtivo(), pend: localStorage.getItem('vox_presente_aviso_pendente'), botao: (document.getElementById('btnProFixoTxt') || {}).textContent, toasts: window.__toasts }));
+    ok(st.ativo, 'a 1ª gravação ligou o presente de Pro', st);
+    ok(/14/.test(st.botao || ''), 'o botão do Pro já mostra os dias', st.botao);
+    ok(!(await avisoPresente(page)), 'nenhuma janela por cima do card novo');
+    ok(st.toasts.some(x => /gift of Pro started today/.test(x)), 'um aviso curto diz que o presente começou e até quando', st.toasts);
+    ok(st.pend === null, 'nada fica guardado pra abrir depois', st.pend);
+    await page.evaluate(id => runLens(id, 'resumo'), id).catch(() => {});
+    await page.waitForTimeout(4000);
+    ok(!(await avisoPresente(page)), 'depois da primeira lente, nenhuma janela repetida');
+    ok(erros.length === 0, 'sem erros na página', erros.slice(0, 3));
+    await ctx.close();
+  }
+
+  // ── 1b. Quem NÃO viu a boas-vindas (ponte fora na 1ª abertura): a janela espera a primeira lente ──
+  console.log('\n── presente: sem boas-vindas, espera a primeira lente ──');
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'en-US', permissions: ['microphone'] });
+    const { page, erros } = await abrir(ctx);
+    await entrar(page);
+    await page.evaluate(() => localStorage.removeItem('vox_presente_bv'));
     const id = await gravar(page);
     ok(!!id, 'a gravação virou um card novo');
     await page.waitForTimeout(3500);
-    const st = await page.evaluate(() => ({ ativo: _presenteAtivo(), pend: localStorage.getItem('vox_presente_aviso_pendente'), botao: (document.getElementById('btnProFixoTxt') || {}).textContent }));
+    const st = await page.evaluate(() => ({ ativo: _presenteAtivo(), pend: localStorage.getItem('vox_presente_aviso_pendente') }));
     ok(st.ativo, 'a 1ª gravação ligou o presente de Pro', st);
-    ok(/14/.test(st.botao || ''), 'o botão do Pro já mostra os dias', st.botao);
     ok(!(await avisoPresente(page)), 'o aviso "14 dias de Pro" NÃO abre por cima do card novo');
     ok(st.pend === '1', 'o aviso ficou guardado pra depois', st.pend);
     await page.evaluate(id => runLens(id, 'resumo'), id).catch(() => {});
@@ -114,6 +138,7 @@ const ok = (c, m, x) => { console.log((c ? 'OK     ' : 'FALHA  ') + m + (x !== u
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'en-US', permissions: ['microphone'] });
     const { page, erros } = await abrir(ctx);
     await entrar(page);
+    await page.evaluate(() => localStorage.removeItem('vox_presente_bv'));
     await gravar(page);
     await page.waitForTimeout(3000);
     ok(!(await avisoPresente(page)), 'logo depois de gravar, sem aviso');
