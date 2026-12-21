@@ -13691,7 +13691,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION = '2026.12.21.3';
+const VOX_VERSION = '2026.12.21.4';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -14711,6 +14711,19 @@ let I18N_EN={
 "Vitalício":"Lifetime",
 "por mês":"a month",
 "US$ 4,92/mês":"US$ 4.92/month",
+"US$ 44,25":"US$ 44.25",
+"US$ 3,69/mês no 1º ano":"US$ 3.69/month in year 1",
+"US$ 44,25 no 1º ano":"US$ 44.25 in year 1",
+"{p}% no 1º ano":"{p}% off year 1",
+"por mês, em vez de 6":"a month, instead of 6",
+"US$ 5/mês":"US$ 5/month",
+"Durante o presente":"During your gift",
+"Assinar a US$ 5 por mês":"Subscribe at US$ 5 a month",
+"Ver os planos":"See the plans",
+"Faltam {n} dias do seu Pro de presente":"{n} days left on your gift of Pro",
+"Tudo do Pro continua liberado até {d}. Se o Vox já está ajudando, dá pra garantir agora.":"Everything in Pro stays unlocked until {d}. If Vox is already helping, you can lock it in now.",
+"Assine durante o presente e pague US$ 5 por mês em vez de 6.":"Subscribe during your gift and pay US$ 5 a month instead of 6.",
+"Assine durante o presente: {p}% no 1º ano do anual, ou o mensal a US$ 5 em vez de 6.":"Subscribe during your gift: {p}% off the first year of the annual plan, or the monthly plan at US$ 5 instead of 6.",
 "uma vez só":"one time",
 "US$ 6/mês":"US$ 6/month",
 "US$ 59/ano":"US$ 59/year",
@@ -20669,6 +20682,23 @@ function _licVoxRemoverPerguntar(){
 // Vazio = o app não mostra desconto nenhum (nunca prometer cupom que não existe).
 const VOX_CUPOM_PRESENTE='';
 const VOX_CUPOM_PCT=25;
+// 21/12/2026 (Rafa): dois cupons, o anual em destaque. O mensal (GIFT5) deixa o
+// Pro a US$ 5/mês em vez de 6, para sempre. Vazio = a oferta do mensal não aparece.
+const VOX_CUPOM_MENSAL='';
+function _cupomDo(ciclo){return ciclo==='monthly'?VOX_CUPOM_MENSAL:ciclo==='annual'?VOX_CUPOM_PRESENTE:''}
+function _temCupom(){return !!(VOX_CUPOM_PRESENTE||VOX_CUPOM_MENSAL)}
+// A frase da oferta, conforme os cupons que existem de verdade no Freemius.
+function _ofertaTexto(){
+  if(VOX_CUPOM_PRESENTE&&VOX_CUPOM_MENSAL)return t('Assine durante o presente: {p}% no 1º ano do anual, ou o mensal a US$ 5 em vez de 6.').replace('{p}',VOX_CUPOM_PCT);
+  if(VOX_CUPOM_PRESENTE)return t('Assine durante o presente e ganhe {p}% no primeiro ano.').replace('{p}',VOX_CUPOM_PCT);
+  if(VOX_CUPOM_MENSAL)return t('Assine durante o presente e pague US$ 5 por mês em vez de 6.');
+  return '';
+}
+function _ofertaBotao(){
+  if(VOX_CUPOM_PRESENTE)return t('Assinar com {p}% no 1º ano').replace('{p}',VOX_CUPOM_PCT);
+  if(VOX_CUPOM_MENSAL)return t('Assinar a US$ 5 por mês');
+  return t('Assinar o Pro');
+}
 // O que o presente de Pro fez por esta pessoa (21/12/2026): conta, só neste
 // aparelho, cada vez que o presente liberou algo que o grátis não liberaria.
 // Alimenta os chips da tela comparativa ("14 gravações além das 8 do dia").
@@ -20681,8 +20711,11 @@ function _proUso(){try{return JSON.parse(VOX_LS.get('vox_presente_uso')||'{}')||
 function _presente(){try{return JSON.parse(localStorage.getItem('vox_presente_pro')||'null')}catch(e){return null}}
 function _presenteAtivo(){const p=_presente();return !!(p&&p.fim&&Date.now()<Date.parse(p.fim))}
 function _presenteDiasRestantes(){const p=_presente();return p&&p.fim?Math.max(0,Math.ceil((Date.parse(p.fim)-Date.now())/864e5)):0}
-function _checkoutUrl(comCupom){
-  return comCupom&&VOX_CUPOM_PRESENTE?VOX_CHECKOUT+'&billing_cycle=annual&coupon='+encodeURIComponent(VOX_CUPOM_PRESENTE):VOX_CHECKOUT;
+function _checkoutUrl(comCupom,ciclo){
+  // Sem ciclo: o anual, se o cupom dele existe; senão o mensal com o dele.
+  const c=ciclo||(VOX_CUPOM_PRESENTE?'annual':VOX_CUPOM_MENSAL?'monthly':'');
+  const cod=comCupom?_cupomDo(c):'';
+  return cod?VOX_CHECKOUT+'&billing_cycle='+c+'&coupon='+encodeURIComponent(cod):VOX_CHECKOUT;
 }
 async function _presenteTalvezComecar(){
   if(_presente()||_proLicencaAtiva()||localStorage.getItem('vox_presente_nao')==='1')return;
@@ -20722,10 +20755,10 @@ function _presenteModal(tipo){
   const p=_presente();if(!p)return;
   if(tipo==='acabando'){_proComparativo('a');return}
   if(tipo==='acabou'){_proComparativo('b');return}
-  const fim=new Date(p.fim),n=_presenteDiasRestantes(),cupom=!!VOX_CUPOM_PRESENTE&&tipo!=='acabou';
+  const fim=new Date(p.fim),n=_presenteDiasRestantes(),cupom=_temCupom()&&tipo!=='acabou';
   const lista=_PRO_LIBERA.slice(1,6).map(x=>`<li>${t(x)}</li>`).join('');
-  const oferta=cupom?`<p class="pro-oferta">${escHtml(t('Assine durante o presente e ganhe {p}% no primeiro ano.').replace('{p}',VOX_CUPOM_PCT))}</p>`:'';
-  const assinar=`<a class="ob-btn" href="${_checkoutUrl(cupom)}" target="_blank" rel="noopener noreferrer" onclick="_cortesiaFechar()">${cupom?escHtml(t('Assinar com {p}% no 1º ano').replace('{p}',VOX_CUPOM_PCT)):t('Assinar o Pro')}</a>`;
+  const oferta=cupom?`<p class="pro-oferta">${escHtml(_ofertaTexto())}</p>`:'';
+  const assinar=`<a class="ob-btn" href="${_checkoutUrl(cupom)}" target="_blank" rel="noopener noreferrer" onclick="_cortesiaFechar()">${escHtml(cupom?_ofertaBotao():t('Assinar o Pro'))}</a>`;
   const html={
     comecou:`<h2 class="ob-h">${escHtml(t('Você ganhou {n} dias de Pro, de presente').replace('{n}',p.dias))}</h2>
       <p class="ob-p">${escHtml(t('Tudo liberado até {d}, sem cartão:').replace('{d}',_fmtDataCurta(fim)))}</p>
@@ -20737,6 +20770,11 @@ function _presenteModal(tipo){
       <p class="ob-p">${escHtml(t('Ele vale até {d}. Depois, você volta pro plano grátis: tudo o que criou continua aqui, e os limites do grátis voltam.').replace('{d}',_fmtDataCurta(fim)))}</p>${oferta}
       ${assinar}
       <button class="ob-btn-ghost" onclick="_cortesiaFechar()">${t('Agora não')}</button>`,
+    // 26.14 (21/12, Rafa): a cada 2 dias do presente, um lembrete gentil com o que falta e o desconto.
+    lembrete:`<h2 class="ob-h">${escHtml(t('Faltam {n} dias do seu Pro de presente').replace('{n}',n))}</h2>
+      <p class="ob-p">${escHtml(t('Tudo do Pro continua liberado até {d}. Se o Vox já está ajudando, dá pra garantir agora.').replace('{d}',_fmtDataCurta(fim)))}</p>${oferta}
+      ${cupom?assinar:`<button class="ob-btn" onclick="_cortesiaFechar();abrirVoxPro()">${t('Ver os planos')}</button>`}
+      <button class="ob-btn-ghost" onclick="_cortesiaFechar()">${t('Agora não')}</button>`,
     acabou:`<h2 class="ob-h">${t('Seu Pro de presente acabou')}</h2>
       <p class="ob-p">${t('Tudo o que você criou continua aqui. Você voltou pro plano grátis, que continua grátis pra sempre: 8 gravações por dia (depois, em blocos de 1 minuto), 1 arquivo inteiro por dia e 1 diarização por mês.')}</p>
       ${assinar}
@@ -20745,11 +20783,19 @@ function _presenteModal(tipo){
   if(html)_cortesiaModal(html);
 }
 // Na abertura: avisa uma vez quando faltam 2 dias, e uma vez quando acabou.
-function _presenteConferir(){
+function _presenteConferir(tent){
   const p=_presente();if(!p||_proLicencaAtiva())return;
+  // Nunca por cima da abertura, do céu, de outra janela ou de uma gravação: espera e tenta de novo.
+  const ocupado=(typeof isRec!=='undefined'&&isRec)||document.querySelector('.vintro-overlay.on,#galaxia.on,.tx-overlay.on')||['cortesiaOverlay','proOverlay'].some(i=>{const e=document.getElementById(i);return e&&e.style.display==='flex'});
+  if(ocupado){if((tent|0)<40)setTimeout(()=>_presenteConferir((tent|0)+1),8000);return}
   if(localStorage.getItem('vox_presente_aviso_pendente')==='1'){_presenteAvisoPendente(0);return}
   if(_presenteAtivo()){
     if(_presenteDiasRestantes()<=2&&localStorage.getItem('vox_presente_aviso2')!=='1'){localStorage.setItem('vox_presente_aviso2','1');_presenteModal('acabando')}
+    else if(_presenteDiasRestantes()>2){
+      // Lembrete a cada 2 dias (contados do início do presente ou do último lembrete).
+      const ult=Date.parse(localStorage.getItem('vox_presente_lembrete')||p.ini||'')||0;
+      if(Date.now()-ult>=2*864e5){localStorage.setItem('vox_presente_lembrete',new Date().toISOString());_presenteModal('lembrete')}
+    }
   }else if(localStorage.getItem('vox_presente_avisofim')!=='1'){
     localStorage.setItem('vox_presente_avisofim','1');_proAtualizarMenu();_presenteModal('acabou');_medir('presente_fim');
   }
@@ -20901,7 +20947,7 @@ function _proRender(contexto,aviso,avisoErro){
   const antiga=l&&l.cancelada?`<p class="pro-aviso erro">${t('A licença que estava neste aparelho não está mais ativa. Se você renovou, cole a chave de novo.')}</p>`
     :venceu?`<p class="pro-aviso erro">${escHtml(t('Sua licença venceu em {d}. Se você já renovou, confira de novo.').replace('{d}',_fmtDataCurta(venceu)))}</p><button class="ob-btn-ghost" onclick="_proConferir()">${t('Conferir de novo')}</button>`:'';
   // Durante o presente de Pro: mostra quanto falta e, se o cupom existir, o desconto.
-  const pres=_presenteAtivo(),cupom=pres&&!!VOX_CUPOM_PRESENTE;
+  const pres=_presenteAtivo(),cupom=pres&&_temCupom();
   const intro=pres
     ?escHtml(t('Seu Pro de presente está ativo: faltam {n} dias (até {d}). Tudo o que o Pro libera já vale aqui. Quando acabar, você volta pro grátis e nada do que criou é apagado.').replace('{n}',_presenteDiasRestantes()).replace('{d}',_fmtDataCurta(new Date(_presente().fim))))
     :t('Você está no plano grátis, e ele continua grátis pra sempre. O Pro é pra quando o Vox já faz parte do seu dia.');
@@ -20909,9 +20955,9 @@ function _proRender(contexto,aviso,avisoErro){
     <h2 class="ob-h">Vox Pro</h2>
     <p class="ob-p">${intro}</p>
     <ul class="pro-lista">${lista}</ul>
-    ${cupom?`<p class="pro-oferta">${escHtml(t('Assine durante o presente e ganhe {p}% no primeiro ano.').replace('{p}',VOX_CUPOM_PCT))}</p>`:''}
+    ${cupom?`<p class="pro-oferta">${escHtml(_ofertaTexto())}</p>`:''}
     <p class="pro-preco">${t('US$ 6 por mês · US$ 59 por ano · US$ 149 uma vez só')}</p>
-    <a class="ob-btn pro-assinar" href="${_checkoutUrl(cupom)}" target="_blank" rel="noopener noreferrer">${cupom?escHtml(t('Assinar com {p}% no 1º ano').replace('{p}',VOX_CUPOM_PCT)):t('Assinar o Pro')}</a>
+    <a class="ob-btn pro-assinar" href="${_checkoutUrl(cupom)}" target="_blank" rel="noopener noreferrer">${escHtml(cupom?_ofertaBotao():t('Assinar o Pro'))}</a>
     <a class="ob-btn-ghost pro-comparar" href="https://voxcharmai.com/?site#teste-gratis" target="_blank" rel="noopener noreferrer">${t('Comparar os planos')}</a>
     <div class="pro-sep"></div>
     <h3 class="pro-h3">${t('Já assinou?')}</h3>
@@ -21015,14 +21061,21 @@ const _P2PLANOS=[
   {id:'lifetime',nome:'Vitalício',valor:'US$ 149',por:'uma vez só',rot:'US$ 149, uma vez'}
 ];
 let _p2Plano='annual',_p2Cupom=false;
-function _p2Url(){let u=_checkoutUrl(_p2Cupom);if(!/billing_cycle=/.test(u))u+='&billing_cycle='+_p2Plano;else u=u.replace(/billing_cycle=[a-z]+/,'billing_cycle='+_p2Plano);return u}
+function _p2Url(){let u=_checkoutUrl(_p2Cupom,_p2Plano);if(!/billing_cycle=/.test(u))u+='&billing_cycle='+_p2Plano;return u}
+// Com o cupom do ciclo valendo, o cartão do plano mostra o preço com desconto.
+function _p2PlanoVer(q){
+  if(!_p2Cupom||!_cupomDo(q.id))return q;
+  if(q.id==='annual')return Object.assign({},q,{valor:t('US$ 44,25'),por:'US$ 3,69/mês no 1º ano',rot:'US$ 44,25 no 1º ano',marca:'{p}% no 1º ano'});
+  if(q.id==='monthly')return Object.assign({},q,{valor:'US$ 5',por:'por mês, em vez de 6',rot:'US$ 5/mês',marca:'Durante o presente'});
+  return q;
+}
 function _proComparativo(m,chave,contexto){
   _medir('tela_pro');
   const L=m==='c'?_p2Limite(chave):null;
   const placar=_p2Placar(),lista=placar.filter(x=>!L||x.id!==L.item);
   const p=_presente(),fim=p&&p.fim?new Date(p.fim):null,n=_presenteDiasRestantes();
   const usados=(m==='a'||m==='b')?_p2Usados():[];
-  _p2Cupom=(m==='a'||(m==='d'&&_presenteAtivo()))&&!!VOX_CUPOM_PRESENTE;
+  _p2Cupom=(m==='a'||(m==='d'&&_presenteAtivo()))&&_temCupom();
   const topo={
     a:{h:n<=1?t('Seu Pro de presente acaba amanhã'):t('Seu Pro de presente acaba em {n} dias').replace('{n}',n),sub:fim?t('Vale até {d}. Depois, você volta pro grátis e nada do que criou é apagado.').replace('{d}',_fmtDataCurta(fim)):''},
     b:{h:t('Seu Pro de presente acabou'),sub:t('Tudo o que você criou continua aqui. Você está no plano grátis, e ele é grátis pra sempre.')},
@@ -21042,7 +21095,7 @@ function _proComparativo(m,chave,contexto){
   const ctx=(m==='c'&&L&&L.sub&&contexto&&contexto!==L.sub)?'':'';
   const VIS=6,vis=lista.slice(0,VIS),resto=lista.slice(VIS);
   const sim=m==='a'||m==='b'?t('Continuar com o Pro'):t('Assinar o Pro'),nao=m==='d'?t('Fechar'):t('Seguir no grátis');
-  const rot=t(_P2PLANOS.find(q=>q.id===_p2Plano).rot);
+  const rot=t(_p2PlanoVer(_P2PLANOS.find(q=>q.id===_p2Plano)).rot);
   let ov=document.getElementById('pro2Ov');
   if(!ov){ov=document.createElement('div');ov.id='pro2Ov';document.body.appendChild(ov)}
   ov.className='pro2-ov';ov.style.display='flex';
@@ -21061,11 +21114,11 @@ function _proComparativo(m,chave,contexto){
       <div class="pro2-fica">${_p2Ico('escudo')}<div><b>${t('No grátis, pra sempre')}</b><ul>
         <li>${t('Nada do que você criou é apagado.')}</li><li>${t('Mundos trancados continuam abrindo com a senha.')}</li>
         <li>${escHtml(t('Gravar nunca trava: depois das {n} do dia, segue em blocos de 1 minuto.').replace('{n}',LIM_GRAV_DIA))}</li></ul></div></div>
-      ${_p2Cupom?`<p class="pro-oferta">${escHtml(t('Assine durante o presente e ganhe {p}% no primeiro ano.').replace('{p}',VOX_CUPOM_PCT))}</p>`:''}
+      ${_p2Cupom?`<p class="pro-oferta">${escHtml(_ofertaTexto())}</p>`:''}
       <fieldset class="pro2-planos"><legend class="pro2-rot" style="grid-column:1/-1;padding:0">${t('Escolha o plano')}</legend>
-        ${_P2PLANOS.map(q=>`<label class="pro2-plano"><input type="radio" name="pro2plano" value="${q.id}"${q.id===_p2Plano?' checked':''} onchange="_p2TrocaPlano(this.value)">
+        ${_P2PLANOS.map(_p2PlanoVer).map(q=>`<label class="pro2-plano"><input type="radio" name="pro2plano" value="${q.id}"${q.id===_p2Plano?' checked':''} onchange="_p2TrocaPlano(this.value)">
           <span class="caixa"><span class="nome">${t(q.nome)}</span><span class="valor">${q.valor}</span><span class="por">${t(q.por)}</span></span>
-          ${q.marca?`<span class="marca">${t(q.marca)}</span>`:''}<span class="vis">${_p2Ico('check',' stroke-width="3"')}</span></label>`).join('')}
+          ${q.marca?`<span class="marca">${escHtml(t(q.marca).replace('{p}',VOX_CUPOM_PCT))}</span>`:''}<span class="vis">${_p2Ico('check',' stroke-width="3"')}</span></label>`).join('')}
       </fieldset>
       <p class="pro2-nota">${t('Uma assinatura vale em até 6 aparelhos.')}</p>
       <button type="button" class="pro2-chave" onclick="_p2Fechar();_proRender('');document.getElementById('proOverlay').style.display='flex';setTimeout(()=>document.getElementById('proChave')?.focus(),80)">${t('Já assinou? Colar a chave')}</button>
@@ -21097,7 +21150,7 @@ function _p2VerMais(btn){
 function _p2TrocaPlano(v){
   _p2Plano=v;const s=document.getElementById('pro2Rot'),a=document.getElementById('pro2Sim');
   if(a)a.href=_p2Url();if(!s)return;s.classList.add('troca');
-  setTimeout(()=>{s.textContent='· '+t(_P2PLANOS.find(q=>q.id===v).rot);s.classList.remove('troca')},120);
+  setTimeout(()=>{s.textContent='· '+t(_p2PlanoVer(_P2PLANOS.find(q=>q.id===v)).rot);s.classList.remove('troca')},120);
 }
 // Cada recusa do Freemius vira uma frase que diz o que fazer, não o código.
 function _proErroTexto(e){
