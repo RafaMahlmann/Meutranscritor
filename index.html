@@ -13691,7 +13691,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION = '2026.12.21.2';
+const VOX_VERSION = '2026.12.21.3';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -14652,6 +14652,10 @@ function applyStaticI18n(){
 }
 // Dicionário PT→EN (gettext-style: chave = texto original em português).
 let I18N_EN={
+  'O mesmo Vox em até 6 aparelhos':'The same Vox on up to 6 devices',
+  'Espelho: 2 no grátis, 6 no Pro':'Mirror: 2 on free, 6 on Pro',
+  'Celular, tablet, o computador de casa e o do trabalho, sempre iguais. O mestre guarda tudo; os outros levam o que cabe.':'Phone, tablet, your home and work computers, always alike. The master keeps everything; the others carry what fits.',
+  'Com o Pro, o mesmo Vox em até 6 aparelhos':'With Pro, the same Vox on up to 6 devices',
 "Gravações por dia":"Recordings a day",
 "Arquivos inteiros por dia":"Full files a day",
 "Espelho entre aparelhos":"Mirror across devices",
@@ -20966,6 +20970,7 @@ function _p2Placar(){return [
 function _p2Limite(k){
   const L={
     mundos:{item:'mundo',h:t('Você chegou a {n} mundos').replace('{n}',LIM_MUNDOS),nome:t('{n} de {n} mundos do grátis').replace(/\{n\}/g,LIM_MUNDOS),sub:t('Os {n} continuam aqui, do jeito que estão. Com o Pro, crie quantos quiser.').replace('{n}',LIM_MUNDOS)},
+    espelhomais:{item:'espelho',h:t('O mesmo Vox em até 6 aparelhos'),nome:t('Espelho: 2 no grátis, 6 no Pro'),sub:t('Celular, tablet, o computador de casa e o do trabalho, sempre iguais. O mestre guarda tudo; os outros levam o que cabe.')},
     espelho:{item:'espelho',h:t('Este seria o 3º aparelho no Espelho'),nome:t('2 de 2 aparelhos no Espelho'),sub:t('No grátis, o Espelho liga 2 aparelhos. Com o Pro, até 6.')},
     gravacao:{item:'gravacao',h:t('Esta é a {n}ª gravação de hoje').replace('{n}',LIM_GRAV_DIA+1),nome:t('{n} de {n} gravações inteiras hoje').replace(/\{n\}/g,LIM_GRAV_DIA),sub:t('Ela não para: segue em blocos de 1 minuto. Com o Pro, sem limite e sem blocos.')},
     pastas:{item:'pasta',h:t('Você chegou ao limite de pastas'),nome:t('{a} pastas e {b} subpastas, somando todos os mundos').replace('{a}',LIM_PASTAS_RAIZ).replace('{b}',LIM_SUBPASTAS),sub:t('Elas continuam aqui. Com o Pro, pastas e subpastas sem teto.')},
@@ -72088,6 +72093,9 @@ html:not(.esp-on) .esp-so{display:none!important}
 .esp-lim-bar i{flex:1;height:8px;border-radius:4px;background:var(--bg-input)}
 .esp-lim-bar i.on{background:var(--accent);animation:espLimEnche 420ms cubic-bezier(.34,1.56,.64,1) backwards;animation-delay:calc(var(--i) * 60ms)}
 .esp-lim.cheio .esp-lim-bar i.on{background:#e08a00}
+.esp-lim-bar i.pro{background:transparent;border:1.5px dashed color-mix(in srgb,var(--accent) 45%,transparent);height:5px}
+.esp-lim-pro{display:block;margin:7px 0 0;padding:0;border:0;background:none;color:var(--accent);font:600 12.5px var(--font);cursor:pointer;text-align:left}
+.esp-lim-pro:hover{text-decoration:underline}
 @keyframes espLimEnche{from{transform:scaleX(0)}}
 .esp-voa-coroa{position:fixed;z-index:10003;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#ffc46b;color:#4a3000;pointer-events:none;box-shadow:0 4px 14px rgba(201,138,0,.6)}
 .esp-voa-coroa svg{width:13px;height:13px}
@@ -72160,7 +72168,11 @@ html:not(.esp-on) .esp-so{display:none!important}
     if(L.maximo){
       h+='<div class="esp-lim'+(cheio?' cheio':'')+'"><div class="esp-lim-t"><span>'+E(t('Aparelhos na família'))+'</span><b>'+E(t('{a} de {b}').replace('{a}',L.usados).replace('{b}',L.maximo))+'</b></div><div class="esp-lim-bar">';
       for(var k=0;k<L.maximo;k++)h+='<i class="'+(k<L.usados?'on':'')+'" style="--i:'+k+'"></i>';
-      h+='</div></div>';
+      /* 21/12: no grátis, os 4 lugares a mais do Pro aparecem tracejados ao lado dos 2 de verdade */
+      if(L.plano==='gratis'){var mp=(((window._espMotor||{}).ESP_LIMITES||{}).pago||6)-L.maximo;for(var q=0;q<mp;q++)h+='<i class="pro" aria-hidden="true"></i>'}
+      h+='</div>';
+      if(L.plano==='gratis'&&!cheio)h+='<button type="button" class="esp-lim-pro" data-esp-fx="verpromais">'+E(t('Com o Pro, o mesmo Vox em até 6 aparelhos'))+' ›</button>';
+      h+='</div>';
       if(cheio&&L.plano==='gratis')h+=X.carteiro(E(t('No plano grátis, o Espelho junta 2 aparelhos. O Pro junta até 6. Ou troque um antigo em Trocar aparelho.')),'erro')+'<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="verpro">'+E(t('Conhecer o Pro'))+'</button></div>';
       else if(cheio)h+=X.carteiro(E(t('Cabem até {b} aparelhos na família. É só um teto para a lista não crescer sem fim. Para pôr outro, use Trocar aparelho.').replace('{b}',L.maximo)),'erro');
     }
@@ -72389,6 +72401,7 @@ html:not(.esp-on) .esp-so{display:none!important}
         ?'<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="verfamilia">'+E(t('Ver os aparelhos'))+'</button><button type="button" class="tx-btn primary" data-esp-fx="verpro">'+E(t('Conhecer o Pro'))+'</button></div>'
         :'<div class="tx-row"><button type="button" class="tx-btn ghost" data-esp-fx="fechar">'+E(t('Fechar'))+'</button><button type="button" class="tx-btn primary" data-esp-fx="'+acao+'">'+E(rot)+'</button></div>')};
   };
+  X.acoes.verpromais=function(){X.fechar();try{abrirVoxPro(t('O mesmo Vox em até 6 aparelhos'),'espelhomais')}catch(e){}};
   X.acoes.verpro=function(){X.fechar();try{abrirVoxPro(t('No plano grátis, o Espelho junta 2 aparelhos. O Pro junta até 6.'),'espelho')}catch(e){}};
   X.acoes.plvolta=function(){X.tela_('plano',{base:P.base})};
   X.acoes.retomar=function(){X.tela_('inicio')};
@@ -75598,6 +75611,7 @@ span.esp-mem-pt{cursor:default;pointer-events:none}
     'Tornar mestre':'Make master','O mestre guarda tudo. Os escravos levam o que você escolher.':'The master keeps everything. Followers take what you choose.',
     'Cabem até {b} aparelhos na família. É só um teto para a lista não crescer sem fim. Para pôr outro, use Trocar aparelho.':'The family fits up to {b} devices. It’s just a cap so the list doesn’t grow forever. To add another, use Replace device.',
     'O “{n}” quer entrar, mas a família já tem {a} de {b} aparelhos. Para ele entrar, troque um antigo em Seus aparelhos → Trocar aparelho.':'“{n}” wants to join, but the family already has {a} of {b} devices. To let it in, replace an old one in Your devices → Replace device.',
+    'Com o Pro, o mesmo Vox em até 6 aparelhos':'With Pro, the same Vox on up to 6 devices',
     'No plano grátis, o Espelho junta 2 aparelhos. O Pro junta até 6. Ou troque um antigo em Trocar aparelho.':'On the free plan, Mirror joins 2 devices. Pro joins up to 6. Or swap an old one in Swap device.',
     'O “{n}” quer entrar. No plano grátis, o Espelho junta 2 aparelhos, e vocês já são 2. O Pro junta até 6, ou você troca um antigo em Seus aparelhos.':'“{n}” wants to join. On the free plan, Mirror joins 2 devices, and you already have 2. Pro joins up to 6, or you can swap an old one in Your devices.',
     '{n} agora é o mestre.':'{n} is now the master.','Mestre · guarda tudo':'Master · keeps everything','Atalho: dois toques no Espelho juntam com o mestre (sempre pergunta antes).':'Shortcut: tap Mirror twice to sync with the master (it always asks first).','Receber do mestre?':'Get from the master?','Do mestre para cá':'From the master to here','Daqui para o mestre':'From here to the master','No outro aparelho: Espelho → Este aparelho lê o QR, ou digite o código.':'On the other device: Mirror → This device reads the QR, or type the code.'
