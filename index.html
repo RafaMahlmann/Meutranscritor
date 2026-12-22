@@ -13739,7 +13739,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION = '2026.12.22.12';
+const VOX_VERSION = '2026.12.22.13';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -58142,13 +58142,17 @@ function _dioExportar(){
 }
 // A primeira vez no Diário: a tela "só seu" aparece uma vez, quando nada mais
 // disputa a atenção (sem gravação, sem janela, sem aviso na tela).
+// 22/12: enquanto ela espera a vez, as dicas esperam também (a mãozinha do
+// gravar ficava na frente e a tela do Diário nunca abria).
+// Começa ligada: a primeira tentativa dela vem depois da primeira dica.
+let _dioSoSeuVez=true;
 function _dioSoSeuPrimeira(tent){
-  if(!_mundoEhDiario()||_painelLer().diarioSoSeu)return;
-  tent=tent||0;if(tent>40)return;
+  if(!_mundoEhDiario()||_painelLer().diarioSoSeu){_dioSoSeuVez=false;return}
+  tent=tent||0;if(tent>40){_dioSoSeuVez=false;return}
   const ocupado=(typeof isRec!=='undefined'&&isRec)||document.getElementById('toastWrap')?.classList.contains('on')
     ||document.querySelector('.tx-overlay.on,#galaxia.on,#micOverlay.on,.overlay.on,#dioSoSeuOv,#dicaBalao');
   if(ocupado){setTimeout(()=>_dioSoSeuPrimeira(tent+1),1500);return}
-  _dioSoSeuAbrir();
+  _dioSoSeuVez=false;_dioSoSeuAbrir();
 }
 window.addEventListener('load',()=>setTimeout(()=>{try{_dioTopoPintar();setTimeout(_dioSoSeuPrimeira,2500)}catch(e){}},900));
 function _painelBotaoSinc(){const b=document.getElementById('btnPainel');if(b)b.hidden=!_mundoEhConsulta();_vozConsultaSinc()}
@@ -58739,7 +58743,9 @@ function _dicaLivreBase(){
   if(typeof isRec!=='undefined'&&isRec)return false;
   if(document.getElementById('toastWrap')?.classList.contains('on'))return false;
   // O balão âmbar do "Ver como" aberto também conta: a dica caía em cima das opções dele.
-  if(document.querySelector('#micOverlay.on,#encAjudaOv,#dioOv.on,#encOv.on,#telaBal:not([hidden]),#demoFrase,.lens-panel.on .lens-recipe'))return false;
+  if(document.querySelector('#micOverlay.on,#encAjudaOv,#dioOv.on,#encOv.on,#telaBal:not([hidden]),#demoFrase,.lens-panel.on .lens-recipe,#dioSoSeuOv'))return false;
+  // A tela "Este diário é só seu" vem antes de qualquer dica no Diário.
+  if(typeof _dioSoSeuVez!=='undefined'&&_dioSoSeuVez&&_mundoEhDiario()&&!_painelLer().diarioSoSeu)return false;
   return true;
 }
 // Visível de verdade: o ponto do meio do alvo não está coberto por outra coisa.

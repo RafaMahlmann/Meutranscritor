@@ -105,6 +105,8 @@ async function rodar(motor, base) {
   const abrir = async q => { await pg.goto(base + '/' + q, { waitUntil: 'domcontentloaded' }); await pg.waitForTimeout(3500); };
   const tela = async () => { await pg.evaluate(() => { document.querySelectorAll('.ob-overlay,#cortesiaOverlay').forEach(o => { if (o.id !== 'proOverlay') o.style.display = 'none'; }); abrirVoxPro(); }); await pg.waitForTimeout(400); };
   const ativar = async txt => {
+    // Desde 21/12 o grátis vê primeiro a tela comparativa; a chave fica em "Já assinou? Colar a chave".
+    if (!(await pg.locator('#proChave').isVisible().catch(() => false)) && await pg.locator('.pro2-chave').count()) { await pg.locator('.pro2-chave').first().click({ force: true }); await pg.waitForTimeout(300); }
     await pg.locator('#proChave').fill(txt);
     await pg.locator('#proAtivarBtn').click({ force: true });
     await pg.waitForTimeout(900);
