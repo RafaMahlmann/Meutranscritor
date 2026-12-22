@@ -544,6 +544,9 @@ header{background:var(--bg-header);backdrop-filter:blur(24px) saturate(180%);-we
 .hdm-linha:hover{background:var(--bg-input)}
 .hdm-fixa{cursor:default}
 .hdm-fixa:hover{background:transparent}
+.hdm-dicas{cursor:pointer}
+.hdm-dicas .toggle-sw{margin-left:auto}
+.hdm-dicas:has(input:focus-visible) .toggle-sw span{outline:2px solid var(--accent,#0f8a8a);outline-offset:2px}
 /* Efeito 2 — Tinta: no instante do toque a linha afunda e ganha a cor da
    família, e o balão afunda um pouco mais. Quem afunda é o .hdm-item (via
    :has), pra linha e o ⓘ ao lado afundarem juntos sem desalinhar. A onda que
@@ -11851,6 +11854,14 @@ html.og-capa-boot body::after{content:'';position:fixed;inset:0;z-index:2002;bac
                 <button class="skin-sw" data-skin="teal" onclick="_jzCor(this)" title="Petróleo" data-i18n-title aria-label="Petróleo" style="--sw:#0e8a8f"></button>
               </span></div>
             </div></div></div>
+            <!-- 26.9 (22/12): o liga/desliga das dicas mora aqui, à vista, e não mais nas avançadas. -->
+            <div class="hdm-item" style="--hm-cor:var(--hm-cfg)">
+              <label class="hdm-linha hdm-fixa hdm-dicas" for="assistEnabled">
+                <span class="hdm-bolha" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg></span>
+                <span class="hdm-txt"><span class="hdm-t" data-i18n>Dicas pelo caminho</span><span class="hdm-sub" data-i18n>O Vox explica cada função na primeira vez</span></span>
+                <span class="toggle-sw"><input type="checkbox" id="assistEnabled" onchange="_assistMudar(this.checked)"><span></span></span>
+              </label>
+            </div>
           </div>
           <div class="hdm-grupo" style="--i:1;--hm-cor:var(--hm-notas)">
             <div class="hdm-cab" data-i18n>Olhar suas notas de cima</div>
@@ -12955,16 +12966,6 @@ html.og-capa-boot body::after{content:'';position:fixed;inset:0;z-index:2002;bac
         </div>
         <div class="abre-painel" id="abrePainel" hidden></div>
       </div>
-      <div class="diar-toggle-row">
-        <div>
-          <p data-i18n>Dicas pelo caminho</p>
-          <small data-i18n>O Vox explica cada função na primeira vez que você usa.</small>
-        </div>
-        <label class="toggle-sw">
-          <input type="checkbox" id="assistEnabled" onchange="cfg.assist=this.checked;localStorage.setItem('vox_cfg',JSON.stringify(cfg));_gvPintar()">
-          <span></span>
-        </label>
-      </div>
       <div class="diar-toggle-row abre-row" onclick="if(!event.target.closest('button'))_truquesAbrir()">
         <div>
           <p data-i18n>Seus truques</p>
@@ -13711,7 +13712,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION = '2026.12.21.9';
+const VOX_VERSION = '2026.12.22.10';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -16210,6 +16211,12 @@ let I18N_EN={
 "Perguntando à IA…":"Asking the AI…",
 "Resposta da IA, a partir do guia do Vox. Pode errar.":"AI answer, based on the Vox guide. It may be wrong.",
 "Me leva lá":"Take me there",
+"O Vox explica cada função na primeira vez":"Vox explains each feature the first time",
+"(no menu Mais)":"(in the More menu)",
+"Dicas ligadas. O Vox volta a explicar pelo caminho.":"Tips on. Vox will explain things along the way again.",
+"Dicas desligadas. Para ligar de novo: Mais, Dicas pelo caminho.":"Tips off. To turn them back on: More, Tips along the way.",
+"Você já viu {n} dicas. Se já pegou o jeito, pode desligar. Para ligar de novo, é aqui no Mais, em \"Dicas pelo caminho\".":"You have seen {n} tips. If you have the hang of it, you can turn them off. To turn them back on, it is here in More, under \"Tips along the way\".",
+"Desligar as dicas":"Turn tips off",
 "Primeiros passos":"First steps",
 "Gravar a primeira nota":"Record your first note",
 "Escolher ou criar um mundo":"Pick or create a world",
@@ -36796,6 +36803,7 @@ function toggleExp(){
 function toggleHdMore(){
   const d=document.getElementById('hdMoreDrop');
   if(d.classList.contains('on')){_hdMoreFechar();return}
+  try{_assistSinc()}catch(e){}
   clearTimeout(d._fT);d.classList.remove('fechando');
   const btn=document.getElementById('btnHdMore');
   const br=btn.getBoundingClientRect();
@@ -37467,7 +37475,7 @@ function _gvPintar(){
     else{const d=Math.floor(_voxDiasDesde(ult));r=d<1?t('Última cópia hoje'):d===1?t('Última cópia ontem'):t('Última cópia há {n} dias').replace('{n}',d)}
     $('gvResProteger').textContent=r;
   }
-  if($('gvResJeito'))$('gvResJeito').textContent=t('Abre em {x}').replace('{x}',t(_abreOpcao(_abreEscolha()).nome))+' · '+(cfg.assist!==false?t('dicas ligadas'):t('dicas desligadas'));
+  if($('gvResJeito'))$('gvResJeito').textContent=t('Abre em {x}').replace('{x}',t(_abreOpcao(_abreEscolha()).nome))+' · '+(cfg.assist!==false?t('dicas ligadas'):t('dicas desligadas'))+' '+t('(no menu Mais)');
   // A gaveta das palavras só existe quando há o que mostrar.
   const np=_personalDict.length+_learnedRules.length;
   const gp=$('gvPalavras');if(gp)gp.hidden=!np;
@@ -38207,7 +38215,7 @@ function loadCfg(){
   // que diarize, deixar ligado só rende erro em toda gravação.
   if(cfg.diarLocal){cfg.diarLocal=false;localStorage.setItem('vox_cfg',JSON.stringify(cfg))}
   document.getElementById('langSel').value=cfg.lang||'';
-  document.getElementById('assistEnabled').checked=cfg.assist!==false;
+  _assistSinc();
   document.getElementById('aiRenameProvider').value=cfg.aiRenameProvider||'texto';
   document.getElementById('txtModelGroq').value=cfg.txtModelGroq||'openai/gpt-oss-120b';
   document.getElementById('txtModelOpenai').value=cfg.txtModelOpenai||'gpt-4o-mini';
@@ -58582,6 +58590,29 @@ let _dicaFila=[],_dicaAtual=null,_dicaTimer=null;
 function _dicaVistas(){try{const v=JSON.parse(VOX_LS.get(_DICA_VISTAS)||'[]');return Array.isArray(v)?v:[]}catch(e){return []}}
 function _dicaMarcar(id){const v=_dicaVistas();if(!v.includes(id)){v.push(id);try{VOX_LS.set(_DICA_VISTAS,JSON.stringify(v))}catch(e){}}}
 function _dicaLigadas(){return cfg.assist!==false}
+// ── Ritmo das dicas (26.9, 22/12) ──
+// No máximo 3 dicas por visita: as outras saem da fila sem contar como vistas
+// e aparecem numa próxima vez. A mãozinha no botão de gravar passa sempre.
+// Na 6ª dica vista, o Vox oferece desligar, uma vez só, apontando para o Mais.
+const _DICA_POR_VISITA=3,_DICA_OFERTA_EM=6,_DICA_PASSA=['gravar-primeiro'];
+let _dicaNaVisita=0;
+function _dicaCabe(d){return d.sempre||_DICA_PASSA.includes(d.id)||_dicaNaVisita<_DICA_POR_VISITA}
+function _assistSinc(){const i=document.getElementById('assistEnabled');if(i)i.checked=cfg.assist!==false}
+function _assistMudar(on){
+  cfg.assist=!!on;try{localStorage.setItem('vox_cfg',JSON.stringify(cfg))}catch(e){}
+  _assistSinc();try{_gvPintar()}catch(e){}
+  if(!on){_dicaFila=_dicaFila.filter(d=>d.sempre);if(_dicaAtual&&!_dicaAtual.sempre)_dicaFechar(true)}
+  toast(on?t('Dicas ligadas. O Vox volta a explicar pelo caminho.'):t('Dicas desligadas. Para ligar de novo: Mais, Dicas pelo caminho.'));
+}
+function _dicaContar(){
+  let n=0;try{n=(+localStorage.getItem('vox_dicas_n')||0)+1;localStorage.setItem('vox_dicas_n',String(n))}catch(e){return}
+  let ja=false;try{ja=localStorage.getItem('vox_dicas_oferta')==='1'}catch(e){}
+  if(n<_DICA_OFERTA_EM||ja||!_dicaLigadas())return;
+  try{localStorage.setItem('vox_dicas_oferta','1')}catch(e){}
+  setTimeout(()=>_dica({id:'dicas-oferta',sempre:true,mao:true,alvo:()=>document.getElementById('btnHdMore'),
+    frase:t('Você já viu {n} dicas. Se já pegou o jeito, pode desligar. Para ligar de novo, é aqui no Mais, em "Dicas pelo caminho".').replace('{n}',n),
+    acao:{rot:t('Desligar as dicas'),fn:()=>_assistMudar(false)}}),1500);
+}
 // d.sempre: a própria pessoa pediu (o "Me leva lá"): aparece mesmo já vista ou com as dicas desligadas.
 function _dica(d){
   if(!d.sempre&&(!_dicaLigadas()||_dicaVistas().includes(d.id)))return;
@@ -58618,6 +58649,8 @@ function _dicaTentar(){
   if(_dicaAtual||!_dicaFila.length)return;
   if(!_dicaLivreBase()){_dicaTimer=setTimeout(_dicaTentar,700);return}
   if(!_dicaLigadas())_dicaFila=_dicaFila.filter(d=>d.sempre);
+  _dicaFila=_dicaFila.filter(_dicaCabe);
+  if(!_dicaFila.length)return;
   // Com uma tela aberta por cima, só as dicas DAQUELA tela concorrem; as do
   // fundo esperam sem gastar tentativa.
   const cheia=!_dicaLivre();
@@ -58632,7 +58665,7 @@ function _dicaTentar(){
   if(_dicaFila.length)_dicaTimer=setTimeout(_dicaTentar,700);
 }
 function _dicaMostrar(d,el){
-  _dicaAtual=d;d.el=el;
+  _dicaAtual=d;d.el=el;if(!d.sempre&&!_DICA_PASSA.includes(d.id))_dicaNaVisita++;
   const b=document.createElement('div');b.id='dicaBalao';b.className='dica';b.setAttribute('role','dialog');b.setAttribute('aria-label',t('Dica'));
   b.innerHTML=`<span class="dica-k">${escHtml(t('Dica'))}</span><p>${escHtml(d.frase)}</p><div class="dica-bts">${d.acao?`<button type="button" class="dica-acao">${escHtml(d.acao.rot)}</button>`:''}<button type="button" class="dica-ok">${escHtml(t('Entendi'))}</button></div>`;
   document.body.appendChild(b);
@@ -58685,7 +58718,7 @@ function _dicaFechar(semMarcar){
   removeEventListener('resize',_dicaPosicionar);removeEventListener('scroll',_dicaPosicionar,true);
   d.el?.classList.remove('dica-alvo');
   document.getElementById('dicaBalao')?.remove();document.getElementById('dicaMao')?.remove();
-  if(!semMarcar&&!d.sempre)_dicaMarcar(d.id);
+  if(!semMarcar&&!d.sempre){_dicaMarcar(d.id);_dicaContar()}
   _dicaAtual=null;
   _dicaTimer=setTimeout(_dicaTentar,600);
 }
