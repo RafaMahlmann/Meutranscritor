@@ -554,13 +554,11 @@ header{background:var(--bg-header);backdrop-filter:blur(24px) saturate(180%);-we
 .man-barra{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:#fff;border-bottom:1px solid rgba(0,0,0,.1)}
 .man-x{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border:0;border-radius:22px;background:#eeeef4;color:#17162b;font:600 15px var(--font);cursor:pointer}
 .man-x:focus-visible{outline:3px solid #047857;outline-offset:2px}
-#manualCorpo .mv{--topo:calc(60px + env(safe-area-inset-top,0px))}
 /* O app estiliza header e main de propósito (cabeçalho grudado, coluna flex); dentro do manual, não. */
-#manualCorpo header{position:static;z-index:auto;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:0;max-height:none;opacity:1;overflow:visible;pointer-events:auto;transform:none}
+#manualCorpo header{position:relative;z-index:3;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;max-height:none;opacity:1;overflow:visible;pointer-events:auto;transform:none}
 #manualCorpo main{flex:none;display:block;padding:0}
 @media screen{.man-ov.escuro{background:#17162b}.escuro .man-barra{background:#17162b;border-bottom-color:rgba(255,255,255,.14)}.escuro .man-x{background:#2d2c48;color:#f1f0f6;box-shadow:none}.escuro .man-carrega{color:#b8b6c8}}
 .man-carrega{padding:40px 24px;font:500 17px var(--font);color:#48484a;text-align:center}
-@media print{body.man-imprime>*:not(#manualOv){display:none!important}body.man-imprime #manualOv{position:static;overflow:visible;background:#fff}body.man-imprime .man-barra{display:none}}
 .hdm-dicas .toggle-sw{margin-left:auto}
 .hdm-dicas:has(input:focus-visible) .toggle-sw span{outline:2px solid var(--accent,#0f8a8a);outline-offset:2px}
 /* Efeito 2 — Tinta: no instante do toque a linha afunda e ganha a cor da
@@ -13742,7 +13740,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION = '2026.12.22.19';
+const VOX_VERSION = '2026.12.22.20';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -58667,10 +58665,9 @@ function _assistMudar(on){
   toast(on?t('Dicas ligadas. O Vox volta a explicar pelo caminho.'):t('Dicas desligadas. Para ligar de novo: Mais, Dicas pelo caminho.'));
 }
 // ── Manual do Vox (26.12, 22/12) ──
-// A página mora em manual/pt.html e manual/en.html (montada no vox-docs-privados,
-// lancamento/manual/montar-app.js). Aqui ela entra numa tela própria: os ids e
-// links ganham o prefixo mv- (o app tem ids seus), as fotos apontam para manual/,
-// e o "Baixar em PDF" imprime só o manual.
+// A revista mora em manual/revista/ (index.html em português, index-en.html em inglês), montada no
+// vox-docs-privados (lancamento/manual/revista). Aqui ela entra numa tela própria: os ids e links
+// ganham o prefixo mv- (o app tem ids seus) e as fotos apontam para manual/revista/.
 let _manualLg='',_manualVolta=null,_manualRol=0;
 async function abrirManual(ancora){
   const ov=document.getElementById('manualOv'),corpo=document.getElementById('manualCorpo');if(!ov)return;
@@ -58680,28 +58677,12 @@ async function abrirManual(ancora){
   if(_manualLg!==lg){
     corpo.innerHTML=`<p class="man-carrega">${escHtml(t('Abrindo o manual…'))}</p>`;
     try{
-      if(lg==='pt'){await _manualRevista(corpo,ov);_manualLg=lg;throw 0}
-      const r=await fetch('manual/'+lg+'.html?v='+encodeURIComponent(VOX_VERSION));if(!r.ok)throw new Error(r.status);
-      const doc=new DOMParser().parseFromString(await r.text(),'text/html');
-      const mv=doc.querySelector('.mv');if(!mv)throw new Error('sem .mv');
-      // O manual traz os próprios gestos (mvLigar: lente da capa, textos que abrem, barra do índice).
-      const gestos=doc.querySelector('script.gestos')?.textContent||'';
-      mv.querySelectorAll('script').forEach(x=>x.remove());
-      mv.querySelectorAll('use[href^="#"]').forEach(u=>u.setAttribute('href','#mv-'+u.getAttribute('href').slice(1)));
-      [mv,...mv.querySelectorAll('[id]')].forEach(x=>{if(x.id)x.id='mv-'+x.id});
-      mv.querySelectorAll('a[href^="#"]').forEach(a=>a.setAttribute('href','#mv-'+a.getAttribute('href').slice(1)));
-      mv.querySelectorAll('img[src]').forEach(i=>{const u=i.getAttribute('src');if(!/^(https?:|data:|\/)/.test(u))i.setAttribute('src','manual/'+u)});
-      mv.querySelectorAll('[onclick]').forEach(x=>x.removeAttribute('onclick'));
-      const st=document.createElement('style');
-      st.textContent=[...doc.querySelectorAll('style')].map(x=>x.textContent).join('\n').replace(/(^|\})\s*body\{[^}]*\}/g,'$1');
-      corpo.innerHTML='';corpo.append(st,document.importNode(mv,true));
-      if(gestos&&typeof mvLigar==='undefined'){const s=document.createElement('script');s.textContent=gestos;document.head.append(s)}
-      _manualLigar(corpo);_manualLg=lg;
+      await _manualRevista(corpo,ov,lg);_manualLg=lg;
     }catch(e){
-      if(e!==0){corpo.innerHTML=`<p class="man-carrega">${escHtml(t('Não deu para abrir o manual agora. Confira a internet e tente de novo.'))}</p>`;_manualLg=''}
+      corpo.innerHTML=`<p class="man-carrega">${escHtml(t('Não deu para abrir o manual agora. Confira a internet e tente de novo.'))}</p>`;_manualLg='';ov.classList.remove('revista');
     }
   }
-  const claro=document.documentElement.dataset.theme!=='dark';ov.classList.toggle('escuro',!claro);corpo.querySelector('.mv')?.classList.toggle('esc',!claro);
+  const claro=document.documentElement.dataset.theme!=='dark';ov.classList.toggle('escuro',!claro);
   if(ancora){const a=corpo.querySelector('#mv-'+CSS.escape(ancora));if(a)a.scrollIntoView({block:'start'})}else ov.scrollTop=0;
   document.getElementById('manualX')?.focus({preventScroll:true});
   try{_tqMarcarQuieto('manual')}catch(e){}// sem o aviso de truque novo: ele cairia por cima do manual
@@ -58713,9 +58694,9 @@ function fecharManual(){
 }
 // A revista (22/12): manual/revista/, montada no vox-docs-privados (lancamento/manual/revista). Índice, busca,
 // perguntas à IA da própria pessoa (callAI) e efeitos moram no vivo.js dela; aqui só entra a ponte.
-async function _manualRevista(corpo,ov){
-  const B='manual/revista/',v='?v='+encodeURIComponent(VOX_VERSION);
-  const r=await fetch(B+'index.html'+v);if(!r.ok)throw new Error(r.status);
+async function _manualRevista(corpo,ov,lg){
+  const B='manual/revista/',en=lg==='en'?'-en':'',v='?v='+encodeURIComponent(VOX_VERSION);
+  const r=await fetch(B+'index'+en+'.html'+v);if(!r.ok)throw new Error(r.status);
   const rv=new DOMParser().parseFromString(await r.text(),'text/html').querySelector('.rv');if(!rv)throw new Error('sem .rv');
   rv.querySelectorAll('script').forEach(x=>x.remove());
   rv.querySelectorAll('[id]').forEach(x=>{x.id='mv-'+x.id});
@@ -58724,30 +58705,14 @@ async function _manualRevista(corpo,ov){
   rv.querySelectorAll('[src],[srcset]').forEach(i=>['src','srcset'].forEach(k=>{const u=i.getAttribute(k);if(u&&u.startsWith('img/'))i.setAttribute(k,B+u)}));
   const folha=n=>new Promise((ok,ko)=>{const l=document.createElement('link');l.rel='stylesheet';l.href=B+n+v;l.onload=ok;l.onerror=()=>ko(new Error(n));document.head.append(l)});
   const roteiro=n=>new Promise((ok,ko)=>{const s=document.createElement('script');s.src=B+n+v;s.onload=ok;s.onerror=()=>ko(new Error(n));document.head.append(s)});
-  if(typeof rvLigar!=='function'){window.RV_NOAPP=1;await Promise.all([folha('revista.css').then(()=>folha('vivo.css')),roteiro('base.js').then(()=>roteiro('vivo.js'))])}
+  const base=()=>roteiro('base'+en+'.js');// o que a busca e a IA conhecem, na língua da tela
+  if(typeof rvLigar!=='function'){window.RV_NOAPP=1;await Promise.all([folha('revista.css').then(()=>folha('vivo.css')).then(()=>folha('novas.css')),base().then(()=>roteiro('vivo.js'))])}else if(window.RV_LG!==lg)await base();
   corpo.innerHTML='';corpo.append(document.importNode(rv,true));ov.classList.add('revista');
-  rvLigar(corpo.querySelector('.rv'),{prefixo:'mv-',base:B,rolador:ov,pdf:{cel:B+'Manual-do-Vox-celular.pdf',a4:B+'Manual-do-Vox-A4.pdf'},
+  rvLigar(corpo.querySelector('.rv'),{prefixo:'mv-',base:B,rolador:ov,pdf:{cel:B+'Manual-do-Vox-celular'+en+'.pdf',a4:B+'Manual-do-Vox-A4'+en+'.pdf'},
     ia:()=>aiKey()?({system,prompt})=>callAI(prompt,aiKey(),'auto',1500,{system,temperature:.3}):null,
     semIA:escHtml(t('Para a IA responder aqui, ponha a sua chave em Configurações, IA de texto. Enquanto isso, veja o que o manual diz:'))});
 }
-function _manualLigar(corpo){
-  if(typeof mvLigar==='function')mvLigar(corpo.querySelector('.mv'));if(corpo.dataset.ligado)return;corpo.dataset.ligado='1';
-  corpo.addEventListener('click',ev=>{
-    const a=ev.target.closest('a[href^="#mv-"]');
-    // Fecha o índice ANTES de rolar: no celular ele empurra o texto, e fechar depois deixava a rolagem longe do lugar.
-    if(a){ev.preventDefault();const alvo=corpo.querySelector('#'+CSS.escape(a.getAttribute('href').slice(1)));const ind=corpo.querySelector('.m-ind');if(ind)ind.open=false;if(alvo)requestAnimationFrame(()=>{alvo.tabIndex=-1;alvo.focus({preventScroll:true});alvo.scrollIntoView({block:'start',behavior:_voxReduzMov()?'auto':'smooth'})});return}
-    if(ev.target.closest('.m-pdf'))_manualImprimir();
-  });
-}
-function _manualImprimir(){
-  const corpo=document.getElementById('manualCorpo');
-  const fechados=[...corpo.querySelectorAll('details:not([open])')];fechados.forEach(x=>x.open=true);
-  document.body.classList.add('man-imprime');
-  const fim=()=>{document.body.classList.remove('man-imprime');fechados.forEach(x=>x.open=false);removeEventListener('afterprint',fim)};
-  addEventListener('afterprint',fim);
-  try{print()}catch(e){fim()}
-}
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('manualOv')?.hidden){if(document.querySelector('#manualCorpo dialog[open]'))return;e.stopPropagation();const i=document.querySelector('#manualCorpo .m-ind[open]');if(i){i.open=false;i.querySelector('summary').focus();return}fecharManual()}},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('manualOv')?.hidden){if(document.querySelector('#manualCorpo dialog[open]'))return;e.stopPropagation();fecharManual()}},true);
 function _dicaContar(){
   let n=0;try{n=(+localStorage.getItem('vox_dicas_n')||0)+1;localStorage.setItem('vox_dicas_n',String(n))}catch(e){return}
   let ja=false;try{ja=localStorage.getItem('vox_dicas_oferta')==='1'}catch(e){}
