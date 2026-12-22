@@ -1,0 +1,67 @@
+# Blindagem 8/10 (22/12/2026): espelho do código no Codeberg.
+# O Rafa escolheu o Codeberg. A cada push na main (e uma vez por dia), copia
+# TODOS os ramos e marcas deste repositório para o Codeberg, igualzinho.
+# É um push extra: o GitHub continua sendo a casa. Se o GitHub cair, o código
+# inteiro, com o histórico, está lá (e nos bundles do SSD).
+#
+# Precisa de duas coisas, feitas uma vez pelo Rafa (passo a passo na pasta 45):
+#   - variável  CODEBERG_REPO   = usuario/Meutranscritor   (Settings → Secrets and variables → Actions → Variables)
+#   - segredo   CODEBERG_TOKEN  = chave de acesso do Codeberg com permissão de escrever no repositório
+#                                 (Settings → Secrets and variables → Actions → Secrets)
+# Sem as duas, o robô só avisa e não falha (nada quebra antes da conta existir).
+name: Espelho no Codeberg
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: espelho-codeberg
+  cancel-in-progress: false
+
+jobs:
+  espelho:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Conferir se o Codeberg já está ligado
+        id: ligado
+        env:
+          REPO: ${{ vars.CODEBERG_REPO }}
+          TOKEN: ${{ secrets.CODEBERG_TOKEN }}
+        run: |
+          if [ -z "$REPO" ] || [ -z "$TOKEN" ]; then
+            echo "::notice::Espelho no Codeberg ainda não ligado (falta a variável CODEBERG_REPO ou o segredo CODEBERG_TOKEN). Nada a fazer."
+            echo "ok=0" >> "$GITHUB_OUTPUT"
+          elif ! printf '%s' "$REPO" | grep -Eq '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$'; then
+            echo "::error::CODEBERG_REPO deve ser usuario/repositorio, sem https://"
+            exit 1
+          else
+            echo "ok=1" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.ligado.outputs.ok == '1'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Copiar todos os ramos e marcas para o Codeberg
+        if: steps.ligado.outputs.ok == '1'
+        env:
+          REPO: ${{ vars.CODEBERG_REPO }}
+          TOKEN: ${{ secrets.CODEBERG_TOKEN }}
+        run: |
+          set -e
+          git remote set-head origin -d 2>/dev/null || true
+          # O token vai num cabeçalho (não na URL), para não aparecer em mensagem de erro do git.
+          AUTH=$(printf '%s' "${REPO%%/*}:$TOKEN" | base64 -w0)
+          echo "::add-mask::$AUTH"
+          git -c http.extraHeader="Authorization: Basic $AUTH" push --force --prune \
+            "https://codeberg.org/$REPO.git" \
+            'refs/remotes/origin/*:refs/heads/*' 'refs/tags/*:refs/tags/*'
+          echo "Espelho em dia: https://codeberg.org/$REPO ($(git rev-parse --short origin/main) na main)"
