@@ -548,6 +548,8 @@ header{background:var(--bg-header);backdrop-filter:blur(24px) saturate(180%);-we
 /* 26.12 (22/12): Manual do Vox numa tela própria (a CSP não deixa iframe). */
 .man-ov{position:fixed;inset:0;z-index:1200;background:#fff;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .man-ov[hidden]{display:none}
+/* Com o manual aberto, o app não é desenhado por trás: no celular, a rolagem engasgava. */
+@media screen{body.man-aberto>*:not(#manualOv){display:none!important}}
 .man-barra{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:#fff;border-bottom:1px solid rgba(0,0,0,.1)}
 .man-x{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border:0;border-radius:22px;background:#eeeef4;color:#17162b;font:600 15px var(--font);cursor:pointer}
 .man-x:focus-visible{outline:3px solid #047857;outline-offset:2px}
@@ -13739,7 +13741,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION = '2026.12.22.15';
+const VOX_VERSION = '2026.12.22.16';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -58664,12 +58666,12 @@ function _assistMudar(on){
 // lancamento/manual/montar-app.js). Aqui ela entra numa tela própria: os ids e
 // links ganham o prefixo mv- (o app tem ids seus), as fotos apontam para manual/,
 // e o "Baixar em PDF" imprime só o manual.
-let _manualLg='',_manualVolta=null;
+let _manualLg='',_manualVolta=null,_manualRol=0;
 async function abrirManual(ancora){
   const ov=document.getElementById('manualOv'),corpo=document.getElementById('manualCorpo');if(!ov)return;
   _manualVolta=document.activeElement;
   const lg=currentLang==='en'?'en':'pt';
-  ov.setAttribute('aria-label',t('Manual do Vox'));  ov.hidden=false;document.body.classList.add('man-aberto');
+  ov.setAttribute('aria-label',t('Manual do Vox'));  ov.hidden=false;_manualRol=scrollY;document.body.classList.add('man-aberto');
   if(_manualLg!==lg){
     corpo.innerHTML=`<p class="man-carrega">${escHtml(t('Abrindo o manual…'))}</p>`;
     try{
@@ -58700,7 +58702,7 @@ async function abrirManual(ancora){
 }
 function fecharManual(){
   const ov=document.getElementById('manualOv');if(!ov||ov.hidden)return;
-  ov.hidden=true;document.body.classList.remove('man-aberto');
+  ov.hidden=true;document.body.classList.remove('man-aberto');scrollTo({top:_manualRol,behavior:'instant'});
   try{_manualVolta&&_manualVolta.focus({preventScroll:true})}catch(e){}
 }
 function _manualLigar(corpo){
@@ -58708,7 +58710,7 @@ function _manualLigar(corpo){
   corpo.addEventListener('click',ev=>{
     const a=ev.target.closest('a[href^="#mv-"]');
     // Fecha o índice ANTES de rolar: no celular ele empurra o texto, e fechar depois deixava a rolagem longe do lugar.
-    if(a){ev.preventDefault();const alvo=corpo.querySelector('#'+CSS.escape(a.getAttribute('href').slice(1)));const ind=corpo.querySelector('.m-ind');if(ind)ind.open=false;if(alvo)requestAnimationFrame(()=>alvo.scrollIntoView({block:'start',behavior:_voxReduzMov()?'auto':'smooth'}));return}
+    if(a){ev.preventDefault();const alvo=corpo.querySelector('#'+CSS.escape(a.getAttribute('href').slice(1)));const ind=corpo.querySelector('.m-ind');if(ind)ind.open=false;if(alvo)requestAnimationFrame(()=>{alvo.tabIndex=-1;alvo.focus({preventScroll:true});alvo.scrollIntoView({block:'start',behavior:_voxReduzMov()?'auto':'smooth'})});return}
     if(ev.target.closest('.m-pdf'))_manualImprimir();
   });
 }
@@ -58720,7 +58722,7 @@ function _manualImprimir(){
   addEventListener('afterprint',fim);
   try{print()}catch(e){fim()}
 }
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('manualOv')?.hidden){e.stopPropagation();fecharManual()}},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('manualOv')?.hidden){e.stopPropagation();const i=document.querySelector('#manualCorpo .m-ind[open]');if(i){i.open=false;i.querySelector('summary').focus();return}fecharManual()}},true);
 function _dicaContar(){
   let n=0;try{n=(+localStorage.getItem('vox_dicas_n')||0)+1;localStorage.setItem('vox_dicas_n',String(n))}catch(e){return}
   let ja=false;try{ja=localStorage.getItem('vox_dicas_oferta')==='1'}catch(e){}
