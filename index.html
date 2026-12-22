@@ -964,6 +964,8 @@ main{flex:1;padding:20px 0 110px;display:flex;flex-direction:column}
    redimensionar no canto. Passavam despercebidos enquanto o cromo enchia o
    card; com a miniatura limpa viraram a única sujeira da caixinha. */
 .cards.masonry.masonry-preview .card .cb textarea{resize:none;overflow:hidden;scrollbar-width:none}
+.cards.masonry.masonry-preview .card.mur-inteiro .cb{max-height:none}
+.cards.masonry.masonry-preview .card.mur-inteiro .cb::after{display:none}
 .cards.masonry.masonry-preview .card .cb textarea::-webkit-scrollbar{display:none}
 .cards.masonry.masonry-preview .card .cb::after{content:'';position:absolute;
   left:0;right:0;bottom:0;height:34px;background:linear-gradient(to bottom,transparent,var(--bg-card))}
@@ -13712,7 +13714,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION = '2026.12.22.10';
+const VOX_VERSION = '2026.12.22.11';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -16211,6 +16213,8 @@ let I18N_EN={
 "Perguntando à IA…":"Asking the AI…",
 "Resposta da IA, a partir do guia do Vox. Pode errar.":"AI answer, based on the Vox guide. It may be wrong.",
 "Me leva lá":"Take me there",
+"Pronto, virou nota. O texto também já está copiado: é só colar onde quiser.":"Done, it is a note now. The text is also copied: just paste it wherever you want.",
+"ver um exemplo":"see an example",
 "O Vox explica cada função na primeira vez":"Vox explains each feature the first time",
 "(no menu Mais)":"(in the More menu)",
 "Dicas ligadas. O Vox volta a explicar pelo caminho.":"Tips on. Vox will explain things along the way again.",
@@ -22950,7 +22954,7 @@ function _masonryLayout(){
         card.style.overflow='hidden';
         // Texto que rola por dentro (proposta 3): o .cb já tem teto de 8
         // linhas e rola; cortar o card de novo esconderia o fim da rolagem.
-        if(!card.classList.contains('mur-rola'))card.style.maxHeight=step+'px';
+        if(!card.classList.contains('mur-rola')&&!card.classList.contains('mur-inteiro'))card.style.maxHeight=step+'px';
         else h=card.getBoundingClientRect().height||h;
         // O degrau é TETO DE CORTE, não altura forçada: max-height limita um
         // card longo mas não estica um curto. Reservar o degrau no
@@ -23002,8 +23006,13 @@ function _murDecorar(card){
       if(lk.dataset.u!==m[0]){lk.dataset.u=m[0];lk.innerHTML='<i>'+escHtml(ini)+'</i><span><b>'+escHtml(host)+'</b><small>'+escHtml(cam.length>1?decodeURIComponent(cam).slice(0,60):'')+'</small></span>'}}
     else if(lk)lk.remove()}
   else if(lk)lk.remove();
+  // 26.10 (22/12): a nota de boas-vindas (tag demo) aparece inteira: era a
+  // primeira coisa que a pessoa lê e vinha cortada, com o selo "role" por cima.
+  const _eraInt=card.classList.contains('mur-inteiro');
+  card.classList.toggle('mur-inteiro',(card.dataset.tags||'').split(/[,\n]/).some(x=>x.trim().toLowerCase()==='demo'));
+  if(!_eraInt&&card.classList.contains('mur-inteiro')){const ta=cb.querySelector('textarea');if(ta)requestAnimationFrame(()=>{if(ta.clientWidth>60){try{autoR(ta);_masonryAgendar()}catch(e){}}})}
   // texto longo rola dentro
-  const rola=cb.scrollHeight>cb.clientHeight+6;
+  const rola=!card.classList.contains('mur-inteiro')&&cb.scrollHeight>cb.clientHeight+6;
   card.classList.toggle('mur-rola',rola);
   if(rola&&!cb._murLigado){cb._murLigado=true;
     cb.addEventListener('scroll',()=>{
@@ -49247,7 +49256,12 @@ async function doTranscribe(file,durSec,fromRec,sn='',mode='livre',opts={}){
       // Diário e mundo trancado (liberado pelo Rafa, 18/10/2026): o texto não vai
       // sozinho pra área de transferência nem pra IA sugerir tags. Era o desabafo
       // inteiro pronto pra ser colado sem querer (teste com a persona Bia, 16).
-      if(_dioCopiaSozinho()){navigator.clipboard.writeText(text).catch(()=>{});toast(t('Copiado para a área de transferência!'))}
+      // 26.10 (22/12): o aviso só sai se copiou de verdade, e na 1ª vez explica
+      // o porquê ("Copiado" sozinho parecia um aviso que a pessoa não pediu).
+      if(_dioCopiaSozinho()){try{navigator.clipboard.writeText(text).then(()=>{
+        let ja=false;try{ja=localStorage.getItem('vox_copia_explicada')==='1';localStorage.setItem('vox_copia_explicada','1')}catch(e){}
+        toast(ja?t('Copiado para a área de transferência!'):t('Pronto, virou nota. O texto também já está copiado: é só colar onde quiser.'));
+      }).catch(()=>{})}catch(e){}}
       if(cid&&(cfg.apiKeyGroq||cfg.apiKey)&&!_mundoEhDiario())setTimeout(()=>suggestTags(cid,true),400);
     }
     const words=text.split(/\s+/).filter(w=>w).length;
@@ -65720,7 +65734,8 @@ function autoR(el){
   if(el.closest&&el.closest('.focus-active'))return;
   const inCchat=el.closest&&el.closest('#cchat-overlay');
   // 04/12 (🅿): nas páginas do Diário o texto aparece inteiro, como na demo (sem o teto de 380 px do Mural)
-  const semTeto=inCchat||(document.body.classList.contains('dio-k-pele')&&el.closest&&el.closest('#cardsList'));
+  // 26.10 (22/12): a nota de boas-vindas (.mur-inteiro) também, para não vir cortada.
+  const semTeto=inCchat||(el.closest&&el.closest('.card.mur-inteiro'))||(document.body.classList.contains('dio-k-pele')&&el.closest&&el.closest('#cardsList'));
   el.style.height='auto';
   el.style.height=(semTeto?el.scrollHeight:Math.min(el.scrollHeight,380))+'px';
 }
@@ -67811,7 +67826,7 @@ function criarZero(){lerZero();var nomes=[],formas={},i;for(i=0;i<Z.n;i++){var g
 +'.pw[data-id="__novo__"] .fantasma .esfera{border:2px dashed rgba(158,197,255,.85);box-shadow:0 0 22px rgba(158,197,255,.35),inset 0 0 16px rgba(158,197,255,.2);animation:gxNovoPulso 2.8s ease-in-out infinite}'
 +'.pw[data-id="__novo__"] .fantasma .mais{color:#e6efff}.pw[data-id="__novo__"] .pnome{color:#dbe7ff;font-weight:700}'
 +'@keyframes gxNovoPulso{0%,100%{box-shadow:0 0 14px rgba(158,197,255,.25),inset 0 0 12px rgba(158,197,255,.15)}50%{box-shadow:0 0 30px rgba(158,197,255,.5),inset 0 0 18px rgba(158,197,255,.28)}}'
-+'.d1a-pressa{display:block;width:100%;margin-top:10px;background:none;border:1px dashed rgba(255,255,255,.35);color:inherit;border-radius:12px;padding:11px;min-height:44px;font:700 13px var(--font);cursor:pointer}'
++'.d1a-pressa{display:block;width:100%;margin-top:10px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.6);color:#fff;border-radius:12px;padding:11px;min-height:44px;font:700 13px var(--font);cursor:pointer}'
 +'.gx-zero{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(6,8,20,.55);padding:16px}'
 +'.gx-zero[hidden]{display:none}'
 +'.gz-card{position:relative;width:min(420px,100%);max-height:88%;overflow:auto;background:rgba(22,24,42,.97);color:#e9edf7;border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:20px 18px 16px;box-shadow:0 20px 60px rgba(0,0,0,.5);font-family:var(--font)}'
@@ -71302,7 +71317,9 @@ html:not(.esp-on) .esp-so{display:none!important}
      vale o exemplo (é ele que o Comparar mostra nesse caso). */
   R.estado=function(){
     var n=_espConflitos().length;
-    if(!n&&F&&typeof F.estado==='function')return F.estado();
+    /* 26.10 (22/12): sem conflito de verdade, o card de exemplo não é "1 para
+       decidir" (num aparelho novo assustava): vira "um exemplo para ver". */
+    if(!n&&F&&typeof F.estado==='function'){var f=F.estado()||{};return {emDia:!!f.emDia,espera:0,exemplo:f.espera|0}}
     return {emDia:n===0,espera:n};
   };
 
@@ -72099,7 +72116,7 @@ html:not(.esp-on) .esp-so{display:none!important}
     el.classList.toggle('emdia',!!s.emDia&&!aberto);
     el.classList.toggle('espera',n>0);
     var sm=el.querySelector('.esp-astro-nome small');
-    sm.hidden=!n;sm.textContent=n===1?t('1 para decidir'):t('{n} para decidir').replace('{n}',n);
+    sm.hidden=!n&&!s.exemplo;sm.textContent=n?(n===1?t('1 para decidir'):t('{n} para decidir').replace('{n}',n)):t('ver um exemplo');
     var c=el.querySelector('.esp-n');if(c){c.hidden=!n;c.textContent=n}
     /* v2 · 5/11: quando a Base juntou por último, sempre à vista debaixo do nome */
     var dt=el.querySelector('.esp-astro-dt'),jb=0,souBase=true;
