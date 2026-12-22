@@ -546,16 +546,16 @@ header{background:var(--bg-header);backdrop-filter:blur(24px) saturate(180%);-we
 .hdm-fixa:hover{background:transparent}
 .hdm-dicas{cursor:pointer}
 /* 26.12 (22/12): Manual do Vox numa tela própria (a CSP não deixa iframe). */
-.man-ov{position:fixed;inset:0;z-index:1200;background:#f2f2f7;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.man-ov{position:fixed;inset:0;z-index:1200;background:#fff;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .man-ov[hidden]{display:none}
-.man-barra{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:rgba(242,242,247,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid rgba(0,0,0,.08)}
-.man-x{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border:0;border-radius:22px;background:#fff;color:#1d1d1f;font:600 15px var(--font);cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.man-barra{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:#fff;border-bottom:1px solid rgba(0,0,0,.1)}
+.man-x{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border:0;border-radius:22px;background:#eeeef4;color:#17162b;font:600 15px var(--font);cursor:pointer}
 .man-x:focus-visible{outline:3px solid #047857;outline-offset:2px}
-#manualCorpo [id]{scroll-margin-top:76px}
+#manualCorpo .mv{--topo:calc(60px + env(safe-area-inset-top,0px))}
 /* O app estiliza header e main de propósito (cabeçalho grudado, coluna flex); dentro do manual, não. */
 #manualCorpo header{position:static;z-index:auto;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:0;max-height:none;opacity:1;overflow:visible;pointer-events:auto;transform:none}
 #manualCorpo main{flex:none;display:block;padding:0}
-@media (prefers-color-scheme:dark){.man-ov{background:#161618}.man-barra{background:rgba(22,22,24,.9);border-bottom-color:rgba(255,255,255,.12)}.man-x{background:#2c2c2e;color:#f2f2f4}}
+@media screen{.man-ov.escuro{background:#17162b}.escuro .man-barra{background:#17162b;border-bottom-color:rgba(255,255,255,.14)}.escuro .man-x{background:#2d2c48;color:#f1f0f6;box-shadow:none}.escuro .man-carrega{color:#b8b6c8}}
 .man-carrega{padding:40px 24px;font:500 17px var(--font);color:#48484a;text-align:center}
 @media print{body.man-imprime>*:not(#manualOv){display:none!important}body.man-imprime #manualOv{position:static;overflow:visible;background:#fff}body.man-imprime .man-barra{display:none}}
 .hdm-dicas .toggle-sw{margin-left:auto}
@@ -13739,7 +13739,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION = '2026.12.22.14';
+const VOX_VERSION = '2026.12.22.15';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -58676,7 +58676,10 @@ async function abrirManual(ancora){
       const r=await fetch('manual/'+lg+'.html?v='+encodeURIComponent(VOX_VERSION));if(!r.ok)throw new Error(r.status);
       const doc=new DOMParser().parseFromString(await r.text(),'text/html');
       const mv=doc.querySelector('.mv');if(!mv)throw new Error('sem .mv');
+      // O manual traz os próprios gestos (mvLigar: lente da capa, textos que abrem, barra do índice).
+      const gestos=doc.querySelector('script.gestos')?.textContent||'';
       mv.querySelectorAll('script').forEach(x=>x.remove());
+      mv.querySelectorAll('use[href^="#"]').forEach(u=>u.setAttribute('href','#mv-'+u.getAttribute('href').slice(1)));
       [mv,...mv.querySelectorAll('[id]')].forEach(x=>{if(x.id)x.id='mv-'+x.id});
       mv.querySelectorAll('a[href^="#"]').forEach(a=>a.setAttribute('href','#mv-'+a.getAttribute('href').slice(1)));
       mv.querySelectorAll('img[src]').forEach(i=>{const u=i.getAttribute('src');if(!/^(https?:|data:|\/)/.test(u))i.setAttribute('src','manual/'+u)});
@@ -58684,11 +58687,13 @@ async function abrirManual(ancora){
       const st=document.createElement('style');
       st.textContent=[...doc.querySelectorAll('style')].map(x=>x.textContent).join('\n').replace(/(^|\})\s*body\{[^}]*\}/g,'$1');
       corpo.innerHTML='';corpo.append(st,document.importNode(mv,true));
+      if(gestos&&typeof mvLigar==='undefined'){const s=document.createElement('script');s.textContent=gestos;document.head.append(s)}
       _manualLigar(corpo);_manualLg=lg;
     }catch(e){
       corpo.innerHTML=`<p class="man-carrega">${escHtml(t('Não deu para abrir o manual agora. Confira a internet e tente de novo.'))}</p>`;_manualLg='';
     }
   }
+  const claro=document.documentElement.dataset.theme!=='dark';ov.classList.toggle('escuro',!claro);corpo.querySelector('.mv')?.classList.toggle('esc',!claro);
   if(ancora){const a=corpo.querySelector('#mv-'+CSS.escape(ancora));if(a)a.scrollIntoView({block:'start'})}else ov.scrollTop=0;
   document.getElementById('manualX')?.focus({preventScroll:true});
   try{_tqMarcarQuieto('manual')}catch(e){}// sem o aviso de truque novo: ele cairia por cima do manual
@@ -58699,15 +58704,12 @@ function fecharManual(){
   try{_manualVolta&&_manualVolta.focus({preventScroll:true})}catch(e){}
 }
 function _manualLigar(corpo){
-  const ov=document.getElementById('manualOv'),largo=matchMedia('(min-width:1000px)'),ind=corpo.querySelector('.ind');
-  if(ind){ind.open=largo.matches;largo.addEventListener('change',()=>{ind.open=largo.matches})}
+  if(typeof mvLigar==='function')mvLigar(corpo.querySelector('.mv'));if(corpo.dataset.ligado)return;corpo.dataset.ligado='1';
   corpo.addEventListener('click',ev=>{
     const a=ev.target.closest('a[href^="#mv-"]');
     // Fecha o índice ANTES de rolar: no celular ele empurra o texto, e fechar depois deixava a rolagem longe do lugar.
-    if(a){ev.preventDefault();const alvo=corpo.querySelector('#'+CSS.escape(a.getAttribute('href').slice(1)));if(ind&&!largo.matches)ind.open=false;if(alvo)requestAnimationFrame(()=>alvo.scrollIntoView({block:'start',behavior:_voxReduzMov()?'auto':'smooth'}));return}
-    const b=ev.target.closest('.abre');
-    if(b){const p=b.previousElementSibling;if(!p)return;const fechou=p.classList.toggle('corta');b.setAttribute('aria-expanded',String(!fechou));b.textContent=fechou?t('Ler a resposta inteira'):t('Mostrar menos');if(fechou)p.closest('.lente')?.scrollIntoView({block:'start'});return}
-    if(ev.target.closest('.pdf'))_manualImprimir();
+    if(a){ev.preventDefault();const alvo=corpo.querySelector('#'+CSS.escape(a.getAttribute('href').slice(1)));const ind=corpo.querySelector('.m-ind');if(ind)ind.open=false;if(alvo)requestAnimationFrame(()=>alvo.scrollIntoView({block:'start',behavior:_voxReduzMov()?'auto':'smooth'}));return}
+    if(ev.target.closest('.m-pdf'))_manualImprimir();
   });
 }
 function _manualImprimir(){
