@@ -54,7 +54,8 @@ const cabe = pg => pg.evaluate(() => { const m = document.querySelector('#espFlu
       const linhas = []; let falhasAqui = 0, caiu = false;
       const ok = (c, m) => { linhas.push((c ? 'OK      ' : 'FALHOU  ') + `[${motor} ${larg}] ` + m); if (!c) falhasAqui++; return c; };
       const ctx = await b.newContext({ locale: 'pt-BR', viewport: { width: larg, height: larg > 600 ? 860 : 812 } });
-      await ctx.addInitScript(() => { try { localStorage.setItem('vox_cortesia_recusou', '1'); } catch (e) {} });
+      // a boas-vindas do presente (26.1) tem teste próprio (pequenos-pro): aqui ela não pode cobrir o céu
+      await ctx.addInitScript(() => { try { localStorage.setItem('vox_cortesia_recusou', '1'); localStorage.setItem('vox_presente_bv', '1'); } catch (e) {} });
       await ctx.route(u => !u.href.startsWith(base), r => r.abort());
       const pg = await ctx.newPage(); const erros = []; pg.on('pageerror', e => erros.push(e.message));
       const foto = async n => { if (PRINTS) await pg.screenshot({ path: path.join(PRINTS, `me_${motor}_${larg}_${n}.png`) }); };
@@ -284,7 +285,7 @@ const cabe = pg => pg.evaluate(() => { const m = document.querySelector('#espFlu
       } catch (e) {
         if (/has been closed|Target crashed|crash/i.test(String(e && e.message || e))) caiu = true;
         else ok(false, 'o teste parou: ' + String(e && e.message || e).split('\n')[0]);
-        if (!caiu) ok(false, 'diagnóstico: ' + JSON.stringify(await pg.evaluate(() => { const g = document.getElementById('galaxia'), b = document.querySelector('#espAstro .esp-astro-bt'); return { galaxia: g && g.className, astro: b && JSON.stringify(b.getBoundingClientRect()), tela: (document.querySelector('#espFluxo.on .tx-modal') || {}).getAttribute ? document.querySelector('#espFluxo.on .tx-modal').getAttribute('data-esp-tela') : null }; }).catch(() => null)));
+        if (!caiu) ok(false, 'diagnóstico: ' + JSON.stringify(await pg.evaluate(() => { const g = document.getElementById('galaxia'), b = document.querySelector('#espAstro .esp-astro-bt'); const r0 = b && b.getBoundingClientRect(), em = r0 && document.elementFromPoint(r0.left + r0.width / 2, r0.top + r0.height / 2); return { cobre: em ? (em.id || em.className || em.tagName) + ' em ' + ((em.closest('[id]') || {}).id || '') : null, galaxia: g && g.className, astro: b && JSON.stringify(b.getBoundingClientRect()), tela: (document.querySelector('#espFluxo.on .tx-modal') || {}).getAttribute ? document.querySelector('#espFluxo.on .tx-modal').getAttribute('data-esp-tela') : null }; }).catch(() => null)));
         if (!caiu) await foto('erro');
       }
       ok(!erros.length, 'sem erro de página' + (erros.length ? ': ' + erros.slice(0, 3).join(' | ') : ''));

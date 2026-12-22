@@ -84,7 +84,7 @@ function servidor() {
       await tenta('editor (overtype)', () => _loadScriptOnce('overtype/overtype.js'));
       await tenta('OCR (tesseract)', () => _loadScriptOnce('lib/tesseract/tesseract.min.js'));
       await tenta('ffmpeg', () => _loadFFmpeg(() => {}));
-      for (const f of ['sw.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'privacy.html', 'terms.html', 'Logo/icon-header.png', 'media/vox-intro.mp4',
+      for (const f of ['sw.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'privacy.html', 'terms.html', 'Logo/icon-header.png', 'media/vox-intro.mp4', 'manual/pt.html', 'manual/en.html', 'manual/img/p1-gravar-pt.webp', 'manual/img/p1-gravar-en.webp',
         'lib/tesseract/worker.min.js', 'lib/tesseract/tesseract-core-simd-lstm.wasm.js', 'lib/tesseract/por.traineddata.gz', 'lib/tesseract/eng.traineddata.gz',
         'ffmpeg/core/ffmpeg-core.js', 'ffmpeg/core/ffmpeg-core.wasm', 'ffmpeg/814.ffmpeg.js']) {
         await tenta(f, async () => { const x = await fetch(f, { method: 'HEAD' }); if (!x.ok) throw new Error(String(x.status)); });
