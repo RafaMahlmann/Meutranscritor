@@ -18,7 +18,7 @@ for f in index.html sw.js manifest.json icon-192.png icon-512.png privacy.html t
 done
 
 # Pastas que o app carrega (bibliotecas embutidas, logo, vídeo)
-for d in Logo media ffmpeg jsqr lib md overtype; do
+for d in Logo media ffmpeg jsqr lib md overtype manual; do
   cp -R "$d" "$DEST/"
 done
 
