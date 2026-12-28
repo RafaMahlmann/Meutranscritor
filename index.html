@@ -3867,7 +3867,7 @@ mark{background:rgba(255,214,0,0.35);color:inherit;border-radius:2px;padding:0 1
       (era o que o comentário do flDropOkNode avisava).
    overflow é visible (era hidden) pro broto "+" poder encostar pra fora da
    borda direita; quem clipava o ::before agora é o border-radius dele. */
-.fc-node{position:absolute;left:0;top:0;translate:0 -50%;width:190px;min-height:40px;
+.fc-node{position:absolute;left:0;top:0;translate:0px 0px;width:190px;min-height:40px;
   display:flex;flex-direction:column;justify-content:center;gap:0;border-radius:10px;
   /* 20px de folga à direita (era 10) porque o broto encosta na borda e cobre
      11px do nó — sem isso ele tapava o número de cards. Medido no print. */
@@ -3980,7 +3980,7 @@ mark{background:rgba(255,214,0,0.35);color:inherit;border-radius:2px;padding:0 1
 /* ══ NOTAS NOS MAPAS (lote 3, 28/12/2026) ══════════════════════════════════
    Folhas: as notas brotam da pasta tocada no Mapa. Fio: a seta "vem depois
    de" entre elas. Luas: as notas giram em volta da pasta na Órbita. */
-.fcf{position:absolute;left:0;top:0;translate:0 -50%;width:190px;height:44px;box-sizing:border-box;
+.fcf{position:absolute;left:0;top:0;translate:0px 0px;width:190px;height:44px;box-sizing:border-box;
   display:flex;align-items:center;gap:6px;padding:0 16px 0 11px;border-radius:12px 12px 12px 4px;
   background:color-mix(in srgb,var(--fc-cor,var(--accent)) 11%,var(--bg-card));color:var(--text);
   border:1px solid color-mix(in srgb,var(--fc-cor,var(--accent)) 34%,transparent);
@@ -4020,8 +4020,8 @@ mark{background:rgba(255,214,0,0.35);color:inherit;border-radius:2px;padding:0 1
 .fc-link-folha{stroke-width:1.3;stroke-opacity:.5}
 .fc-seta{fill:none;stroke:var(--text3);stroke-width:2}
 .fc-seta-ok{stroke:#0f9a94}
-/* A ponta é um triângulo solto, não <marker>: animar o miolo de um marker
-   parava o desenho da tela no WebKit 26 (medido no teste do GitHub). */
+/* A ponta é um triângulo solto, não <marker>: menos peça escondida pra
+   o navegador redesenhar a cada abertura. */
 .fc-ponta{fill:var(--text3)}.fc-ponta-ok{fill:#0f9a94}
 @keyframes fcfLinha{from{opacity:0}to{opacity:1}}
 .fc-lines-troca{animation:fcfLinha 300ms 160ms both}
@@ -13832,7 +13832,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION = '2026.12.28.3';
+const VOX_VERSION = '2026.12.28.4';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -24855,6 +24855,11 @@ function _fcMontarNo(el,tipo){
       `<button type="button" class="fc-broto" tabindex="-1" title="${escHtml(t('Nova pasta aqui dentro'))}" aria-label="${escHtml(t('Nova pasta aqui dentro'))}">${MAPA_ICO.mais}</button>`;
   }
 }
+// Centraliza a peça em (x,y) SÓ com pixels. Era `calc(Ypx - 50%)`, e animar um
+// translate que mistura px com % prende o WebKit (Safari/iPhone) num laço sem
+// fim: a página inteira para. Medido em 28/12/2026 no WebKit 26, abrindo e
+// fechando pastas: com calc travou em quase toda rodada, só com px 0 em 8.
+function _fcPoe(el,x,y){el.style.translate=`${x}px ${y-(el.offsetHeight||44)/2}px`}
 function _fcAtualizarNo(el,n,nasceu){
   _fcMontarNo(el,n.tipo);
   const ehVaga=n.tipo==='vaga';
@@ -24901,7 +24906,7 @@ function _fcAtualizarNo(el,n,nasceu){
     if(n.tipo==='pasta'){el.dataset.fcCor='1';el.style.setProperty('--fc-cor',safeColor(n.cor))}
     else{delete el.dataset.fcCor;el.style.removeProperty('--fc-cor')}
   }
-  const posicionar=()=>{el.style.translate=`${n.x}px calc(${n.y}px - 50%)`};
+  const posicionar=()=>_fcPoe(el,n.x,n.y);
   if(nasceu){
     // Nó novo aparece ONDE está — não desliza da quina do mapa. Dois frames
     // pro navegador registrar a posição inicial antes de a transição valer.
@@ -25097,7 +25102,7 @@ function _fcBrotoPointerDown(e){
     const p=_fcPontoMundo(ev.clientX,ev.clientY);
     _fcVaga.x=p.x-FC_NODE_W/2;_fcVaga.y=p.y;
     const elv=_fcElems.get(FC_VAGA_ID);
-    if(elv)elv.style.translate=`${_fcVaga.x}px calc(${_fcVaga.y}px - 50%)`;
+    if(elv)_fcPoe(elv,_fcVaga.x,_fcVaga.y);
     // Soltar em cima de OUTRA pasta troca o pai — e o alvo acende antes de
     // soltar, então nunca há surpresa.
     const sob=_flAlvoPastaEmPonto(ev.clientX,ev.clientY);
@@ -27509,7 +27514,7 @@ function _fcfAtualizar(el,n,nasceu,ordem){
     }
   }
   if(_fcfPega===n.cid&&n.cid)return;            // está no dedo: a posição é do gesto
-  const poe=(x,y)=>{el.style.translate=`${x}px calc(${y}px - 50%)`};
+  const poe=(x,y)=>_fcPoe(el,x,y);
   if(nasceu){
     const p=_fcNoDoLayout(n.paiId||null);
     el.classList.add('fcf-parada','fcf-fora');poe(p?p.x+90:n.x,p?p.y:n.y);
@@ -27520,7 +27525,7 @@ function _fcfAtualizar(el,n,nasceu,ordem){
 }
 function _fcfSair(el,destino){
   const p=destino||(_fcUltimoLayout&&_fcUltimoLayout.nos.find(n=>n.id===(el._pai||null)));
-  if(p)el.style.translate=`${p.x+(destino?0:90)}px calc(${p.y}px - 50%)`;
+  if(p)_fcPoe(el,p.x+(destino?0:90),p.y);
   el.style.transitionDelay='';el.classList.add('fcf-fora');setTimeout(()=>el.remove(),_voxReduzMov()?0:300);
 }
 // Traz pra dentro da tela a pasta tocada e o que brotou dela, andando o mínimo.
@@ -27623,7 +27628,7 @@ function _fcfPointerDown(e){
   const passo=()=>{
     const p=_fcPontoMundo(x,y),n=no();if(!n)return;
     if(puxa){_fcFioVivo(n,p.x,p.y);const f=_fcfFolhaEmPonto(x,y,cid);marca(f?{el:f,cid:f.dataset.cid}:null,'fcf-alvo');return}
-    el.style.translate=`${n.x+p.x-ini.x}px calc(${n.y+p.y-ini.y}px - 50%)`;
+    _fcPoe(el,n.x+p.x-ini.x,n.y+p.y-ini.y);
     // Soltar em cima de uma folha de outra pasta vale como soltar na pasta dela.
     let a=_flAlvoPastaEmPonto(x,y);
     if(!a){const f=_fcfFolhaEmPonto(x,y,cid),o=f&&document.getElementById(f.dataset.cid);

@@ -63,6 +63,11 @@ await fo('azulejo').dispatchEvent('contextmenu',{clientX:200,clientY:300});await
 await p.evaluate(()=>_fcEnquadrar());await toca(no('Ideias do livro'));await p.waitForTimeout(500);await foto('8cheia');ok('teto',await p.evaluate(()=>_fcUltimoLayout.nos.filter(n=>n.paiId==='f_cheia'&&n.tipo==='folha').length)===(C?8:12));
 await p.locator('.fcf-lista',{hasText:/mais|more/}).evaluate(e=>e.click());await p.waitForTimeout(600);ok('lista abre',await p.locator('.fc-card-panel.on').count()>0);await p.evaluate(()=>_fcFecharPainel());await p.waitForTimeout(400);
 await toca(no('Ideias do livro'));ok('fecha a pasta',await p.evaluate(()=>!_fcUltimoLayout.nos.some(n=>n.paiId==='f_cheia')));
+// Trava do WebKit (28/12/2026): animar translate com px e % junto prendia a página.
+{let vivo=true,i=0;for(const id of ['f_casa','f_ref','f_cheia','f_ref','f_cheia','f_casa','f_casa','f_ref','f_cheia','f_cheia','f_ref','f_ref']){i++;
+  const q=await Promise.race([p.evaluate(id=>new Promise(r=>{const e=_fcElems.get(id);if(e)e.click();setTimeout(()=>{let n=0;const t=performance.now(),f=()=>{n++;performance.now()-t<250?requestAnimationFrame(f):r(n)};f()},450)}),id),new Promise(r=>setTimeout(()=>r(0),8000))]);if(q<2){vivo=false;break}}
+ ok('abre e fecha pastas 12 vezes sem travar',vivo,vivo?undefined:'parou na '+i);if(!vivo)throw Error('página presa')
+ await p.evaluate(()=>{if(!_fcFolhas.has('f_casa')||!_fcElems.has('f_ref')){_fcFolhas.delete('f_casa');folderExpanded.add('f_casa');_fcFolhas.add('f_casa')}_fcFolhas.add('f_ref');_fcFolhas.delete('f_cheia');_fcRender()});await p.waitForTimeout(600)}
 // abrir nota
 await p.evaluate(()=>{_fcfMostrar('f_ref')});await p.waitForTimeout(600);await toca(fo('Medir'));ok('abre a nota',await p.locator('.float-window').count()===1);await foto('9nota');
 await p.evaluate(()=>fecharFluxograma());await p.waitForTimeout(500);
@@ -82,7 +87,7 @@ await vai('f_vazia');ok('sem luas na vazia',await p.locator('.orb-lua').count()=
 await p.evaluate(()=>fecharOrbital());
 if(lg==='en')console.log('sem tradução:',await p.evaluate(()=>['Puxe até a nota que vem depois','Escolher a nota que vem depois','Antes vem: {x}','Reabrir','Concluir','Concluída','Abrir a nota','Arquivar','Cancelar','Mandar pra lixeira','a nota','Ver em lista','Ligação tirada','📦 Nota arquivada','↩ Nota de volta'].filter(k=>t(k)===k)));
 ok('sem erros na tela',er.length===0,er.slice(0,3));
-}catch(e){ruim++;console.log('FALHOU',S,'parou:',e.message.slice(0,300))}finally{await b.close()}}
+}catch(e){ruim++;console.log('FALHOU',S,'parou:',e.message.slice(0,300))}finally{await Promise.race([b.close(),new Promise(r=>setTimeout(r,5000))])}}
 srv.listen(0,async()=>{base='http://localhost:'+srv.address().port+'/index.html',so=process.argv[2];
   const lista=[];(so?[so]:['chromium','webkit']).forEach(m=>lista.push([m,'pc','pt'],[m,'cel','en']));
   await Promise.all(lista.map(x=>roda(...x)));
