@@ -1,15 +1,20 @@
 // TEMPORÁRIO: acha qual peça para o desenho do Mapa no WebKit. node testes/sonda-mapa.js [reps]
 const {webkit}=require('playwright'),http=require('http'),fs=require('fs');
 const NOVO=fs.readFileSync('index.html'),ANTIGO=fs.existsSync('antigo.html')?fs.readFileSync('antigo.html'):null;
-const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];if(u==='/index.html'||u==='/antigo.html'){r.writeHead(200,{'Content-Type':'text/html'});return r.end(u==='/index.html'?NOVO:ANTIGO)}r.writeHead(404);r.end()});
-const css=c=>({css:c});
-const V={base:{},no_ar:{antigo:1},no_ar_semfoto:{antigo:1,semfoto:1},semfoto:{semfoto:1},clique_js:{js:1},sem_camera:css('.fc-camera{transition:none!important}'),sem_transicao:css('.fcf,.fc-node{transition:none!important}'),
- sem_escala:css('.fcf-fora{scale:none!important}'),sem_mistura:css('.fcf{background:#fee!important;border-color:#fbb!important}'),sem_clamp:css('.fcf-tit{display:block!important;-webkit-line-clamp:none!important}'),
- sem_linha:css('.fc-lines-troca{animation:none!important}'),sem_rolagem:{rol:1},sem_folhas:css('.fcf{display:none!important}'),sem_dicas:css('#toastWrap,.trq-aviso,[class*=truque]{display:none!important}')};
+const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0],k=u.slice(3);if(u.startsWith('/v/')&&V[k]&&V[k].html){r.writeHead(200,{'Content-Type':'text/html'});return r.end(V[k].html(NOVO.toString()))}if(u==='/index.html'||u==='/antigo.html'){r.writeHead(200,{'Content-Type':'text/html'});return r.end(u==='/index.html'?NOVO:ANTIGO)}r.writeHead(404);r.end()});
+const css=c=>({css:c});const todos=(a,b)=>h=>{if(!h.includes(a))throw Error('nao achei '+a);return h.split(a).join(b)};
+// px: a posição inteira em pixels, sem a conta "menos 50%" dentro da animação
+const px=h=>{h=h.replace(/calc\(\$\{([^}]*)\}px - 50%\)/g,(m,y)=>'${('+y+')-_MEIO}px');
+ return h.replace('function _fcfAtualizar(el,n,nasceu,ordem){','function _fcfAtualizar(el,n,nasceu,ordem){const _MEIO=el.classList.contains("fcf-lista")||n.tipo==="folha-lista"?16:22;')
+ .replace('function _fcAtualizarNo(el,n,nasceu){','function _fcAtualizarNo(el,n,nasceu){let _MEIO=20;').replace('const posicionar=()=>{','const posicionar=()=>{_MEIO=el.offsetHeight/2;')
+ .replace('function _fcfSair(el,destino){','function _fcfSair(el,destino){const _MEIO=22;').replace('function _fcfPointerDown(e){','function _fcfPointerDown(e){const _MEIO=22;')
+ .replace('function _fcBrotoPointerDown(e){','function _fcBrotoPointerDown(e){const _MEIO=20;').split('translate:0 -50%;').join('translate:0px 0px;')};
+const V={base:{},so_folha_parada:css('.fcf{transition:none!important}'),so_pasta_parada:css('.fc-node{transition:none!important}'),px:{html:px},linear:css('.fcf,.fc-node{transition-timing-function:linear!important}'),
+ so_posicao:css('.fcf{transition:translate 430ms var(--fc-curva)!important}'),sem_atraso:css('.fcf{transition-delay:0s!important}'),sem_sombra:css('.fcf,.fc-node{box-shadow:none!important}'),px_sem_escala:{html:px,css:'.fcf-fora{scale:none!important}'}};
 async function um(nome,o,base){const b=await webkit.launch();let passo=0;try{const c=await b.newContext({viewport:{width:1280,height:800}});
  await c.addInitScript(o=>{const s=(k,v)=>localStorage.setItem(k,v);s('vox_intro_seen','1');s('vox_theme','light');s('vox_lang','pt');s('vox_1a_entrada','{"etapa":"feita"}');s('vox_presente_nao','1');s('vox_dicas_off','1');s('vox_cfg',JSON.stringify({provider:'groqwhisper',apiKeyGroq:'x',lang:'pt',assist:false}));
   if(o.rol){const f=EventTarget.prototype.addEventListener;EventTarget.prototype.addEventListener=function(t,...a){if(t==='scroll'&&this.id==='fcCanvasWrap')return;return f.call(this,t,...a)}}},o);
- const p=await c.newPage();p.setDefaultTimeout(5000);await p.route(u=>!u.href.startsWith('http://localhost'),r=>r.abort());await p.goto(base+(o.antigo?'/antigo.html':'/index.html'));await p.waitForTimeout(1500);
+ const p=await c.newPage();p.setDefaultTimeout(5000);await p.route(u=>!u.href.startsWith('http://localhost'),r=>r.abort());await p.goto(base+(o.html?'/v/'+nome:o.antigo?'/antigo.html':'/index.html'));await p.waitForTimeout(1500);
  if(o.css)await p.addStyleTag({content:o.css});
  await p.evaluate(()=>{[['casa','Casa'],['ref','Reforma','casa'],['cheia','Livro']].forEach(([k,n,q],i)=>folders.push({id:'f_'+k,name:n,color:FOLDER_COLORS[i],parentId:q?'f_'+q:null}));saveFolders();
   const N=(t,f,d)=>document.getElementById(addCard('Texto '+t,null,0,'texto','groq',true,null,new Date(Date.now()-d*864e5).toISOString(),[],t,'livre',false,'f_'+f));
