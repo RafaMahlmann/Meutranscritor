@@ -13832,7 +13832,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION = '2026.12.28.6';
+const VOX_VERSION = '2026.12.28.7';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -27454,7 +27454,9 @@ const FCF_ESPERA='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const FCF_SETA='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
 const _fcFolhas=new Set();     // pastas com as notas à mostra ('' = Tudo); vale enquanto o app está aberto
 let _fcfLigando=null;          // id da nota de onde a seta sai, à espera do segundo toque
-let _fcfSolto=0;               // instante do último arraste: o click que vem atrás dele não abre nada
+// Acabou de soltar um arraste: o click que vem atrás dele não abre nada. É marca,
+// não relógio: num aparelho lento, salvar demorava mais que o prazo e a nota abria.
+let _fcfSolto=false;
 let _fcfPega=null;             // nota sendo arrastada agora
 function _fcfTeto(){return window.innerWidth<=640?8:12}
 function _fcfDeps(c){try{const a=JSON.parse(c.dataset.depende||'[]');return Array.isArray(a)?a.map(String):[]}catch(e){return[]}}
@@ -27559,7 +27561,7 @@ function _fcfTroca(){
 function _fcfEl(cid){return _fcElems.get('n:'+cid)||null}
 function _fcfBate(cid,cls){const e=_fcfEl(cid);if(!e||_voxReduzMov())return;e.classList.remove(cls);void e.offsetWidth;e.classList.add(cls);setTimeout(()=>e.classList.remove(cls),460)}
 function _fcfClique(e,el){
-  if(Date.now()-_fcfSolto<350)return;
+  if(_fcfSolto&&e.detail){_fcfSolto=false;return}
   if(el.classList.contains('fcf-lista')){const id=el.dataset.pasta||null,f=folders.find(x=>x.id===id);_fcListarCards(id,f?f.name:t('Tudo'));return}
   const cid=el.dataset.cid;
   if(_fcfLigando){const a=_fcfLigando;_fcfLigarFim();if(a!==cid)_fcfLigar(a,cid);return}
@@ -27617,6 +27619,7 @@ function _fcfFolhaEmPonto(x,y,menos){
 }
 // ── gestos da folha: arrastar até outra pasta, ou puxar o fio pela setinha ──
 function _fcfPointerDown(e){
+  _fcfSolto=false;
   const el=e.target.closest('.fcf');if(!el||!el.dataset.cid||(e.button||0)!==0||e.target.closest('.fcf-marca')||_fcfPega)return;
   const cid=el.dataset.cid,card=document.getElementById(cid),puxa=!!e.target.closest('.fcf-elo'),pid=e.pointerId;if(!card)return;
   const x0=e.clientX,y0=e.clientY,ini=_fcPontoMundo(x0,y0);let on=false,alvo=null,x=x0,y=y0,raf=0;
@@ -27642,7 +27645,7 @@ function _fcfPointerDown(e){
       on=true;_fcfLigarFim();if(!puxa){_fcfPega=cid;el.classList.add('fcf-pega')}raf=requestAnimationFrame(borda)}
     passo()};
   const fim=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',solta);window.removeEventListener('pointercancel',solta);cancelAnimationFrame(raf)};
-  const solta=ev=>{if(ev.pointerId!==pid)return;fim();if(!on)return;on=false;_fcfSolto=Date.now();
+  const solta=ev=>{if(ev.pointerId!==pid)return;fim();if(!on)return;on=false;_fcfSolto=ev.type==='pointerup';
     const a=alvo;marca(null);_flDicaArrastoFim();_fcApagarFioVivo();_fcfPega=null;el.classList.remove('fcf-pega');
     if(ev.type==='pointercancel'||!a){_fcRender();return}
     if(puxa){_fcfLigar(cid,a.cid);return}

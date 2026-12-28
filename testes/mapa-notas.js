@@ -53,6 +53,8 @@ await p.locator('#toastUndo').click();await p.waitForTimeout(500);ok('desfez lig
 await toca(fo('Cor da parede').locator('.fcf-elo'));ok('modo ligar',await p.locator('.fcf-aviso').count()===1);if(C)ok('aviso de ligar cabe em até 3 linhas',(await p.locator('.fcf-aviso').boundingBox()).height<80);await foto('5ligar');await p.locator('.fcf-aviso button').click();ok('cancelou',await p.locator('.fcf-aviso').count()===0);
 // arrastar para outra pasta
 A=await caixa(fo('Cor da parede'));B=await caixa(no('Casa'));if(C)B.x=Math.max(20,B.x);
+// aparelho lento: salvar demora meio segundo, e mesmo assim soltar a nota não pode abri-la
+await p.evaluate(()=>{const f=saveHistory;saveHistory=function(){const t=performance.now();while(performance.now()-t<600);saveHistory=f;return f.apply(this,arguments)}});
 await arr({x:A.x-20,y:A.y},B);if(C)await p.waitForTimeout(700);{const q=await caixa(no('Casa'));await p.mouse.move(q.x,q.y);await p.waitForTimeout(60);const q2=await caixa(no('Casa'));await p.mouse.move(q2.x,q2.y)}await foto('6arrasta');await p.mouse.up();await p.waitForTimeout(700);
 const pasta=n=>p.evaluate(n=>_flCardsVivos().find(c=>c.dataset.sessionName.includes(n)).dataset.folder,n);
 ok('mudou de pasta',await pasta('Cor da')==='f_casa',await p.locator('#toastMsg').textContent());ok('não abriu janela',await p.locator('.float-window').count()===0);
