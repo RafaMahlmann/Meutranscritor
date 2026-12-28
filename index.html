@@ -4020,8 +4020,11 @@ mark{background:rgba(255,214,0,0.35);color:inherit;border-radius:2px;padding:0 1
 .fc-link-folha{stroke-width:1.3;stroke-opacity:.5}
 .fc-seta{fill:none;stroke:var(--text3);stroke-width:2}
 .fc-seta-ok{stroke:#0f9a94}
+/* A ponta é um triângulo solto, não <marker>: animar o miolo de um marker
+   parava o desenho da tela no WebKit 26 (medido no teste do GitHub). */
+.fc-ponta{fill:var(--text3)}.fc-ponta-ok{fill:#0f9a94}
 @keyframes fcfLinha{from{opacity:0}to{opacity:1}}
-.fc-lines-troca path{animation:fcfLinha 300ms 160ms both}
+.fc-lines-troca{animation:fcfLinha 300ms 160ms both}
 .fc-camera{transition:transform 420ms var(--fc-curva)}
 .fcf-aviso{position:absolute;left:12px;right:12px;top:12px;margin:0 auto;width:fit-content;z-index:30;box-sizing:border-box;
   display:flex;align-items:center;gap:10px;padding:6px 6px 6px 14px;border-radius:14px;background:var(--bg-card);color:var(--text);
@@ -4062,7 +4065,7 @@ mark{background:rgba(255,214,0,0.35);color:inherit;border-radius:2px;padding:0 1
 .orb-lua-fala p{margin:0 0 10px;overflow-wrap:anywhere}
 .orb-lua-fala button{min-height:40px;padding:0 14px;border-radius:10px;border:0;background:var(--orb-texto);color:#14161e;font:650 13px var(--font);cursor:pointer}
 @media(prefers-reduced-motion:reduce){
-  .fcf,.fc-camera{transition:none}.fcf-treme,.fcf-liberou,.fc-lines-troca path{animation:none}
+  .fcf,.fc-camera{transition:none}.fcf-treme,.fcf-liberou,.fc-lines-troca{animation:none}
   .orb-luas,.orb-lua,.orb-lua i{animation:none}
 }
 
@@ -13829,7 +13832,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION = '2026.12.28.2';
+const VOX_VERSION = '2026.12.28.3';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -24791,8 +24794,7 @@ function _fcRender(){
   svg.setAttribute('width',largura);
   svg.setAttribute('height',altura);
 
-  const ponta=(id,cor)=>`<marker id="${id}" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 8 4 0 8z" style="fill:${cor}"/></marker>`;
-  let pathsHtml='<defs>'+ponta('fcPonta','var(--text3)')+ponta('fcPontaOk','#0f9a94')+'</defs>';
+  let pathsHtml='';
   nos.forEach(n=>{
     if(n.tipo==='raiz')return;
     const pai=porId.get(n.paiId);
@@ -24800,7 +24802,7 @@ function _fcRender(){
     if(n.deps&&n.deps.length){                       // fio: a seta substitui o galho
       n.deps.forEach(d=>{const a=porId.get(d);if(!a)return;
         const X=a.x+FC_NODE_W+9,k=Math.max(14,(n.x-X)/2),ok=a.estado==='feita';
-        pathsHtml+=`<path class="fc-seta${ok?' fc-seta-ok':''}" marker-end="url(#fcPonta${ok?'Ok':''})" d="M${X} ${a.y} C ${X+k} ${a.y}, ${n.x-3-k} ${n.y}, ${n.x-3} ${n.y}"/>`});
+        pathsHtml+=`<path class="fc-seta${ok?' fc-seta-ok':''}" d="M${X} ${a.y} C ${X+k} ${a.y}, ${n.x-9-k} ${n.y}, ${n.x-9} ${n.y}"/><path class="fc-ponta${ok?' fc-ponta-ok':''}" d="M${n.x-2} ${n.y} l-8 -4.5 v9 z"/>`});
       return;
     }
     const x1=pai.x+FC_NODE_W,y1=pai.y,x2=n.x,y2=n.y;
@@ -27391,7 +27393,7 @@ function abrirFluxograma(){
     wrap.addEventListener('wheel',_fcWheel,{passive:false});
     // Focar um nó meio fora da tela faz o navegador rolar esta caixa (mesmo com
     // overflow:hidden) e o mapa inteiro sai do lugar. Quem anda é só a câmera.
-    wrap.addEventListener('scroll',()=>{wrap.scrollLeft=wrap.scrollTop=0});
+    wrap.addEventListener('scroll',()=>{if(wrap.scrollLeft||wrap.scrollTop)wrap.scrollLeft=wrap.scrollTop=0});
     const nosEl=document.getElementById('fcNodes');
     nosEl.addEventListener('click',_fcNodeClick);
     nosEl.addEventListener('keydown',_fcNodeKeydown);
