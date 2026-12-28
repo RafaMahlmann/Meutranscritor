@@ -10617,7 +10617,7 @@ html.og-capa-boot body::after{content:'';position:fixed;inset:0;z-index:2002;bac
      sao aplicados por ULTIMO: ajustam o resultado ja projetado, e por isso
      funcionam igual num motor que aplica perspectiva e num que nao aplica. */
   transform:translate(var(--panx,0px),var(--pany,0px)) scale(var(--fit,1))
-    translateZ(var(--dolly,0px)) rotateX(var(--pitch,0deg)) rotateY(var(--yaw,0deg))}
+    translateZ(var(--dolly,0px)) translateY(var(--giroy,0px)) rotateX(var(--pitch,0deg)) rotateY(var(--yaw,0deg))}
 
 /* wrapper = posição no espaço. planeta = billboard (contra-rotação). */
 .pw{position:absolute;left:0;top:0;transform-style:preserve-3d;
@@ -13832,7 +13832,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION = '2026.12.28.5';
+const VOX_VERSION = '2026.12.28.6';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -66974,11 +66974,29 @@ var camSuja=true;
 var LUZ={x:-1150,y:-820,z:640};
 
 function grausLimpos(a){return a}
+/* O céu gira sem fim pros dois lados. De cabeça pra baixo o eixo vertical
+   aponta ao contrário: sem inverter, arrastar pra direita levaria os planetas
+   pra esquerda. O lado é escolhido quando o dedo encosta, nunca no meio do gesto. */
+var giroLado=1;
+function _ladoDoGiro(){return Math.cos(cam.pitch*Math.PI/180)<0?-1:1}
+/* o mesmo ângulo, escrito a no máximo meia volta do destino: enquadrar pega o
+   caminho curto em vez de desfazer todas as voltas */
+function _voltaCurta(a,p){return p+((a-p+180)%360+360)%360-180}
+/* O conjunto não mora no eixo do giro: passando dos 34° ele descia pra trás da
+   ficha. Aqui ele volta pra altura do repouso. Até 34° não muda nada. */
+function _alturaDoGiro(){
+  var peso=Math.max(0,Math.min(1,(Math.abs(_voltaCurta(cam.pitch,0))-34)/40));if(!peso)return 0;
+  var lista=todos(),a0=1e9,a1=-1e9,b0=1e9,b1=-1e9,i;
+  for(i=0;i<lista.length;i++){var q=lista[i].pos;if(!q)continue;var y=q[1]*ky,v=paraCamera({x:q[0]*kx,y:y,z:q[2]*kz}).y;
+    if(y<a0)a0=y;if(y>a1)a1=y;if(v<b0)b0=v;if(v>b1)b1=v}
+  return a1<a0?0:peso*((a0+a1)-(b0+b1))/2;
+}
 function aplicarCam(){
+  orbe.style.setProperty('--giroy',_alturaDoGiro().toFixed(1)+'px');
   orbe.style.setProperty('--yaw',cam.yaw.toFixed(2)+'deg');
   orbe.style.setProperty('--pitch',cam.pitch.toFixed(2)+'deg');
   orbe.style.setProperty('--dolly',cam.dolly.toFixed(1)+'px');
-  var longe=(Math.abs(cam.yaw)>14||Math.abs(cam.pitch)>9||Math.abs(cam.dolly-dollyBase)>60);
+  var longe=(Math.abs(_voltaCurta(cam.yaw,0))>14||Math.abs(_voltaCurta(cam.pitch,0))>9||Math.abs(cam.dolly-dollyBase)>60);
   btEnq.classList.toggle('viva',longe);
 }
 function rotY(v,a){var c=Math.cos(a),s=Math.sin(a);return {x:v.x*c+v.z*s,y:v.y,z:-v.x*s+v.z*c};}
@@ -67398,7 +67416,6 @@ function laco(now){
     if(k>=1){var fim=alvo.fim;alvo=null;if(fim)fim();}
   }else if(!arrastando&&(Math.abs(vel.yaw)>0.012||Math.abs(vel.pitch)>0.012)){
     cam.yaw+=vel.yaw;cam.pitch+=vel.pitch;
-    cam.pitch=Math.max(-34,Math.min(34,cam.pitch));
     vel.yaw*=0.93;vel.pitch*=0.93;
     mexeu=true;
   }
@@ -69232,6 +69249,7 @@ function checaNome(){
 
 /* ---------- selecionar / enquadrar / entrar ---------- */
 function irPara(y,p,d,dur,fim){
+  cam.yaw=_voltaCurta(cam.yaw,y);cam.pitch=_voltaCurta(cam.pitch,p);
   alvo={yaw:y,pitch:p,dolly:d,t0:performance.now(),dur:quieto?1:dur,
         de:{yaw:cam.yaw,pitch:cam.pitch,dolly:cam.dolly},fim:fim};
   vel.yaw=0;vel.pitch=0;
@@ -69686,7 +69704,7 @@ cena.addEventListener('pointerdown',function(e){
   if(e.isPrimary&&pts.size){pts.clear();pinch=null;}
   try{cena.setPointerCapture(e.pointerId);}catch(err){}
   pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(pts.size===1){pan=true;pX=e.clientX;pY=e.clientY;vel.yaw=0;vel.pitch=0;arrastando=true;cena.classList.add('arrastando');}
+  if(pts.size===1){pan=true;giroLado=_ladoDoGiro();pX=e.clientX;pY=e.clientY;vel.yaw=0;vel.pitch=0;arrastando=true;cena.classList.add('arrastando');}
   else if(pts.size===2){
     pan=false;
     var a=Array.from(pts.values());
@@ -69707,9 +69725,9 @@ cena.addEventListener('pointermove',function(e){
   if(pan){
     var dx=e.clientX-pX, dy=e.clientY-pY;
     mexeuPx+=Math.abs(dx)+Math.abs(dy);
-    vel.yaw=dx*0.26;vel.pitch=-dy*0.20;
+    vel.yaw=dx*0.26*giroLado;vel.pitch=-dy*0.20;
     cam.yaw+=vel.yaw;
-    cam.pitch=Math.max(-34,Math.min(34,cam.pitch+vel.pitch));
+    cam.pitch+=vel.pitch;                     /* sem trava: dá a volta completa (pedido do Rafa, 28/12) */
     pX=e.clientX;pY=e.clientY;
     camSuja=true;acordar();
   }
@@ -69762,10 +69780,10 @@ document.addEventListener('keydown',function(e){
     return;
   }
   var pas=e.shiftKey?12:5;
-  if(k==='ArrowLeft'){cam.yaw-=pas;}
-  else if(k==='ArrowRight'){cam.yaw+=pas;}
-  else if(k==='ArrowUp'){cam.pitch=Math.max(-34,cam.pitch-pas*0.7);}
-  else if(k==='ArrowDown'){cam.pitch=Math.min(34,cam.pitch+pas*0.7);}
+  if(k==='ArrowLeft'){cam.yaw-=pas*_ladoDoGiro();}
+  else if(k==='ArrowRight'){cam.yaw+=pas*_ladoDoGiro();}
+  else if(k==='ArrowUp'){cam.pitch-=pas*0.7;}
+  else if(k==='ArrowDown'){cam.pitch+=pas*0.7;}
   else if(k==='+'||k==='='){cam.dolly=Math.min(_mzMax(),cam.dolly+46);}
   else if(k==='-'||k==='_'){cam.dolly=Math.max(_mzMin(),cam.dolly-46);}
   else return;
