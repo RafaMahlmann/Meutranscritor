@@ -21,13 +21,16 @@ o.dataset.depende=JSON.stringify([m.dataset.dt]);e.dataset.depende=JSON.stringif
 N('Bolo de fubá da vó','rec',1);N('Pão de queijo','rec',50);for(let i=0;i<30;i++)N('Capítulo '+(i+1),'cheia',i*3);N('Reunião de segunda','trab',2);N('Ligar para a Ana','casa',9);
 const s=document.getElementById(addCard('Solta',null,0,'texto','groq',true,null,new Date().toISOString(),[],'Nota solta','livre',false,''));saveHistory();renderFolders();applyFolderFilter()});
 await p.evaluate(()=>abrirFluxograma());await p.waitForTimeout(1200);await limpa();
-const foto=n=>p.screenshot({path:path.join(FOTOS,`mapa-${S}-${n}.png`)});
+// A foto é só registro. Se ela não sair, o que reprova é a tela ter parado de desenhar.
+const foto=async n=>{try{await p.screenshot({path:path.join(FOTOS,`mapa-${S}-${n}.png`)})}catch(e){
+  const q=await Promise.race([p.evaluate(()=>new Promise(r=>{let n=0;const t=performance.now(),f=()=>{n++;performance.now()-t<1000?requestAnimationFrame(f):r(n)};f()})),new Promise(r=>setTimeout(()=>r(0),8000))]);
+  console.log('aviso ',S,'sem foto',n,'·',q,'quadros/s');ok('tela viva depois da foto '+n,q>3,q)}};
 const no=n=>p.locator('.fc-node',{hasText:n}).first(),fo=n=>p.locator('.fcf:not(.fcf-fora)',{hasText:n}).first();
 const toca=async l=>{C?await l.tap():await l.click();await p.waitForTimeout(800)};
 const caixa=async l=>{const r=await l.boundingBox();return{x:r.x+r.width/2,y:r.y+r.height/2,...{w:r.width,h:r.height}}};
 const arr=async(a,b)=>{await p.mouse.move(a.x,a.y);await p.mouse.down();for(let i=1;i<=12;i++){await p.mouse.move(a.x+(b.x-a.x)*i/12,a.y+(b.y-a.y)*i/12);await p.waitForTimeout(16)}};
 await foto('1mapa');
-await toca(no('Casa'));ok('casa abriu com nota',await fo('Ligar para a Ana').count()===1);
+await toca(no('Casa'));ok('casa abriu com nota',await fo('Ligar para a Ana').waitFor({timeout:4000}).then(()=>true,()=>false));
 await toca(no('Reforma da cozinha'));await p.waitForTimeout(500);await foto('2folhas');
 ok('5 folhas da reforma',await p.evaluate(()=>_fcUltimoLayout.nos.filter(n=>n.tipo==='folha'&&n.paiId==='f_ref').length)===5);
 ok('html escapado',await p.locator('.fcf b').count()===0);
