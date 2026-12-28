@@ -41,7 +41,7 @@ if [ -d "$GITDIR/rebase-apply" ]; then exit 0; fi
 if ! git diff --cached --name-only | grep -qx 'index.html'; then exit 0; fi
 
 ler_versao() {  # le VOX_VERSION de um blob git (ex.: HEAD:index.html, :index.html)
-  git show "$1" 2>/dev/null | grep -m1 -o "VOX_VERSION='[0-9][0-9.]*'" | cut -d"'" -f2
+  git show "$1" 2>/dev/null | grep -m1 -o "VOX_VERSION *= *'[0-9][0-9.]*'" | cut -d"'" -f2
 }
 
 VER_STAGED=$(ler_versao ':index.html')
@@ -64,8 +64,11 @@ case "$VER_STAGED" in
   *)         NOVA="$HOJE.1" ;;
 esac
 
-ALVO="const VOX_VERSION='$VER_STAGED';"
-TROCA="const VOX_VERSION='$NOVA';"
+# A linha pode vir com ou sem espacos em volta do "=" (com espacos desde o Plano
+# 41, 18/12/2026). Pega a forma que esta' no arquivo e troca so' o numero.
+FORMA=$(grep -m1 -o "const VOX_VERSION *= *'" index.html)
+ALVO="$FORMA$VER_STAGED';"
+TROCA="$FORMA$NOVA';"
 
 # Trava: index.html e' o app inteiro (~3,2 MB). Se a constante nao aparecer
 # exatamente uma vez no arquivo em disco, alguma coisa nao e' o que este hook
