@@ -44,7 +44,7 @@ async function caso(motor, nomeMotor, [nome, disp], url) {
   const opts = Object.assign({}, disp);
   if (nomeMotor !== 'chromium') delete opts.isMobile; // Firefox não aceita; WebKit aceita
   const ctx = await b.newContext(Object.assign(opts, { serviceWorkers: 'block' }));
-  await ctx.addInitScript(() => { try { localStorage.setItem('vox_gx_recolhe', JSON.stringify({ det: true })); } catch (e) {} });
+  await ctx.addInitScript(() => { try { localStorage.setItem('vox_presente_nao', '1'); localStorage.setItem('vox_gx_recolhe', JSON.stringify({ det: true })); } catch (e) {} });
   const pg = await ctx.newPage();
   const tag = nomeMotor + ' · ' + nome;
   try {
