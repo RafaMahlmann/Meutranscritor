@@ -1,0 +1,22 @@
+# TEMPORÁRIO (29/12/2026): repete dois testes no WebKit para achar falha intermitente. Apagar depois.
+name: Sonda do Mapa
+on:
+  push:
+    branches: [claude/zen-volta-m1ommr]
+permissions:
+  contents: read
+jobs:
+  repete:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        maquina: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install --with-deps chromium webkit
+          for i in 1 2 3 4 5; do timeout 200 node testes/mapa-notas.js > r.txt 2>&1 || true; echo "SONDA mapa $i ok=$(grep -c ^OK r.txt) falhas=$(grep -c FALHOU r.txt)"; grep -E "FALHOU|casa abriu" r.txt | sed 's/^/SONDA /' || true; done
+          timeout 400 node testes/foto-no-texto.js > r.txt 2>&1 || true; grep -E "^==|FALHA|info véu" r.txt | sed 's/^/SONDA foto /' || true

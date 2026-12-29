@@ -30,7 +30,9 @@ const toca=async l=>{C?await l.tap():await l.click();await p.waitForTimeout(800)
 const caixa=async l=>{const r=await l.boundingBox();return{x:r.x+r.width/2,y:r.y+r.height/2,...{w:r.width,h:r.height}}};
 const arr=async(a,b)=>{await p.mouse.move(a.x,a.y);await p.mouse.down();for(let i=1;i<=12;i++){await p.mouse.move(a.x+(b.x-a.x)*i/12,a.y+(b.y-a.y)*i/12);await p.waitForTimeout(16)}};
 await foto('1mapa');
-await toca(no('Casa'));ok('casa abriu com nota',await fo('Ligar para a Ana').waitFor({timeout:4000}).then(()=>true,()=>false));
+await toca(no('Casa'));{const t0=Date.now(),v=await fo('Ligar para a Ana').waitFor({timeout:4000}).then(()=>true,()=>false);let x;
+ if(!v)x=await p.evaluate(()=>new Promise(r=>{let n=0;const t=performance.now(),f=()=>{n++;performance.now()-t<1000?requestAnimationFrame(f):r({quadros:n,visivel:document.visibilityState,folhas:[..._fcFolhas],abertas:[...folderExpanded],classes:[...document.querySelectorAll('.fcf')].map(e=>e.className+' '+e.textContent)})};f()}));
+ ok('casa abriu com nota',v,x||(Date.now()-t0+' ms'))}
 await toca(no('Reforma da cozinha'));await p.waitForTimeout(500);await foto('2folhas');
 ok('5 folhas da reforma',await p.evaluate(()=>_fcUltimoLayout.nos.filter(n=>n.tipo==='folha'&&n.paiId==='f_ref').length)===5);
 ok('html escapado',await p.locator('.fcf b').count()===0);

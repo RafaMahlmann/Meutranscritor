@@ -154,7 +154,10 @@ async function rodar(motor, url, larg) {
   await pg.evaluate(() => document.querySelector('#ftPrev button[data-ft-k]').click()); await espera(600);
   F = await pg.evaluate(() => ({ ops: [...document.querySelectorAll('.ft-op .ft-nome')].map(x => x.textContent), minis: document.querySelectorAll('.ft-op .ft-mini-in').length }));
   ok('Provador: os 6 jeitos com miniatura viva', F.ops.length === 6 && F.minis === 6, F);
-  await pg.evaluate(() => document.querySelector('.ft-op[data-v="atras"]').click()); await espera(1500);
+  await pg.evaluate(() => document.querySelector('.ft-op[data-v="atras"]').click());
+  // O véu é medido depois que a foto carrega: espera ele chegar, não um tempo fixo.
+  { const t0 = Date.now(); await pg.waitForSelector('#ftPrev .ft-j-atras .ft-quadro[data-veu]', { state: 'attached', timeout: 12000 }).catch(() => {}); console.log('  info véu medido em ' + (Date.now() - t0) + ' ms'); }
+  await espera(300);
   F = await pg.evaluate(() => { const q = document.querySelector('#ftPrev .ft-j-atras .ft-quadro'); return q ? { veu: q.getAttribute('data-veu'), contraste: q.getAttribute('data-contraste') } : null; });
   ok('Capa falada: a frase por cima, com o véu medido', F && !!F.veu, F);
   // Fendas: Mover
