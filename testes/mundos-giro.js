@@ -22,7 +22,7 @@ async function um(mot,b,cel,base){const nome=mot+(cel?'-cel':'-pc'),ok=(n,v,x)=>
  let min=9e9;for(i=0;i<20&&min>-400;i++){await arrasta(0,300);min=Math.min(min,(await le()).p)}
  const fim=await le();ok('e para o outro',Math.abs(fim.p-max)>700||min<=-360,Math.round(min));
  // de cabeça pra baixo, arrastar pra direita leva a cena pra direita
- const poe=async g=>{for(let n=0;n<40;n++){const d=((g-(await le()).p+180)%360+360)%360-180;if(Math.abs(d)<12)return;await arrasta(0,-Math.max(-300,Math.min(300,d/.2*.8)))}};
+ const poe=async g=>{for(let n=0;n<40;n++){const d=((g-(await le()).p+180)%360+360)%360-180;if(Math.abs(d)<12)return;await arrasta(0,-Math.max(-300,Math.min(300,d/(cel?.42:.28))))}};
  for(const g of [0,180]){await poe(g);const y0=(await le()).y,p0=(await le()).p;await arrasta(60,0);const dy=(await le()).y-y0;ok('arrastar pra direita com a cena em '+g+'°',g?dy<0:dy>0,[Math.round(p0),Math.round(dy)])}
  if(cel){const pe=await p.evaluate(()=>{let y=1e9;for(const e of document.querySelectorAll('button')){if(/Voltar pra este mundo/.test(e.textContent)){let n=e;while(n&&n.getBoundingClientRect().height<150)n=n.parentElement;if(n)y=n.getBoundingClientRect().top}}return y});const fora=[];for(const g of [45,90,135,180,225,270,315]){await poe(g);for(const q of await tela())if(q[1]>pe)fora.push([g,q[1]])}ok('nenhum planeta desce para trás da ficha na volta toda',pe<1e9&&!fora.length,[Math.round(pe),fora])}
  ok('planetas existem e têm tamanho',(await tela()).every(x=>x[2]>4),await tela());
