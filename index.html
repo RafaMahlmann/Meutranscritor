@@ -10607,23 +10607,17 @@ html.og-capa-boot body::after{content:'';position:fixed;inset:0;z-index:2002;bac
   background:radial-gradient(ellipse 78% 68% at 50% 46%,rgba(0,0,0,0) 40%,rgba(0,0,0,.55) 100%)}
 
 /* ---- palco 3D ---- */
-.cena{position:absolute;inset:0;perspective:var(--persp,900px);perspective-origin:50% 50%;
+.cena{position:absolute;inset:0;isolation:isolate;
   touch-action:none;cursor:grab}
 .cena.arrastando{cursor:grabbing}
-.orbe{position:absolute;left:50%;top:50%;width:0;height:0;
-  transform-style:preserve-3d;
-  /* --fit e --panx/--pany sao o ajuste FINAL, medido na tela (ver
-     _conferirNaTela). Vem antes do 3D na declaracao, o que quer dizer que
-     sao aplicados por ULTIMO: ajustam o resultado ja projetado, e por isso
-     funcionam igual num motor que aplica perspectiva e num que nao aplica. */
-  transform:translate(var(--panx,0px),var(--pany,0px)) scale(var(--fit,1))
-    translateZ(var(--dolly,0px)) translateY(var(--giroy,0px)) rotateX(var(--pitch,0deg)) rotateY(var(--yaw,0deg))}
+.orbe{position:absolute;left:50%;top:50%;width:0;height:0;z-index:0}
 
-/* wrapper = posição no espaço. planeta = billboard (contra-rotação). */
-.pw{position:absolute;left:0;top:0;transform-style:preserve-3d;
-  transform:translate3d(var(--x),var(--y),var(--z))}
-.pl{position:absolute;transform-style:preserve-3d;
-  transform:rotateY(calc(var(--yaw,0deg) * -1)) rotateX(calc(var(--pitch,0deg) * -1))}
+/* 30/12/2026: quem projeta o céu é o _projetar() (JS), não mais o 3D do navegador.
+   Num motor que ignora o preserve-3d (WebKit do teste), girar achatava os planetas
+   até virarem um risco. Assim o céu é o mesmo em qualquer aparelho. --x/--y/--z
+   continuam sendo o lugar do planeta no espaço; o transform sai pronto de lá. */
+.pw{position:absolute;left:0;top:0;width:0;height:0;will-change:transform}
+.pl{position:absolute}
 .pin{position:absolute;left:calc(var(--r) * -1);top:calc(var(--r) * -1);
   width:calc(var(--r) * 2);height:calc(var(--r) * 2);
   border:none;padding:0;background:none;border-radius:50%;
@@ -10703,20 +10697,59 @@ html.og-capa-boot body::after{content:'';position:fixed;inset:0;z-index:2002;bac
 .pw.sel .anel{opacity:1;transform:none}
 .pin:focus-visible .anel{opacity:1;transform:none;border-color:#7fe3c0;border-style:dashed}
 
-/* rótulo do planeta: vive DENTRO do 3D e encolhe com a distância — isso é
-   informação (o que está longe parece longe), não descuido. A leitura de
-   verdade acontece no painel de baixo, em coordenadas de tela. */
-/* --nesc trava o rotulo pra ele nunca ficar MAIOR que o tamanho natural.
-   Ele mora dentro do 3D, entao a perspectiva mexe nele junto com o planeta:
-   encolher com a distancia e informacao e fica; crescer quando a camera
-   chega perto e defeito. Media com 3 mundos: selecionar um planeta levava
-   "Um mundo novo" de 78 pra 164px, escrito por cima do vizinho. Ver
-   iluminar(), que ja tinha a profundidade na mao. */
+/* O texto do nome mora aqui (o Espelho, a lixeira e o renomear escrevem nele);
+   quem aparece na tela e a copia plana .gn, posta por rotular(). */
 .pnome{position:absolute;left:50%;top:calc(100% + 9px);
-  transform:translateX(-50%) scale(var(--nesc,1));
+  transform:translateX(-50%);
   white-space:nowrap;font-size:13px;font-weight:600;letter-spacing:-.1px;
   color:var(--gx-txt);text-shadow:0 1px 6px rgba(0,0,0,.85);pointer-events:none}
 .pw.sel .pnome{font-weight:700}
+/* 29/12/2026 (Rafa, no iPhone: "as letrinhas são sempre pequenas"): dentro do 3D
+   o nome encolhia junto com o planeta e saía com 3 a 6 px na tela. Agora o .pnome
+   só guarda o texto; quem aparece é a .gn, uma camada plana por cima do céu, com
+   tamanho próprio, como os nomes num mapa. Ver rotular(). */
+.pin .pnome{visibility:hidden}
+.gx-nomes{position:absolute;inset:0;z-index:1;pointer-events:none}
+.gn{position:absolute;left:0;top:0;width:max-content;max-width:11em;text-align:center;text-wrap:balance;overflow-wrap:anywhere;
+  font-size:13px;font-weight:600;line-height:1.2;letter-spacing:-.1px;color:var(--gx-txt);
+  text-shadow:0 0 3px rgba(4,7,16,.95),0 1px 7px rgba(4,7,16,.9);opacity:0;transition:opacity .18s linear}
+.gn small{display:block;font-size:.86em;font-weight:500;letter-spacing:.1px;color:var(--gx-txt2)}
+.gn small.plix{color:#ffb4a8;font-weight:600}
+.gn.frio{color:rgba(226,232,244,.88)}
+.gn.novo{color:#dbe7ff;font-weight:700}
+.gn.sel{color:#fff;font-weight:700}
+/* ── Mapa que revela (30/12/2026): chegando perto, o mundo conta mais ── */
+.gn .gm{font-size:max(13px,.82em);font-weight:600;color:#cfe0f7;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gn .gm.u{font-weight:500;color:#e8d9b4}
+.gn .gm.sobe{animation:gmSobe .26s cubic-bezier(.22,1,.36,1)}
+@keyframes gmSobe{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.gl{position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;max-width:150px;padding:4px 10px 4px 8px;border-radius:999px;
+  font-size:13px;font-weight:600;line-height:1.2;color:#eef3fb;background:rgba(10,15,28,.78);border:1px solid rgba(255,255,255,.16);opacity:0;transition:opacity .2s linear}
+.gl i{flex:none;width:9px;height:9px;border-radius:50%}
+.gl span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* ── Prateleira (30/12/2026): os nomes na altura do polegar; deslizar faz o céu voar junto ── */
+.gx-prat{display:none;position:absolute;z-index:7;left:0;right:0;bottom:8px;height:48px;align-items:center;gap:6px;overflow-x:auto;overflow-y:hidden;
+  padding:0 calc(50% - 60px);scroll-snap-type:x mandatory;scrollbar-width:none;touch-action:pan-x;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 26px,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,transparent,#000 26px,#000 calc(100% - 26px),transparent)}
+.gx-prat::-webkit-scrollbar{display:none}
+.galaxia.tem-prat .gx-prat{display:flex}
+.gx-prat button{flex:none;scroll-snap-align:center;display:flex;align-items:center;gap:8px;min-width:64px;max-width:230px;height:44px;padding:0 15px;border-radius:999px;
+  font:inherit;font-size:15px;font-weight:600;color:var(--gx-txt2);background:rgba(12,15,24,.66);border:1px solid var(--gx-bord);cursor:pointer;
+  transition:transform .26s cubic-bezier(.34,1.56,.64,1),color .16s,border-color .16s,background .16s}
+.gx-prat button i{flex:none;width:12px;height:12px;border-radius:50%}
+.gx-prat button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gx-prat button.on{color:#fff;font-weight:700;background:rgba(28,40,64,.92);border-color:rgba(127,227,192,.6);transform:scale(1.04)}
+.gx-prat button:active{transform:scale(.96)}
+.gx-prat button:focus-visible{outline:2px solid #7fe3c0;outline-offset:-3px}
+.galaxia.pers-on .gx-prat,.galaxia:has(.gx-exemplo:not([hidden])) .gx-prat{display:none}
+@media (min-width:641px){.gx-prat{left:324px;right:14px;bottom:14px;padding:0 calc((100% - 338px)/2 - 60px)}}
+@media (max-width:640px){
+  .galaxia.tem-prat .det{bottom:64px}
+  /* recolhida, a ficha encurta em vez de descer: embaixo dela mora a prateleira */
+  .galaxia.gx-toque.tem-prat.rec-det .det.on{translate:none;max-height:var(--det-fica,66px);overflow:hidden}
+  .galaxia.gx-toque.tem-prat.rec-det .det.on>.dn~*{visibility:hidden}
+}
+@media (prefers-reduced-motion:reduce){.gn{transition:none}.gn .gm.sobe{animation:none}.gl,.gx-prat button{transition:none}}
 
 /* planeta em formação = criar World. Tracejado, sem terminador: não é mundo ainda. */
 .fantasma .esfera{background:none;border:1.5px dashed rgba(255,255,255,.34)}
@@ -10874,7 +10907,7 @@ html.og-capa-boot body::after{content:'';position:fixed;inset:0;z-index:2002;bac
 .gx-solg .pl span{position:absolute;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;pointer-events:none;
   background:radial-gradient(circle at 40% 38%,#fff6c8,#ffd36a 45%,#ff9b3d 80%,rgba(255,120,40,0) 100%);box-shadow:0 0 40px 14px rgba(255,190,90,.35);animation:gxSol 3.2s ease-in-out infinite}
 @keyframes gxSol{50%{box-shadow:0 0 54px 20px rgba(255,190,90,.45)}}
-.gx-gnome .pl button{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:inherit;font-size:12.5px;font-weight:700;color:#ffd89a;
+.gx-gnome .pl button{position:absolute;transform:translate(-50%,-50%) scale(var(--gs,1));white-space:nowrap;font:inherit;font-size:12.5px;font-weight:700;color:#ffd89a;
   background:rgba(14,21,48,.72);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:5px 12px;cursor:pointer}
 .gx-gnome .pl button small{color:var(--gx-txt3);font-weight:600;margin-left:3px}
 .gp-novo{display:flex;gap:6px}
@@ -11433,7 +11466,31 @@ html.og-capa-boot body::after{content:'';position:fixed;inset:0;z-index:2002;bac
      (z-index maior). Some o X, some a saída. Desce pra baixo da dica. */
   .gx-medidor{top:96px;bottom:auto;right:10px}
   .pnome{font-size:12px}
+  /* 29/12/2026: na mão, nada abaixo de 12px, e botão pequeno com área de toque de 44 */
+  .gx-dica{font-size:13px}
+  .det .dk{font-size:12px;letter-spacing:.8px}
+  .det .dn{font-size:21px}
+  .det .dd{font-size:14px}
+  .det .dm{font-size:13.5px;color:var(--gx-txt2);margin-top:6px}
+  .det .dbtn{font-size:15px;min-height:44px}
+  .det .dnota,.det .derro{font-size:13px}
+  .dmini{width:34px;height:34px;position:relative}
+  .dmini::after{content:'';position:absolute;inset:-5px}
+  .gxb{position:relative}.gxb::after{content:'';position:absolute;inset:-5px -3px}
+  .gx-tit .k{font-size:12px}
+  .dcofre .tt{font-size:14px}.dcofre .ss{font-size:12.5px;white-space:normal}
+  .gg-chips button{font-size:13.5px;min-height:36px}.gg-chips button small{font-size:12px}
+  #espAstro{right:22px}#espAstro .esp-astro-nome{font-size:13px}#espAstro .esp-astro-nome small{font-size:12px}
 }
+/* "Voltar pro centro" escrito, perto do polegar, só quando a pessoa se afastou */
+.gx-volta{display:none;position:absolute;right:12px;z-index:6;height:40px;padding:0 15px;border-radius:999px;font:inherit;font-size:14px;font-weight:700;
+  color:#7fe3c0;background:rgba(12,15,24,.82);border:1px solid rgba(127,227,192,.45);cursor:pointer;opacity:0;transform:translateY(6px) scale(.95);visibility:hidden;
+  transition:opacity .18s ease-out,transform .24s var(--saida),visibility 0s linear .24s}
+.galaxia.gx-toque .gx-volta{display:block}
+.gx-volta.viva{opacity:1;transform:none;visibility:visible;transition:opacity .18s ease-out,transform .24s var(--saida),visibility 0s}
+.gx-volta:active{transform:scale(.96)}
+.galaxia.pers-on .gx-volta{display:none!important}
+@media (prefers-reduced-motion:reduce){.gx-volta,.gx-volta.viva{transition:none}}
 
 /* entrada escalonada dos planetas: 30ms entre eles = lê como "abriu" */
 @keyframes entraPl{from{opacity:0;transform:scale(.88)}to{opacity:1;transform:none}}
@@ -13789,6 +13846,7 @@ html.og-capa-boot body::after{content:'';position:fixed;inset:0;z-index:2002;bac
   <div class="gx-medidor" id="medidor"></div>
   <div class="gx-dica" id="gxDica"></div>
   <div class="det" id="det"></div>
+  <div class="gx-prat" id="gxPrat" role="group" aria-label="Seus mundos"></div>
   <div class="gx-pers-mao" id="gxPersMao" hidden aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11V4.5a1.5 1.5 0 0 1 3 0V10l.6-.1a1.5 1.5 0 0 1 2.9.4v.4a1.5 1.5 0 0 1 2.8.6v.6a1.4 1.4 0 0 1 2.7.6V16a6 6 0 0 1-6 6h-1.5a6 6 0 0 1-4.6-2.2L5.6 15.6a1.5 1.5 0 0 1 2.2-2L9 14.8z"/></svg><span></span></div>
   <div class="gx-exemplo" id="gxExemplo" hidden role="status"></div>
   <div class="gx-guia" id="gxGuia" hidden role="status" aria-live="polite"><small id="ggN"></small><p id="ggT"></p><button type="button" id="ggPula"></button></div>
@@ -13832,7 +13890,7 @@ window.eldDetect=function(text){
 
 <script>
 // ── VERSÃO — bump manual a cada commit relevante (formato ano.mês.dia.sequência) ──
-const VOX_VERSION = '2026.12.28.9';
+const VOX_VERSION = '2026.12.30.1';
 
 // ── WORLDS — espaços de trabalho separados ────────────────────────────────
 // Cada World tem as PRÓPRIAS pastas, notas, calendário e etiquetas. O que
@@ -17788,6 +17846,7 @@ let I18N_EN={
 "{n} da lixeira vai junto, ainda na lixeira":"{n} from the trash comes along, still in the trash",
 "1 igual virou uma só.":"1 identical one became one.",
 "igual":"identical",
+"Última: {x}":"Latest: {x}",
   // [EQUIPE B] traduções novas entram ACIMA desta linha
 // ── separador entre as equipes: não apagar, não escrever aqui ──
 "Falta a sua chave de transcrição. Coloque nas Configurações e toque de novo.":"Your transcription key is missing. Add it in Settings and tap again.",
@@ -36298,6 +36357,9 @@ function _ptcEsperando(){return _ptcPrimeiro>0&&(Date.now()-_ptcPrimeiro)<PTC_JA
 function _ptcTouchStart(e){
   if(!_isSheetViewport())return;
   if(viewMode==='doc')return; // só Lista/Masonry — Documento tem seu próprio gesto (4a)
+  /* 29/12/2026: com o céu dos Mundos aberto por cima, puxar o céu pra baixo criava
+     cards vazios no Mural escondido atrás dele */
+  if(document.getElementById('galaxia')?.classList.contains('on'))return;
   if(window.scrollY!==0)return;
   if(e.touches.length!==1)return;
   _ptcStartY=e.touches[0].clientY;_ptcArmed=false;
@@ -66909,6 +66971,26 @@ function _mundosMontar(){
   ativoId=_mundoAtivo;
   return worlds;
 }
+/* O que o mundo conta quando a pessoa chega perto. Mundo trancado não conta nada. */
+function _notaUltima(l){
+  var m=null,mt=-1;(l||[]).forEach(function(n){if(!n||n.del||n.arch)return;var x=+new Date(n.dt||0)||0;if(x>mt){mt=x;m=n}});
+  if(!m)return '';
+  var tx=String(m.text||'').slice(0,600);try{tx=_textoLimpo(tx)}catch(e){}
+  tx=(tx.split('\n').map(function(x){return x.trim()}).filter(Boolean)[0]||'').replace(/\s+/g,' ');
+  return tx.length>26?tx.slice(0,25).trim()+'…':tx;
+}
+function _mundoConta(w){
+  if(w.sug||w.fantasma||w.del||w.notas===null||w.notas<0)return null;
+  var at=w.id===ativoId;
+  if(w.trancado&&!(at&&typeof _cofreChave!=='undefined'&&_cofreChave))return null;
+  if(!w._pastas){
+    var fs=[];try{fs=at?folders:JSON.parse(VOX_LS.get('vox_folders'+_mundoSufixo(w.id))||'[]')}catch(e){}
+    fs=(fs||[]).filter(function(f){return f&&f.name&&!f.del});
+    w._pastas=fs.filter(function(f){return !f.parentId}).map(function(f){return {n:String(f.name),c:f.color}});
+  }
+  if(at&&w._ult===undefined)w._ult=_notaUltima(_historyCache);
+  return {linha:(w.notas===1?t('1 nota'):t('{n} notas').replace('{n}',w.notas))+(w.pastas?' · '+w.pastas+' '+t(w.pastas===1?'pasta':'pastas'):''),ult:w._ult||'',pastas:w._pastas};
+}
 // A contagem de notas dos outros Worlds: uma leitura por World, e repinta
 // quando chega. Se falhar, a ficha simplesmente não mostra o número — melhor
 // que mostrar um número errado.
@@ -66922,7 +67004,7 @@ function _mundosContar(){
     if(w.notas!==null)return;
     // '!' na frente = chave crua, sem o desvio por World (ver _mundoChave).
     idbGet('!vox_history'+_mundoSufixo(w.id)).then(function(h){
-      w.notas=(h&&h.length)||0;
+      w.notas=(h&&h.length)||0;w._ult=Array.isArray(h)?_notaUltima(h):'';camSuja=true;
       var v=(w.notas===0&&w.pastas===0);
       if(v!==w.vazio){
         w.vazio=v;
@@ -66970,7 +67052,8 @@ function todos(){return worlds.concat([NOVO]);}
    Câmera — mesma ideia da Órbita (_orbCamX/_orbCamS/_orbEnquadrar),
    com uma dimensão a mais: em vez de arrastar o plano, gira a câmera.
    ============================================================ */
-var cam={yaw:0,pitch:0,dolly:0};
+var cam={yaw:0,pitch:0,dolly:0,px:0,py:0};   // px/py: o céu puxado de lado pela pinça
+var panFit={x:0,y:0,s:1};                         // o centro medido pelo _conferirNaTela
 var alvo=null;            // {yaw,pitch,dolly,t0,dur,de:{...}} enquanto anima
 var vel={yaw:0,pitch:0};  // inércia
 var camSuja=true;
@@ -66985,22 +67068,53 @@ function _ladoDoGiro(){return Math.cos(cam.pitch*Math.PI/180)<0?-1:1}
 /* o mesmo ângulo, escrito a no máximo meia volta do destino: enquadrar pega o
    caminho curto em vez de desfazer todas as voltas */
 function _voltaCurta(a,p){return p+((a-p+180)%360+360)%360-180}
-/* O conjunto não mora no eixo do giro: passando dos 34° ele descia pra trás da
-   ficha. Aqui ele volta pra altura do repouso. Até 34° não muda nada. */
-function _alturaDoGiro(){
-  var peso=Math.max(0,Math.min(1,(Math.abs(_voltaCurta(cam.pitch,0))-34)/40));if(!peso)return 0;
-  var lista=todos(),a0=1e9,a1=-1e9,b0=1e9,b1=-1e9,i;
-  for(i=0;i<lista.length;i++){var q=lista[i].pos;if(!q)continue;var y=q[1]*ky,v=paraCamera({x:q[0]*kx,y:y,z:q[2]*kz}).y;
-    if(y<a0)a0=y;if(y>a1)a1=y;if(v<b0)b0=v;if(v>b1)b1=v}
-  return a1<a0?0:peso*((a0+a1)-(b0+b1))/2;
+/* O conjunto não mora no eixo do giro: girando, os planetas saíam pela lateral, iam
+   pra trás do título e da ficha, e parecia trava (Rafa, 30/12). Aqui o céu gira em
+   volta do MEIO dos planetas e encolhe só o que faltar pra caberem todos. De frente
+   a conta dá zero: nada muda no repouso. giroPeso sai de cena quando a câmera mira um
+   planeta (ele tem que ficar no meio) e volta aos poucos quando a pessoa gira. */
+var giro={x:0,y:0,z:0,m:1},giroPeso=1;
+function _giroCaixa(L,ox,oy,oz){
+  var x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,i;
+  for(i=0;i<L.length;i++){var q=L[i],k=PERSP/Math.max(60,PERSP-q.z-oz-dollyBase),x=(q.x+ox)*k,y=(q.y+oy)*k,r=q.r*k;
+    if(x-r<x0)x0=x-r;if(x+r>x1)x1=x+r;if(y-r<y0)y0=y-r;if(y+r>y1)y1=y+r}
+  return {cx:(x0+x1)/2,cy:(y0+y1)/2,w:x1-x0,h:y1-y0};
+}
+function _giroCalc(){
+  giro.x=giro.y=giro.z=0;giro.m=1;
+  if(giroPeso<=0||(Math.abs(_voltaCurta(cam.yaw,0))<.01&&Math.abs(_voltaCurta(cam.pitch,0))<.01))return;
+  var lista=todos(),A=[],B=[],c={x:0,y:0,z:0},i,a0=[1e9,1e9,1e9],a1=[-1e9,-1e9,-1e9];
+  for(i=0;i<lista.length;i++){var w=lista[i],q=w.pos;if(!q||(w._pw&&w._pw.classList.contains('gx-oculto')))continue;
+    var v={x:q[0]*kx,y:q[1]*ky,z:q[2]*kz,r:w.r*kr},g=paraCamera(v);g.r=v.r;A.push(v);B.push(g);
+    [v.x,v.y,v.z].forEach(function(n,j){if(n<a0[j])a0[j]=n;if(n>a1[j])a1[j]=n})}
+  if(!A.length)return;
+  c={x:(a0[0]+a1[0])/2,y:(a0[1]+a1[1])/2,z:(a0[2]+a1[2])/2};
+  var rc=paraCamera(c),ox=c.x-rc.x,oy=c.y-rc.y,oz=c.z-rc.z,frente=_giroCaixa(A,0,0,0),kc=_kDe(c.z,dollyBase),b;
+  for(i=0;i<2;i++){b=_giroCaixa(B,ox,oy,oz);ox+=(frente.cx-b.cx)/kc;oy+=(frente.cy-b.cy)/kc}
+  b=_giroCaixa(B,ox,oy,oz);
+  var f=_giroFaixa||(_giroFaixa=_faixaLivre()),lw=Math.max(frente.w,f.larg*.97/panFit.s),lh=Math.max(frente.h,f.alt*.97/panFit.s);
+  var p=giroPeso;giro.x=ox*p;giro.y=oy*p;giro.z=oz*p;giro.m=1+(Math.min(1,lw/b.w,lh/b.h)-1)*p;
+}
+var _giroFaixa=null;   /* medir a tela a cada quadro custa caro: vale até o próximo enquadramento */
+/* a perspectiva, feita aqui: cada planeta vira um lugar e um tamanho na tela */
+function _projetar(){
+  var els=orbe.children,s=panFit.s*giro.m,X=panFit.x+cam.px,Y=panFit.y+cam.py,i;
+  for(i=0;i<els.length;i++){
+    var st=els[i].style,v=paraCamera({x:parseFloat(st.getPropertyValue('--x'))||0,y:parseFloat(st.getPropertyValue('--y'))||0,z:parseFloat(st.getPropertyValue('--z'))||0});
+    /* quem já passou da câmera está invisível: não vira uma camada gigante à toa */
+    var z=v.z+giro.z,k=Math.min(PERSP/160,_kDe(z,cam.dolly));
+    st.transform='translate('+((X+s*(v.x+giro.x))*k).toFixed(2)+'px,'+((Y+s*(v.y+giro.y))*k).toFixed(2)+'px) scale('+(s*k).toFixed(4)+')';
+    st.zIndex=5000+Math.round(z);
+  }
 }
 function aplicarCam(){
-  orbe.style.setProperty('--giroy',_alturaDoGiro().toFixed(1)+'px');
+  _giroCalc();
   orbe.style.setProperty('--yaw',cam.yaw.toFixed(2)+'deg');
   orbe.style.setProperty('--pitch',cam.pitch.toFixed(2)+'deg');
-  orbe.style.setProperty('--dolly',cam.dolly.toFixed(1)+'px');
-  var longe=(Math.abs(_voltaCurta(cam.yaw,0))>14||Math.abs(_voltaCurta(cam.pitch,0))>9||Math.abs(cam.dolly-dollyBase)>60);
+  _projetar();
+  var longe=(Math.abs(_voltaCurta(cam.yaw,0))>14||Math.abs(_voltaCurta(cam.pitch,0))>9||Math.abs(cam.dolly-dollyBase)>60||Math.abs(cam.px)+Math.abs(cam.py)>24);
   btEnq.classList.toggle('viva',longe);
+  var vt=document.getElementById('gxVolta');if(vt)vt.classList.toggle('viva',longe&&!alvo);
 }
 function rotY(v,a){var c=Math.cos(a),s=Math.sin(a);return {x:v.x*c+v.z*s,y:v.y,z:-v.x*s+v.z*c};}
 function rotX(v,a){var c=Math.cos(a),s=Math.sin(a);return {x:v.x,y:v.y*c-v.z*s,z:v.y*s+v.z*c};}
@@ -67031,15 +67145,170 @@ function iluminar(){
     }
     /* névoa por distância: quanto mais fundo, mais azul e mais apagado */
     var p=paraCamera({x:w.pos[0]*kx,y:w.pos[1]*ky,z:w.pos[2]*kz});
-    var zc=p.z+cam.dolly;
+    var zc=p.z+giro.z+cam.dolly;
     var d=Math.max(0,Math.min(1,(-zc-40)/620));
     el.style.setProperty('--dim',(d*0.5).toFixed(3));
-    /* k = o quanto a perspectiva amplia este planeta. Acima de 1 ele esta
-       na frente do plano da tela; o rotulo desfaz so essa parte. */
     if(w._pw)w._pw.classList.toggle('mz-atras',zc>PERSP-170);   // plano 43, A1: passou da câmera
-    var k=PERSP/Math.max(60,PERSP-zc);
-    el.style.setProperty('--nesc',(k>1?1/k:1).toFixed(3));
   }
+}
+
+/* ---------- os nomes, como num mapa ----------
+   Mede cada planeta NA TELA (vale em qualquer motor) e põe o nome por cima:
+   nunca menor que NOME_MIN, crescendo devagar quando o planeta cresce. Se dois
+   nomes se atropelam, ganha o escolhido, depois o mundo em que a pessoa está,
+   depois o planeta maior; o outro tenta ficar em cima do planeta dele e, sem
+   lugar, some até haver espaço (aproximar ou girar traz de volta). */
+var NOME_MIN=13,NOME_MAX=22,_nomesEl=null,_gn={};
+/* Mapa que revela: só o planeta mais perto do meio conta mais, senão o céu vira
+   uma parede de texto. 1 = notas e pastas · 2 = a última nota · 3 = as pastas em
+   volta, como luas. Os degraus valem pelo tamanho na tela, e nunca no repouso. */
+var _revela={id:null,niv:0},_luas=[],_revFoco=false;
+function _revelaNivel(itens,mx,my){
+  var q=null,b=-1e9,i;
+  for(i=0;i<itens.length;i++){var it=itens[i];if(it.fora||it.apagado||it.w.sug||it.w.fantasma||it.w.del)continue;
+    var n=it.d*.5-Math.hypot(it.x-mx,it.y-my)+(it.w.id===_revela.id?18:0);if(n>b){b=n;q=it}}
+  var niv=0,c=q&&_mundoConta(q.w);
+  if(c){var ini=_tamRepouso(q.w),ant=_revela.id===q.w.id?_revela.niv:0;
+    [[88,1.25],[124,1.7],[166,2.2]].forEach(function(p,j){if(q.d>Math.max(p[0],ini*p[1])*(ant>j?.95:1))niv=j+1})}
+  var sobe=q&&_revela.id===q.w.id&&niv>_revela.niv||!!(q&&_revela.id!==q.w.id&&niv);
+  _revela={id:q?q.w.id:null,niv:niv};
+  if(!niv)return;
+  var h='',ficha=q.w.id===selId&&det.classList.contains('on')&&!galaxia.classList.contains('rec-det');
+  if(!ficha)h='<small class="gm">'+esc(c.linha)+'</small>';           /* com a ficha aberta, o número já está nela */
+  if(niv>1&&c.ult)h+='<small class="gm u">'+esc(t('Última: {x}').replace('{x}',c.ult))+'</small>';
+  if(sobe)h=h.replace(/class="gm( u)?"(?![\s\S]*class="gm)/,'class="gm$1 sobe"');
+  q.mais=h;q.chave=niv+(ficha?'f':'')+c.linha+c.ult;q.luas=niv>2?c.pastas:null;return q;
+}
+function _luasPoe(q,caixas,W0,topo,fim){
+  var L=q&&q.luas||[],i,j,postas=0,usados={},ANG=[-125,-55,180,0,-90,125,55];
+  function chip(u,n,c){if(u.txt!==n){u.txt=n;u.el.lastChild.textContent=n;u.w=u.el.offsetWidth;u.h=u.el.offsetHeight}u.el.firstChild.style.background=safeColor(c||'#8fb0c9')}
+  function por(u){
+    var R=q.d/2+16,ord=(u.ang!==undefined?[u.ang]:[]).concat(ANG);
+    for(var o=0;o<ord.length;o++){
+      var g=ord[o];if(usados[g])continue;var a=g*Math.PI/180;
+      var x=Math.max(u.w/2+6,Math.min(W0-u.w/2-6,q.x+Math.cos(a)*(R+u.w*.3))),y=Math.max(topo+u.h/2,Math.min(fim-u.h/2,q.y+Math.sin(a)*R));
+      var bx=[x-u.w/2-3,y-u.h/2-3,x+u.w/2+3,y+u.h/2+3],ok=true;
+      for(j=0;j<caixas.length;j++){var c=caixas[j];if(bx[0]<c[2]&&bx[2]>c[0]&&bx[1]<c[3]&&bx[3]>c[1]){ok=false;break}}
+      if(ok){usados[g]=1;u.ang=g;caixas.push(bx);u.el.style.transform='translate('+(x-u.w/2).toFixed(1)+'px,'+(y-u.h/2).toFixed(1)+'px)';return true}
+    }
+    return false;
+  }
+  if(L.length)while(_luas.length<5){var e=document.createElement('div');e.className='gl';e.innerHTML='<i></i><span></span>';_nomesEl.appendChild(e);_luas.push({el:e})}
+  for(i=0;i<_luas.length;i++){
+    var u=_luas[i],ok=false;
+    if(i<4){if(L[i]){chip(u,L[i].n,L[i].c);ok=por(u);if(ok)postas++}}
+    else if(L.length>postas&&postas){chip(u,'+'+(L.length-postas),'#8fa3c4');ok=por(u)}
+    var op=ok?1:0;if(u.op!==op){u.op=op;u.el.style.opacity=op}
+  }
+}
+function _nomeTam(d,sel){return Math.round(Math.max(NOME_MIN,Math.min(NOME_MAX,NOME_MIN+3*Math.log(Math.max(1,d)/40)/Math.LN2))*2)/2+(sel?2:0)}   /* 40px→13, 80→16, 160→19, 320→22 */
+function rotular(){
+  if(!aberta)return;
+  if(!_nomesEl){_nomesEl=document.createElement('div');_nomesEl.className='gx-nomes';_nomesEl.setAttribute('aria-hidden','true');cena.appendChild(_nomesEl)}
+  var lista=todos(),cr=cena.getBoundingClientRect(),gs=cr.width/(cena.offsetWidth||1)||1,W0=cena.offsetWidth,itens=[],caixas=[],vivos={},i,j,g;
+  var fim=cena.offsetHeight-8,topo=mob?52:58;
+  if(det.classList.contains('on')&&mob)fim=(det.getBoundingClientRect().top-cr.top)/gs-6;
+  /* primeiro só leituras */
+  var grs=orbe.querySelectorAll('.gx-gnome button'),grm=[];
+  for(i=0;i<grs.length;i++){var b=grs[i].getBoundingClientRect(),at=parseFloat(grs[i].style.getPropertyValue('--gs'))||1;grm.push({w:b.width/gs/at,x:(b.left+b.width/2-cr.left)/gs,y:(b.top+b.height/2-cr.top)/gs,lw:grs[i].offsetWidth,lh:grs[i].offsetHeight})}
+  for(i=0;i<lista.length;i++){
+    var w=lista[i];if(!w._pw||!w._el)continue;
+    var q=w._el.getBoundingClientRect(),cl=w._pw.classList,src=w._el.querySelector('.pnome');if(!src)continue;
+    var fora=cl.contains('mz-atras')||cl.contains('gx-oculto');
+    itens.push({w:w,src:src,txt:src.textContent,d:q.width/gs,x:(q.left+q.width/2-cr.left)/gs,y:(q.top+q.height/2-cr.top)/gs,fora:fora,sel:w.id===selId,apagado:cl.contains('fora'),
+      classe:'gn'+(w.id===selId?' sel':'')+(w.fantasma?' novo':'')+(cl.contains('frio')?' frio':'')});
+  }
+  /* quem beliscou manda: conta o planeta debaixo dos dedos, não o do meio */
+  var rev=_revelaNivel(itens,_revFoco?W0/2+focoZ.x:W0/2,_revFoco?cena.offsetHeight/2+focoZ.y:(topo+fim)/2);
+  /* o nome do grupo também tem tamanho mínimo, e é um botão: ele tem prioridade */
+  for(i=0;i<grs.length;i++){
+    g=grm[i];if(!g.lw||!g.w)continue;
+    var s=g.w/g.lw,quer=Math.max(12.5,Math.min(16,12.5*s))/12.5;
+    grs[i].style.setProperty('--gs',(quer/s).toFixed(3));
+    caixas.push([g.x-g.lw*quer/2,g.y-g.lh*quer/2,g.x+g.lw*quer/2,g.y+g.lh*quer/2]);
+  }
+  for(i=0;i<itens.length;i++){
+    var it=itens[i],n=_gn[it.w.id];vivos[it.w.id]=1;
+    if(!n){n=_gn[it.w.id]={el:document.createElement('div'),txt:null,ve:false,cima:false};_nomesEl.appendChild(n.el)}
+    if(n.classe!==it.classe){n.el.className=n.classe=it.classe;n.w=0}
+    var chv=it.txt+(it.mais?'\u0001'+it.chave:'');
+    if(n.txt!==chv){n.el.innerHTML=it.src.innerHTML+(it.mais||'');n.txt=chv;n.w=0}
+    it.n=n;it.px=_nomeTam(it.d,it.sel);
+    it.peso=(it.sel?1e6:0)+(it.mais?5e5:0)+(it.w.id===ativoId?1e5:0)+it.d*(n.ve?1.25:1);
+  }
+  for(i=0;i<itens.length;i++){n=itens[i].n;if(!n.w){n.el.style.fontSize='13px';n.px=13;n.w=n.el.offsetWidth/13;n.h=n.el.offsetHeight/13}}
+  itens.sort(function(a,b){return b.peso-a.peso});
+  /* o Espelho mora no canto do céu: nome nenhum por cima dele */
+  var ez=_caixaEspelho();if(ez)caixas.push([(ez.left-cr.left)/gs,(ez.top-cr.top)/gs,(ez.right-cr.left)/gs,(ez.bottom-cr.top)/gs]);
+  var vb=document.getElementById('gxVolta');if(vb&&vb.classList.contains('viva')){vb=vb.getBoundingClientRect();if(vb.width)caixas.push([(vb.left-cr.left)/gs,(vb.top-cr.top)/gs,(vb.right-cr.left)/gs,(vb.bottom-cr.top)/gs])}
+  /* com o céu parado, o nome prefere o lado que não cobre outro planeta; durante o gesto ele não troca de lado */
+  var parado=!arrastando&&!alvo&&Math.abs(vel.yaw)+Math.abs(vel.pitch)<.1&&Math.abs(velZoom)<=.6;
+  for(i=0;i<itens.length;i++){
+    it=itens[i];n=it.n;var eraCima=n.cima,lw=n.w*it.px,lh=n.h*it.px,r=it.d/2,folga=n.ve?0:5,ok=false;
+    if(!it.fora&&it.x>-r&&it.x<W0+r&&it.y+r>topo&&it.y-r<fim){
+      var x=Math.max(lw/2+6,Math.min(W0-lw/2-6,it.x)),emb=Math.min(it.y+r+(it.sel?r*.2+4:6),fim-lh),cim=Math.max(it.y-r-(it.sel?r*.2+4:5)-lh,topo);
+      var ops=n.cima?[cim,emb]:[emb,cim];
+      if(parado){var cobre=function(yy){var t=0;for(var m=0;m<itens.length;m++){var o=itens[m];if(o===it||o.fora)continue;var rr=o.d/2*(o.sel?1.3:1),ox=Math.max(0,Math.abs(o.x-x)-lw/2),oy=Math.max(0,Math.abs(o.y-yy-lh/2)-lh/2);if(ox*ox+oy*oy<rr*rr)t++}return t};
+        var ce=cobre(emb),cc=cobre(cim);ops=cc<ce?[cim,emb]:[emb,cim]}
+      /* nem embaixo nem em cima: tenta dos lados do planeta */
+      var xs=[x,x,it.x+r+lw/2+7,it.x-r-lw/2-7];ops.push(it.y-lh/2,it.y-lh/2);
+      for(j=0;j<4&&!ok;j++){
+        var y=ops[j];x=xs[j];if(j>1&&(x-lw/2<6||x+lw/2>W0-6||y<topo||y+lh>fim))continue;
+        var bx=[x-lw/2-3-folga,y-1-folga,x+lw/2+3+folga,y+lh+1+folga];ok=true;
+        for(g=0;g<caixas.length;g++){var k=caixas[g];if(bx[0]<k[2]&&bx[2]>k[0]&&bx[1]<k[3]&&bx[3]>k[1]){ok=false;break}}
+        if(ok){n.cima=(y===cim);n.cx=x;n.cy=y;n.lw=lw;n.lh=lh;caixas.push([x-lw/2-3,y-1,x+lw/2+3,y+lh+1])}
+      }
+    }
+    if(ok){
+      if(n.ve&&eraCima!==n.cima&&!quieto&&n.el.animate)n.el.animate([{opacity:0},{opacity:1}],{duration:200,easing:'ease-out'});
+      if(n.px!==it.px){n.el.style.fontSize=it.px+'px';n.px=it.px}
+      n.el.style.transform='translate('+(x-lw/2).toFixed(1)+'px,'+n.cy.toFixed(1)+'px)';
+    }
+    var op=ok?(it.apagado?.25:1):0;if(n.op!==op){n.el.style.opacity=op;n.op=op}
+    n.ve=ok;
+    if(it===rev)_luasPoe(rev,caixas,W0,topo,fim);
+    /* nome de vizinho não se escreve por cima do planeta que a pessoa está olhando */
+    if((it.sel||it===rev)&&it.d>90&&!it.fora)caixas.push([it.x-r*.72,it.y-r*.72,it.x+r*.72,it.y+r*.72]);
+  }
+  if(!rev)_luasPoe(null,caixas,W0,topo,fim);
+  for(var id in _gn)if(!vivos[id]){_gn[id].el.remove();delete _gn[id]}
+}
+function _caixaEspelho(){var e=document.getElementById('espAstro');if(!e)return null;var r=e.getBoundingClientRect();return r.width?r:null}
+/* O dedo é maior que um planeta de 30px: vale tocar no nome, ou pertinho. */
+function _planetaPerto(X,Y){
+  var cr=cena.getBoundingClientRect(),x=X-cr.left,y=Y-cr.top,lista=todos(),melhor=null,md=1e9,i;
+  for(i=0;i<lista.length;i++){
+    var w=lista[i],n=_gn[w.id];if(!w._pw||!w._el||w._pw.classList.contains('mz-atras')||w._pw.classList.contains('gx-oculto'))continue;
+    if(n&&n.ve&&Math.abs(x-n.cx)<n.lw/2+6&&y>n.cy-5&&y<n.cy+n.lh+7)return w.id;
+    var q=w._el.getBoundingClientRect(),d=Math.hypot(X-q.left-q.width/2,Y-q.top-q.height/2);
+    if(d<Math.max(q.width/2+6,24)&&d<md){md=d;melhor=w.id}
+  }
+  return melhor;
+}
+/* ---------- aproximar do ponto entre os dedos ----------
+   Antes o zoom ia sempre pro meio da tela e o planeta que a pessoa mirava
+   fugia pela borda. Aqui o céu desliza junto, e o que está sob os dedos fica
+   sob os dedos. (fx,fy) = ponto a partir do meio da cena; z = profundidade
+   do planeta mirado. Afastando até o começo, o deslize se desfaz sozinho. */
+var velZoom=0,focoZ={x:0,y:0,z:0};
+function _kDe(z,dolly){return PERSP/Math.max(60,PERSP-z-dolly)}
+function _limitaPan(){var lx=cena.offsetWidth*.8,ly=cena.offsetHeight*.6;cam.px=Math.max(-lx,Math.min(lx,cam.px));cam.py=Math.max(-ly,Math.min(ly,cam.py))}
+function zoomEm(nd,fx,fy,z){
+  nd=Math.max(_mzMin(),Math.min(_mzMax(),nd));
+  if(nd>cam.dolly){
+    var a=1/_kDe(z,Math.max(dollyBase,cam.dolly)),b=1/_kDe(z,Math.max(dollyBase,nd));
+    cam.px+=fx*(b-a);cam.py+=fy*(b-a);
+  }else if(nd<cam.dolly){
+    var volta=cam.dolly>dollyBase?Math.max(0,nd-dollyBase)/(cam.dolly-dollyBase):.9;cam.px*=volta;cam.py*=volta;
+  }
+  cam.dolly=nd;_limitaPan();
+}
+function _focoEm(X,Y){
+  var cr=cena.getBoundingClientRect(),lista=todos(),md=1e9,i;
+  focoZ={x:X-cr.left-cr.width/2,y:Y-cr.top-cr.height/2,z:0};_revFoco=true;
+  for(i=0;i<lista.length;i++){var w=lista[i];if(!w._el||!w.pos||w._pw.classList.contains('mz-atras'))continue;
+    var q=w._el.getBoundingClientRect(),d=Math.hypot(X-q.left-q.width/2,Y-q.top-q.height/2);
+    if(d<md){md=d;focoZ.z=paraCamera({x:w.pos[0]*kx,y:w.pos[1]*ky,z:w.pos[2]*kz}).z+giro.z}}
 }
 
 /* ---------- enquadramento do conjunto ----------
@@ -67064,8 +67333,10 @@ function _mzMax(){return dollyBase+PERSP+900}
    por baixo do vidro, mas o toque ia pro botão da ficha. */
 function _faixaLivre(){
   var p=galaxia.getBoundingClientRect();
-  var gg=document.getElementById('gxGrupos'),gb=gg&&!gg.hidden?gg.getBoundingClientRect():null;
-  var topo=Math.max(mob?94:70,gb&&gb.height?gb.bottom-p.top+18:0), pe=p.height-(mob?232:222);
+  /* 29/12/2026: com a barra recolhida (como o céu sempre abre no celular) o lugar
+     dela continuava reservado, e os planetas ficavam espremidos na metade de baixo. */
+  var gg=document.getElementById('gxGrupos'),gb=gg&&!gg.hidden&&!galaxia.classList.contains('rec-topo')?gg.offsetTop+gg.offsetHeight:0;
+  var topo=Math.max(mob?104:70,gb?gb+18:0)+(mob?_topoExtra:0), pe=p.height-(mob?270+(galaxia.classList.contains('tem-prat')?30:0):222);
   return {larg:Math.max(140,p.width-(mob?26:56)),
           alt:Math.max(140,pe-topo),
           desvioX:0,
@@ -67112,18 +67383,30 @@ function _caixaMedida(){
     if(r.top<y0)y0=r.top; if(r.bottom>y1)y1=r.bottom;
   }
   if(!achou)return null;
+  /* o nome do grupo fica acima do cacho dele: também tem que caber */
+  if(mob)orbe.querySelectorAll('.gx-gnome button').forEach(function(b){var g=b.getBoundingClientRect();if(g.width)y0=Math.min(y0,(g.top+g.bottom)/2-15)});
   return {x0:x0,y0:y0,x1:x1,y1:y1,cx:(x0+x1)/2,cy:(y0+y1)/2,w:x1-x0,h:y1-y0};
 }
 function _conferirNaTela(){
+  _topoExtra=0;_conferirUma();
+  /* algum planeta nasceu atrás do Espelho? o conjunto desce só o necessário */
+  if(!mob)return;
+  for(var v=0;v<3;v++){
+    var e=_caixaEspelho();if(!e)return;var falta=0;
+    todos().forEach(function(w){if(!w._el)return;var r=w._el.getBoundingClientRect();if(r.right>e.left-4&&r.left<e.right&&r.top<e.bottom+4&&r.bottom>e.top)falta=Math.max(falta,e.bottom+6-r.top)});
+    if(!falta)return;_topoExtra+=falta;_conferirUma();
+  }
+}
+var _topoExtra=0;
+function _conferirUma(){
   /* Comeca sempre do zero: o ajuste e recalculado inteiro a cada montagem,
      em vez de somar em cima do anterior. Foi o que me mordeu na primeira
      versao -- ela encolhia o arranjo de verdade, e o "+" (que e o mesmo
      objeto entre uma abertura e outra) ia encolhendo sem parar. */
   var fit=1,panX=0,panY=0,i;
   function aplicar(){
-    orbe.style.setProperty('--fit',fit.toFixed(4));
-    orbe.style.setProperty('--panx',panX.toFixed(1)+'px');
-    orbe.style.setProperty('--pany',panY.toFixed(1)+'px');
+    panFit.x=panX;panFit.y=panY;panFit.s=fit;_giroFaixa=null;
+    _projetar();
   }
   aplicar();
   var p=galaxia.getBoundingClientRect(), f=_faixaLivre();
@@ -67133,6 +67416,8 @@ function _conferirNaTela(){
     /* 0.94 de folga: o rotulo do planeta fica FORA do retangulo do botao e e
        ele quem encosta na borda primeiro. */
     var sobra=Math.max(c.w/(f.larg*0.94),c.h/(f.alt*0.94));
+    /* sobrou céu no celular: o conjunto cresce até preencher (até 1,8×) */
+    if(mob&&i===0&&sobra<0.97){var cres=Math.min(1.8,1/sobra);fit*=cres;panX*=cres;panY*=cres;aplicar();c=_caixaMedida();if(!c)return;sobra=Math.max(c.w/(f.larg*0.94),c.h/(f.alt*0.94));}
     var cabe=(sobra<=1.005), centrado=(Math.abs(alvoX-c.cx)<2&&Math.abs(alvoY-c.cy)<2);
     if(cabe&&centrado)return;
     if(!cabe){
@@ -67155,7 +67440,7 @@ function _enquadrarConjunto(){
      o botão sumir atrás da ficha. */
   /* com grupos (plano 42), cada grupo vira um cacho; sem grupo, a espiral de sempre */
   var arr=null;try{arr=VoxPlanetas.arranjo(lista)}catch(e){}
-  for(i=0;i<lista.length;i++)lista[i].pos=(arr&&arr[lista[i].id])?arr[lista[i].id].slice():(lista[i].id==='__novo__'?[0,240,120]:_mundoPos(lista[i].i));
+  for(i=0;i<lista.length;i++)lista[i].pos=(arr&&arr[lista[i].id])?arr[lista[i].id].slice():(lista[i].id==='__novo__'?(mob&&lista.length>7?[70,400,120]:[0,240,120]):_mundoPos(lista[i].i));
   dollyBase=0;
   for(j=0;j<6;j++){
     var c=_caixaProjetada(lista,dollyBase);
@@ -67177,9 +67462,8 @@ function _enquadrarConjunto(){
 function escalar(){
   var w=galaxia.getBoundingClientRect().width||980;
   var u=Math.max(0,Math.min(1,(w-360)/620));
-  kx=0.50+u*0.50; ky=0.62+u*0.38; kz=0.80+u*0.20; kr=0.60+u*0.40;
+  kx=0.50+u*0.50; ky=0.95+u*(1-0.95); kz=0.80+u*0.20; kr=0.72+u*(1-0.72);   /* no celular em pé o céu é alto: o arranjo usa a altura */
   PERSP=Math.round(720+u*180);
-  cena.style.setProperty('--persp',PERSP+'px');
 }
 /* muda a posição dos planetas SEM recriar os nós: o que continua existindo
    desliza, não pisca. Só acontece ao redimensionar, nunca por quadro. */
@@ -67415,6 +67699,7 @@ function laco(now){
     cam.yaw=alvo.de.yaw+(alvo.yaw-alvo.de.yaw)*e;
     cam.pitch=alvo.de.pitch+(alvo.pitch-alvo.de.pitch)*e;
     cam.dolly=alvo.de.dolly+(alvo.dolly-alvo.de.dolly)*e;
+    cam.px=alvo.de.px+(alvo.px-alvo.de.px)*e;cam.py=alvo.de.py+(alvo.py-alvo.de.py)*e;giroPeso=alvo.de.gp+(alvo.gp-alvo.de.gp)*e;
     mexeu=true;
     if(k>=1){var fim=alvo.fim;alvo=null;if(fim)fim();}
   }else if(!arrastando&&(Math.abs(vel.yaw)>0.012||Math.abs(vel.pitch)>0.012)){
@@ -67422,8 +67707,11 @@ function laco(now){
     vel.yaw*=0.93;vel.pitch*=0.93;
     mexeu=true;
   }
+  if(prat.dona&&!alvo){_pratGuia(now);mexeu=true}
+  /* a pinça solta no embalo ainda anda um tico, como as fotos do celular */
+  if(!alvo&&!arrastando&&Math.abs(velZoom)>0.6){zoomEm(cam.dolly+velZoom,focoZ.x,focoZ.y,focoZ.z);velZoom*=0.86;mexeu=true}
   if(camSuja){mexeu=true;camSuja=false;}
-  if(mexeu){aplicarCam();iluminar();}
+  if(mexeu){aplicarCam();iluminar();rotular();}
 
   /* céu: 30 quadros por segundo bastam pra cintilação. Se a câmera não
      mexeu e não há cintilação, não redesenha nada. */
@@ -67431,9 +67719,9 @@ function laco(now){
   if(precisaCeu){desenharCeu(t);ultimoCeu=now;}
 
   fpsN++;
-  if(now-fpsT>500){fps=Math.round(fpsN*1000/(now-fpsT));fpsN=0;fpsT=now;pintarMedidor();}
+  if(now-fpsT>500){fps=Math.round(fpsN*1000/(now-fpsT));fpsN=0;fpsT=now;pintarMedidor();if(!mexeu)rotular();}
 
-  var precisaSeguir=aberta&&(!quieto||alvo||mexeu||arrastando||Math.abs(vel.yaw)>0.012);
+  var precisaSeguir=aberta&&(!quieto||alvo||mexeu||prat.dona||arrastando||Math.abs(vel.yaw)>0.012||Math.abs(velZoom)>0.6);
   if(precisaSeguir)rafId=requestAnimationFrame(laco);
 }
 function acordar(){if(aberta&&rafId===null)rafId=requestAnimationFrame(laco);}
@@ -67490,6 +67778,7 @@ function montar(){
       +'</button></div></div>';
   }
   orbe.innerHTML=h;
+  for(var gid in _gn)_gn[gid].txt=null;      /* os nomes se refazem com o texto novo */
   var els=orbe.querySelectorAll('.pw');
   for(i=0;i<els.length;i++){
     var id=els[i].getAttribute('data-id');
@@ -67506,6 +67795,7 @@ function montar(){
   var ne=document.getElementById('nEstrelas');if(ne)ne.textContent=Math.min(NEST,STARS.length);
   /* aparência de cada mundo (plano 42): o desenho entra dentro do .pin */
   try{VoxPlanetas.montou()}catch(e){}
+  _pratPinta();
   camSuja=true;
 }
 
@@ -68144,7 +68434,7 @@ function sugPinta(){var gal=$g('galaxia'),inp=$g('gxBusca');if(!gal||!inp)return
   inp.setAttribute('aria-expanded','true');inp.setAttribute('aria-activedescendant','gxSug'+(G.sugI||0))}
 function buscaFecha(){var b=$g('gxGrupos'),i=$g('gxBusca');G.busca='';G.sugI=0;if(i){i.value='';i.blur()}apagar();sugEsconde();if(b)b.classList.remove('busca-on')}
 function escolherMundo(w){if(!w)return;buscaFecha();selecionar(w.id,false);
-  enquadrarNo(w,(typeof mob!=='undefined'&&mob)?170:210,520,function(){pulsarMundo(w)});
+  enquadrarNo(w,'meio',520,function(){pulsarMundo(w)});
   try{if(navigator.vibrate)navigator.vibrate(8)}catch(_){}}
 function pulsarMundo(w){var el=w&&w._pw&&w._pw.querySelector('.pl');if(!el)return;var p=document.createElement('span');p.className='gx-pulso';p.setAttribute('aria-hidden','true');el.appendChild(p);setTimeout(function(){p.remove()},1300)}
 function verGrupo(g){G.grupoVisto=g||null;barra();som('sel');rearranjar()}
@@ -68294,7 +68584,7 @@ function grStore(){var o=null;try{o=JSON.parse(localStorage.getItem('vox_mundos_
 function grSalvar(o){try{localStorage.setItem('vox_mundos_grupos',JSON.stringify(o))}catch(e){}}
 var FORMA_NOME={trabalho:'roda',work:'roda',pessoal:'girassol',personal:'girassol',estudos:'orbitas',estudo:'orbitas',studies:'orbitas'};
 function formaDe(g){var f=grStore().forma[g];if(FORMAS.some(function(x){return x[0]===f}))return f;var p=FORMA_NOME[sem(g)];if(p)return p;var i=grupos().indexOf(g);return FORMAS[(i<0?0:i)%6][0]}
-function rearranjar(){if(typeof _enquadrarConjunto==='function'){_enquadrarConjunto();montar();alvo=null;vel.yaw=0;vel.pitch=0;cam.yaw=0;cam.pitch=0;cam.dolly=dollyBase;aplicarCam();if(typeof _conferirNaTela==='function')_conferirNaTela()}camSuja=true;acordar()}
+function rearranjar(){if(typeof _enquadrarConjunto==='function'){_enquadrarConjunto();montar();alvo=null;vel.yaw=0;vel.pitch=0;giroPeso=1;cam.yaw=0;cam.pitch=0;cam.px=0;cam.py=0;cam.dolly=dollyBase;aplicarCam();if(typeof _conferirNaTela==='function')_conferirNaTela()}camSuja=true;acordar()}
 function porForma(g,f){if(!g)return;var o=grStore();o.forma[g]=f;if(o.lista.indexOf(g)<0)o.lista.push(g);grSalvar(o);rearranjar();som('pop');pintaGaveta();centrar(80)}
 function formaSvg(f){var n=7,P=[],i,x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(i=0;i<n;i++){var p=posForma(f,n,i);P.push(p);x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}
   var W0=64,H0=44,k=Math.min((W0-12)/Math.max(1,x1-x0),(H0-12)/Math.max(1,y1-y0));
@@ -69188,7 +69478,7 @@ function salvarMundo(){
     /* troca o nome no planeta sem remontar o ceu: remontar faria tudo
        piscar por causa de duas palavras. */
     if(w._el){
-      var pn=w._el.querySelector('.pnome'); if(pn)pn.textContent=nome;
+      var pn=w._el.querySelector('.pnome'); if(pn){pn.textContent=nome;camSuja=true;acordar()}
       w._el.setAttribute('aria-label',nome);
     }
   }
@@ -69250,22 +69540,86 @@ function checaNome(){
   document.getElementById('btCriar').disabled=(v.length===0);
 }
 
+/* ---------- a prateleira ----------
+   Os mundos em fila, na altura do polegar. Deslizar a fila leva a câmera de um
+   planeta ao outro; o toque vai direto. "dona" = é ela quem manda na câmera agora;
+   qualquer gesto no céu, ou câmera automática, toma de volta. */
+var prat={el:document.getElementById('gxPrat'),dona:false,dedo:false,t:0,chave:''};
+function _pratLista(){return worlds.filter(function(w){return !w.sug&&!w.del&&!(w._pw&&w._pw.classList.contains('gx-oculto'))})}
+function _pratTem(){return galaxia.classList.contains('gx-toque')&&!_1aNoCeu()&&worlds.filter(function(w){return !w.sug&&!w.del}).length>2}
+function _pratPinta(){
+  galaxia.classList.toggle('tem-prat',_pratTem());
+  var L=_pratLista(),h=L.map(function(w){return '<button type="button" data-id="'+esc(w.id)+'"><i style="background:'+safeColor(_pratCor(w))+'"></i><span>'+esc(w.nome)+'</span></button>'}).join('');
+  if(h!==prat.chave){prat.chave=h;prat.el.innerHTML=h;prat.el.setAttribute('aria-label',t('Seus mundos'))}
+  _pratMarca(false);
+}
+function _pratCor(w){var c=w._el&&w._el.style.getPropertyValue('--c1').trim();return c||w.c[0]}
+function _pratMeio(b){return b.offsetLeft+b.offsetWidth/2-prat.el.clientWidth/2}
+function _pratMarca(liso){
+  var bs=prat.el.children,i;
+  for(i=0;i<bs.length;i++){var on=bs[i].getAttribute('data-id')===selId;bs[i].classList.toggle('on',on);
+    if(on)bs[i].setAttribute('aria-current','true');else bs[i].removeAttribute('aria-current');
+    if(on&&!prat.dona&&prat.el.clientWidth)prat.el.scrollTo({left:_pratMeio(bs[i]),behavior:liso&&!quieto?'smooth':'auto'})}
+}
+/* chamada pelo laço, a cada quadro, enquanto a prateleira manda */
+function _pratGuia(now){
+  _revFoco=false;
+  var bs=prat.el.children,n=bs.length;if(!n){prat.dona=false;return}
+  var x=prat.el.scrollLeft,i=0;while(i<n-1&&_pratMeio(bs[i+1])<=x)i++;
+  var c0=_pratMeio(bs[i]),f=i<n-1?Math.max(0,Math.min(1,(x-c0)/(_pratMeio(bs[i+1])-c0))):0;
+  var dist='meio',a=_miraDe(W(bs[i].getAttribute('data-id')),dist),b=i<n-1?_miraDe(W(bs[i+1].getAttribute('data-id')),dist):a;
+  var ty=a.y+(_voltaCurta(b.y,a.y)-a.y)*f,tp=a.p+(b.p-a.p)*f,td=a.d+(b.d-a.d)*f-110*Math.sin(f*Math.PI),e=quieto?1:.17;
+  cam.yaw=_voltaCurta(cam.yaw,ty);cam.pitch=_voltaCurta(cam.pitch,tp);
+  var falta=Math.abs(ty-cam.yaw)+Math.abs(tp-cam.pitch)+Math.abs(td-cam.dolly)/8;
+  cam.yaw+=(ty-cam.yaw)*e;cam.pitch+=(tp-cam.pitch)*e;cam.dolly+=(td-cam.dolly)*e;cam.px+=(a.px+(b.px-a.px)*f-cam.px)*e;cam.py+=(a.py+(b.py-a.py)*f-cam.py)*e;giroPeso*=1-e;
+  var id=bs[f>.5?i+1:i].getAttribute('data-id');
+  if(id!==selId){selecionar(id,false);try{navigator.vibrate&&navigator.vibrate(6)}catch(err){}}
+  if(falta<.15&&!prat.dedo&&now-prat.t>260)prat.dona=false;
+}
+(function(){
+  var e=prat.el;
+  function pega(){prat.dona=true;prat.t=performance.now();alvo=null;vel.yaw=0;vel.pitch=0;velZoom=0;acordar()}
+  e.addEventListener('touchstart',function(){prat.dedo=true},{passive:true});
+  ['touchend','touchcancel'].forEach(function(n){e.addEventListener(n,function(ev){if(!ev.touches.length){prat.dedo=false;prat.t=performance.now()}},{passive:true})});
+  e.addEventListener('wheel',pega,{passive:true});
+  /* só vira dona quando a fila anda DE FATO com o dedo nela: encostar não mexe no céu */
+  e.addEventListener('scroll',function(){if(prat.dedo||prat.dona)pega()},{passive:true});
+  e.addEventListener('click',function(ev){var b=ev.target.closest('button');if(!b)return;var id=b.getAttribute('data-id');
+    prat.dona=false;
+    /* aqui o segundo toque não entra no mundo: só mira de novo. Entrar é na ficha ou no planeta. */
+    if(id===selId)enquadrarNo(W(id),'meio',480);else selecionar(id,true)});
+})();
+
 /* ---------- selecionar / enquadrar / entrar ---------- */
-function irPara(y,p,d,dur,fim){
+function irPara(y,p,d,dur,fim,py,gp,px){
   cam.yaw=_voltaCurta(cam.yaw,y);cam.pitch=_voltaCurta(cam.pitch,p);
-  alvo={yaw:y,pitch:p,dolly:d,t0:performance.now(),dur:quieto?1:dur,
-        de:{yaw:cam.yaw,pitch:cam.pitch,dolly:cam.dolly},fim:fim};
-  vel.yaw=0;vel.pitch=0;
+  alvo={yaw:y,pitch:p,dolly:d,px:px||0,py:py||0,gp:gp===undefined?1:gp,t0:performance.now(),dur:quieto?1:dur,
+        de:{yaw:cam.yaw,pitch:cam.pitch,dolly:cam.dolly,px:cam.px,py:cam.py,gp:giroPeso},fim:fim};
+  vel.yaw=0;vel.pitch=0;velZoom=0;prat.dona=false;_revFoco=false;
   acordar();
 }
-function enquadrarNo(w,dist,dur,fim){
+/* pra onde a câmera olha quando mira um planeta */
+function _miraDe(w,dist){
   var x=w.pos[0]*kx, y=w.pos[1]*ky, z=w.pos[2]*kz;
   var yy=Math.atan2(-x,z)*180/Math.PI;
   var r=Math.sqrt(x*x+z*z);
   var pp=Math.atan2(-y,Math.max(40,r))*180/Math.PI;
   pp=Math.max(-34,Math.min(34,pp));
-  irPara(yy,pp,dist-r,dur,fim);
+  if(dist!=='meio')return {y:yy,p:pp,d:dist-r,px:0,py:0};
+  /* escolher um mundo: ele para no meio do céu LIVRE (acima da ficha), num tamanho
+     em que já dá pra ler a última nota. Antes subia pra trás do título. */
+  var a=yy*Math.PI/180,b=pp*Math.PI/180,v=rotX(rotY({x:x,y:y,z:z},a),b),R2=w.r*kr*2*panFit.s,H=cena.offsetHeight;
+  var pe=H,topo=64;if(mob&&det.classList.contains('on'))pe=Math.max(topo+150,H-_detAltura());
+  var quer=Math.min(Math.max(130,_tamRepouso(w)*1.8),(pe-topo)*.62),k=quer/R2;
+  return {y:yy,p:pp,d:PERSP-v.z-PERSP/k,px:-panFit.x-panFit.s*v.x,py:(mob?((topo+pe)/2-H/2-14)/k:0)-panFit.y-panFit.s*v.y};
 }
+function _tamRepouso(w){return w.r*kr*2*_kDe(w.pos[2]*kz,dollyBase)*panFit.s}
+/* do pé da tela até o alto da ficha; lida do layout, sem esperar a animação dela */
+function _detAltura(){
+  var alt=galaxia.classList.contains('rec-det')?Math.min(det.offsetHeight,parseFloat(galaxia.style.getPropertyValue('--det-fica'))||66):det.offsetHeight;
+  return alt+(galaxia.classList.contains('tem-prat')?64:10);
+}
+function enquadrarNo(w,dist,dur,fim){var m=_miraDe(w,dist);irPara(m.y,m.p,m.d,dur,fim,m.py,0,m.px);}
 /* Bug do iPhone (15/12/2026, relato do Rafa): com a ficha de baixo recolhida
    (a alça ⌄), tocar no "+" preenchia o formulário do mundo novo, mas a ficha
    continuava recolhida -- só o título à vista, o campo do nome sem aceitar
@@ -69286,12 +69640,12 @@ function selecionar(id,mover){
   selId=id;
   var els=orbe.querySelectorAll('.pw');
   for(var i=0;i<els.length;i++)els[i].classList.toggle('sel',els[i].getAttribute('data-id')===id);
-  pintarDet();
+  pintarDet();_pratMarca(true);
   if(id==='__novo__')_gxDetAbrir();
   try{VoxPlanetas.selecionou(id)}catch(e){}
   if(mover){
     var w=(id==='__novo__')?NOVO:W(id);
-    enquadrarNo(w,mob?150:190,480);
+    enquadrarNo(w,'meio',480);
   }
   camSuja=true;acordar();
 }
@@ -69503,12 +69857,12 @@ window.addEventListener('resize',function(){
        não cabiam e encolhia o arranjo, desfazendo o zoom (71px → 19px no
        teste). Mesmo cuidado do abrirGalaxia: mede com a câmera em repouso e
        devolve a câmera da pessoa depois. */
-    var camAntes={yaw:cam.yaw,pitch:cam.pitch};
+    var camAntes={yaw:cam.yaw,pitch:cam.pitch,px:cam.px,py:cam.py};
     reposicionar();
-    cam.yaw=0;cam.pitch=0;var dPessoa=soAltura?Math.max(_mzMin(),Math.min(_mzMax(),dollyBase+offZoom)):dollyBase;
+    cam.yaw=0;cam.pitch=0;cam.px=0;cam.py=0;var dPessoa=soAltura?Math.max(_mzMin(),Math.min(_mzMax(),dollyBase+offZoom)):dollyBase;
     cam.dolly=dollyBase;aplicarCam();
     _conferirNaTela();
-    if(soAltura){cam.yaw=camAntes.yaw;cam.pitch=camAntes.pitch}
+    if(soAltura){cam.yaw=camAntes.yaw;cam.pitch=camAntes.pitch;cam.px=camAntes.px;cam.py=camAntes.py}
     cam.dolly=dPessoa;aplicarCam();camSuja=true;acordar();
   },140);
 });
@@ -69521,6 +69875,8 @@ function _gxRecSinc(){
     var a=document.createElement('button');a.type='button';a.className='gx-alca';a.id='gxAlcaTopo';a.innerHTML=seta;
     var d=document.createElement('button');d.type='button';d.className='gx-alca';d.id='gxAlcaDet';d.innerHTML=seta.replace('6 15 12 9 18 15','6 9 12 15 18 9');
     galaxia.appendChild(a);galaxia.appendChild(d);
+    var v=document.createElement('button');v.type='button';v.className='gx-volta';v.id='gxVolta';v.textContent=t('Voltar pro centro');
+    v.addEventListener('click',function(e){e.stopPropagation();enquadrar()});galaxia.appendChild(v);
     a.addEventListener('click',function(e){e.stopPropagation();_gxRecAlterna('topo')});
     d.addEventListener('click',function(e){e.stopPropagation();_gxRecAlterna('det')});
     /* ficha recolhida: tocar na parte que aparece abre de novo */
@@ -69532,6 +69888,7 @@ function _gxRecSinc(){
   var r=_gxRecLer();
   galaxia.classList.toggle('rec-topo',toque&&!!r.topo);
   galaxia.classList.toggle('rec-det',toque&&!!r.det);
+  galaxia.classList.toggle('tem-prat',_pratTem());
   _gxRecPos();
 }
 /* a alça de cima fica logo abaixo da barra (aberta) ou logo abaixo do título
@@ -69566,6 +69923,7 @@ function _gxRecPos(){
     var visivel=recD?fv:altura;
     var bottomDet=parseFloat(getComputedStyle(det).bottom)||10;
     d.style.top='auto';d.style.bottom=Math.round(bottomDet+visivel-15)+'px';
+    var vt=document.getElementById('gxVolta');if(vt)vt.style.bottom=Math.round(bottomDet+visivel+(window.innerWidth<=640?10:-altura+4+(galaxia.classList.contains('tem-prat')?54:0)))+'px';
   }
   d.setAttribute('aria-expanded',String(!recD));
   d.title=recD?t('Mostrar o mundo'):t('Recolher o mundo');d.setAttribute('aria-label',d.title);
@@ -69575,6 +69933,12 @@ function _gxRecAlterna(qual){
   try{localStorage.setItem('vox_gx_recolhe',JSON.stringify(r))}catch(e){}
   try{if(navigator.vibrate)navigator.vibrate(8)}catch(e){}
   _gxRecSinc();
+  /* a barra de cima abriu: se a pessoa não tinha mexido no céu, ele desce e recua
+     um pouco pra nenhum planeta ficar atrás dela; recolheu, volta */
+  if(qual==='topo'&&mob&&Math.abs(_voltaCurta(cam.yaw,0))<2&&Math.abs(_voltaCurta(cam.pitch,0))<2){
+    var gb2=document.getElementById('gxGrupos'),desce=r.topo||!gb2?0:Math.max(0,gb2.offsetTop+gb2.offsetHeight-86);
+    irPara(0,0,dollyBase-desce*1.6,320,null,desce*.5);
+  }
   setTimeout(_gxRecPos,300);
 }
 window.addEventListener('resize',function(){if(aberta)_gxRecSinc()});
@@ -69615,19 +69979,20 @@ function abrirGalaxia(e,opts){
 
   _mundosMontar();
   selId=ativoId;
+  /* (12/12, Rafa) a barra de cima começa sempre recolhida ao abrir os mundos; a alça abre.
+     Vem antes de medir: o lugar dela entra na conta do céu livre. */
+  try{var _rc=_gxRecLer();_rc.topo=true;localStorage.setItem('vox_gx_recolhe',JSON.stringify(_rc));_gxRecSinc()}catch(_){}
   medirCeu();escalar();_enquadrarConjunto();montar();
   /* A camera volta ao zero ANTES de medir: medida com a camera da visita
      anterior (girada ou aproximada), a caixa dos planetas saia gigante, o
      arranjo encolhia ate o piso e ficava num canto, com o "Um mundo novo"
      fora da tela (jogador leigo, 17/10/2026: reabrir o ceu pelo chip). */
-  cam.yaw=0;cam.pitch=0;cam.dolly=dollyBase;aplicarCam();
+  giroPeso=1;cam.yaw=0;cam.pitch=0;cam.px=0;cam.py=0;cam.dolly=dollyBase;aplicarCam();
   _conferirNaTela();
   _mundosContar();
   _gxLarg=window.innerWidth;_gxBase={w:galaxia.offsetWidth,h:galaxia.offsetHeight};
-  /* (12/12, Rafa) a barra de cima começa sempre recolhida ao abrir os mundos; a alça abre */
-  try{var _rc=_gxRecLer();_rc.topo=true;localStorage.setItem('vox_gx_recolhe',JSON.stringify(_rc))}catch(_){}
   try{_gxRecSinc();setTimeout(_gxRecPos,450)}catch(_){}
-  cam.yaw=0;cam.pitch=0;cam.dolly=dollyBase;vel.yaw=0;vel.pitch=0;alvo=null;camSuja=true;
+  giroPeso=1;cam.yaw=0;cam.pitch=0;cam.px=0;cam.py=0;cam.dolly=dollyBase;vel.yaw=0;vel.pitch=0;alvo=null;camSuja=true;
   galaxia.setAttribute('aria-hidden','false');
   galaxia.classList.add('abrindo');
   requestAnimationFrame(function(){
@@ -69639,7 +70004,7 @@ function abrirGalaxia(e,opts){
     pintarDet();
   });
   _chegadaComecar(!!(opts&&opts.longa));
-  setTimeout(function(){galaxia.classList.remove('abrindo');},quieto?0:(chegada&&chegada.longa?1900:900));
+  setTimeout(function(){galaxia.classList.remove('abrindo');camSuja=true;acordar();},quieto?0:(chegada&&chegada.longa?1900:900));
   _cadAgendar();
   gxDica.textContent=mob
     ? t('arraste pra girar · belisque pra aproximar · toque duas vezes pra entrar')
@@ -69690,12 +70055,15 @@ function fecharGalaxia(semVeu){
    Gestos — a mesma anatomia do motor da Órbita (Map de ponteiros,
    pinça com escala travada no início do gesto), com uma dimensão a mais.
    ============================================================ */
+var ultAlvo=null, pinchM=null, ultMove=0;
 var pts=new Map(), pan=false, pX=0, pY=0, pinch=null, pinchD=0, alvoDown=null, mexeuPx=0;
 /* qualquer toque durante a chegada pula pro céu pronto */
 galaxia.addEventListener('pointerdown',_chegadaPular,true);
 cena.addEventListener('pointerdown',function(e){
   var pin=e.target.closest('.pin');
-  alvoDown=pin?pin.closest('.pw').getAttribute('data-id'):null;
+  alvoDown=pin?pin.closest('.pw').getAttribute('data-id'):(e.target.closest('button')?null:_planetaPerto(e.clientX,e.clientY));
+  if(e.isPrimary)ultAlvo=alvoDown;
+  velZoom=0;prat.dona=false;
   /* o planeta responde ao dedo na hora em que encosta (não escolhe nem entra) */
   if(alvoDown&&alvoDown!=='__novo__'){try{VoxPlanetas.cutuca(alvoDown,e)}catch(err){}}
   mexeuPx=0;
@@ -69712,6 +70080,7 @@ cena.addEventListener('pointerdown',function(e){
     pan=false;
     var a=Array.from(pts.values());
     pinch=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);pinchD=cam.dolly;
+    pinchM={x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2};_focoEm(pinchM.x,pinchM.y);
   }
   gxDica.style.opacity='0';
   acordar();
@@ -69722,13 +70091,25 @@ cena.addEventListener('pointermove',function(e){
   if(pts.size>=2&&pinch){
     var a=Array.from(pts.values());
     var d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);
-    cam.dolly=Math.max(_mzMin(),Math.min(_mzMax(),pinchD+(d-pinch)*1.5));
+    /* O planeta cresce na mesma proporção em que os dedos abrem. O passo antigo
+       (1,5 px por px) fica de piso, pra ainda dar pra atravessar o céu. */
+    var perto=Math.max(120,PERSP-focoZ.z-pinchD),prop=pinchD+perto*(1-pinch/Math.max(20,d)),reto=pinchD+(d-pinch)*1.5;
+    var antes=cam.dolly,mx=(a[0].x+a[1].x)/2,my=(a[0].y+a[1].y)/2;
+    zoomEm(d>pinch?Math.max(prop,reto):Math.min(prop,reto),focoZ.x,focoZ.y,focoZ.z);
+    velZoom=quieto?0:Math.max(-40,Math.min(40,(cam.dolly-antes)*.6));
+    /* dois dedos também arrastam o céu de lado */
+    var kf=_kDe(focoZ.z,cam.dolly);cam.px+=(mx-pinchM.x)/kf;cam.py+=(my-pinchM.y)/kf;focoZ.x+=mx-pinchM.x;focoZ.y+=my-pinchM.y;pinchM={x:mx,y:my};_limitaPan();
     mexeuPx=99;camSuja=true;acordar();return;
   }
   if(pan){
     var dx=e.clientX-pX, dy=e.clientY-pY;
     mexeuPx+=Math.abs(dx)+Math.abs(dy);
-    vel.yaw=dx*0.26*giroLado;vel.pitch=-dy*0.20;
+    /* na mão, meia tela de arrasto vira o céu de ponta-cabeça: com 0,20 eram 60° por
+       passada de dedo, e parecia trava. No mouse, igual pros dois lados. */
+    var gg=mob?0.42:0.28;
+    vel.yaw=dx*gg*giroLado;vel.pitch=-dy*gg;ultMove=e.timeStamp;
+    if(giroPeso<1)giroPeso=Math.min(1,giroPeso+(Math.abs(vel.yaw)+Math.abs(vel.pitch))/50);
+    if(mexeuPx>12)_revFoco=false;
     cam.yaw+=vel.yaw;
     cam.pitch+=vel.pitch;                     /* sem trava: dá a volta completa (pedido do Rafa, 28/12) */
     pX=e.clientX;pY=e.clientY;
@@ -69740,7 +70121,9 @@ function soltar(e){
   if(pts.size<2)pinch=null;
   if(!pts.size){
     pan=false;arrastando=false;cena.classList.remove('arrastando');
-    if(quieto){vel.yaw=0;vel.pitch=0;}
+    /* parou o dedo antes de soltar: o céu fica onde ele deixou */
+    if(quieto||e.timeStamp-ultMove>90){vel.yaw=0;vel.pitch=0;}
+    vel.yaw=Math.max(-14,Math.min(14,vel.yaw));vel.pitch=Math.max(-14,Math.min(14,vel.pitch));
     /* com a aba Peças aberta, o toque no planeta escolhido planta uma peça em vez de entrar */
     if(mexeuPx<7&&alvoDown&&!VoxPlanetas.planta(alvoDown,e))selecionar(alvoDown,true);
     alvoDown=null;
@@ -69759,14 +70142,14 @@ cena.addEventListener('pointercancel',soltar);
 cena.addEventListener('lostpointercapture',function(e){if(pts.has(e.pointerId))soltar(e);});
 cena.addEventListener('wheel',function(e){
   e.preventDefault();
-  cam.dolly=Math.max(_mzMin(),Math.min(_mzMax(),cam.dolly-e.deltaY*0.6));
-  alvo=null;camSuja=true;acordar();
+  _focoEm(e.clientX,e.clientY);zoomEm(cam.dolly-e.deltaY*0.6,focoZ.x,focoZ.y,focoZ.z);
+  alvo=null;velZoom=0;camSuja=true;acordar();
 },{passive:false});
 cena.addEventListener('dblclick',function(e){
   /* toque duplo parado enquadra; dois arrastos rápidos seguidos (a mãozinha
      pra lá e pra cá) às vezes viravam dblclick no iPhone e jogavam o céu de
      volta pro enquadramento inicial no meio do gesto */
-  if(!e.target.closest('.pin')&&mexeuPx<7&&!pts.size)enquadrar();
+  if(!e.target.closest('.pin')&&!ultAlvo&&mexeuPx<7&&!pts.size)enquadrar();
 });
 
 document.addEventListener('keydown',function(e){
@@ -69782,7 +70165,7 @@ document.addEventListener('keydown',function(e){
     if(f){e.preventDefault();selecionar(f.getAttribute('data-id'),true);}
     return;
   }
-  var pas=e.shiftKey?12:5;
+  var pas=e.shiftKey?12:5;if(k.indexOf('Arrow')===0)giroPeso=Math.min(1,giroPeso+.15);
   if(k==='ArrowLeft'){cam.yaw-=pas*_ladoDoGiro();}
   else if(k==='ArrowRight'){cam.yaw+=pas*_ladoDoGiro();}
   else if(k==='ArrowUp'){cam.pitch-=pas*0.7;}
