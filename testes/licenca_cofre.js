@@ -145,7 +145,17 @@ async function rodar(motor, base) {
   await abrir('');
   st = await estado();
   ok('sem ?licencateste=1 o carimbo t1 não vale: volta pro grátis', !st.pro && st.l.cancelada && st.l.motivo === 'vox1_carimbo_desconhecido', st.l);
-  ok('m1 de produção ainda vazio (entra na 6/10)', await pg.evaluate(() => VOX_CARIMBOS.m1 === ''));
+  // 6/10 (31/12/2026): o carimbo de produção entrou. Aqui só dá para provar que ele
+  // é uma chave Ed25519 boa e que ninguém passa com um selo falso em nome dele.
+  const m1 = await pg.evaluate(async () => {
+    const k = await crypto.subtle.importKey('raw', _licVoxBytes(VOX_CARIMBOS.m1), { name: 'Ed25519' }, false, ['verify']).then(k => k.type, e => String(e));
+    const b64 = s => btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const carga = b64(JSON.stringify({ v: 1, kid: 'm1', pl: 'pro', dt: '2026-12-31', id: 'L-999999', em: 'falso@exemplo.com', ex: null }));
+    const r = await _licVoxConferir('VOX1.' + carga + '.' + b64('x'.repeat(64)));
+    return { k, falso: r.ok ? 'ok' : r.motivo };
+  });
+  ok('m1 de produção é uma chave pública válida', m1.k === 'public', m1);
+  ok('selo falso em nome do m1 é recusado', m1.falso === 'selo', m1);
   ok('e nenhum pedido foi para o Freemius', freemius.length === 0, freemius);
 
   // 4) Cancelada no Cofre: cai na próxima conferência
